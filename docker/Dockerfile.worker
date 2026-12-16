@@ -1,0 +1,59 @@
+# syntax=docker/dockerfile:1.7
+# ---------------------------------------------------------------------------
+# Worker — the second always-on process, sharing this repo (docs/BUILD-SPEC.md §2).
+# Consumes the BullMQ queues: attempt pre-create, auto-submit, grading, PDF +
+# email, import parsing. Separate image so it can be scaled independently of the
+# web tier and restarted without dropping exam traffic.
+#
+#   docker build -f docker/Dockerfile.worker -t exam-portal-worker .
+# ---------------------------------------------------------------------------
+
+FROM node:22-alpine AS base
+RUN apk add --no-cache libc6-compat
+WORKDIR /app
+
+# --- dependencies -----------------------------------------------------------
+FROM base AS deps
+COPY package.json package-lock.json ./
+RUN npm ci
+
+# --- prune to production ----------------------------------------------------
+FROM base AS prod-deps
+COPY package.json package-lock.json ./
+# `tsx` is a runtime dependency here: the worker is executed from TypeScript
+# source rather than a separate compiled artefact, so app and worker always run
+# the exact same lib/engine code.
+RUN npm ci --omit=dev
+
+# --- typecheck gate ---------------------------------------------------------
+# The image refuses to build if the worker (or anything it imports) does not typecheck.
+FROM base AS check
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN npm run typecheck
+
+# --- runtime ----------------------------------------------------------------
+FROM base AS runner
+ENV NODE_ENV=production
+
+RUN addgroup --system --gid 1001 nodejs \
+ && adduser --system --uid 1001 worker
+
+COPY --from=prod-deps --chown=worker:nodejs /app/node_modules ./node_modules
+COPY --chown=worker:nodejs package.json ./
+COPY --chown=worker:nodejs tsconfig.json ./
+COPY --chown=worker:nodejs worker ./worker
+COPY --chown=worker:nodejs lib ./lib
+
+# Ensure the typecheck stage is part of the build graph.
+COPY --from=check /app/package.json /tmp/typecheck.ok
+
+USER worker
+
+# REDIS_URL, NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected
+# at run time. The worker legitimately holds the service-role key: it acts for
+# the system (pre-create, auto-submit, grading), not for a signed-in user.
+# --conditions=react-server resolves the `server-only` guard to its no-op. The
+# worker shares lib/services with the app but is a plain Node process, so it has
+# to opt in; without it the import throws on boot.
+CMD ["./node_modules/.bin/tsx", "--conditions=react-server", "worker/index.ts"]

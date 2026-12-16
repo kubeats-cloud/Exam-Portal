@@ -1,0 +1,95 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { requireGroup } from '@/lib/auth/guard';
+import { ConsoleShell } from '@/app/_components/console-shell';
+import { createClient } from '@/lib/db/server';
+import { Uuid } from '@/lib/contracts';
+import { scheduleResultsSummary } from '@/lib/services/results';
+import { readScheduleAnalytics } from '@/lib/services/analytics';
+import { ResultsConsole } from './results-console';
+
+export const metadata = { title: 'Results · Exam Portal' };
+export const dynamic = 'force-dynamic';
+
+/**
+ * The staff results console for one schedule: how grading went, who is still
+ * held, the release button, and the analytics.
+ *
+ * Analytics are READ from the cache here, never computed. If the cache is cold
+ * this page's read marks it pending and the worker picks it up — so refreshing
+ * the page cannot start a 120,000-row aggregation on a request thread
+ * (docs/BUILD-SPEC.md §11: "generated async, cached, paginated").
+ */
+export default async function ScheduleResultsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ scheduleId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const profile = await requireGroup('examiner');
+  const { scheduleId } = await params;
+  const query = await searchParams;
+
+  if (!Uuid.safeParse(scheduleId).success) notFound();
+
+  const supabase = await createClient();
+
+  const { data: schedule } = await supabase
+    .from('schedules')
+    .select(
+      `id, name, opens_at, closes_at, timezone, status,
+       exam_versions!schedules_exam_version_id_fkey (
+         version, settings_jsonb, exams!exam_versions_exam_id_fkey ( title )
+       )`,
+    )
+    .eq('id', scheduleId)
+    .maybeSingle();
+
+  if (!schedule) notFound();
+
+  const summaryOutcome = await scheduleResultsSummary(supabase, scheduleId);
+  if ('error' in summaryOutcome) {
+    return (
+      <ConsoleShell title="Results" profile={profile}>
+        <p className="alert" role="alert">
+          {summaryOutcome.error}
+        </p>
+      </ConsoleShell>
+    );
+  }
+
+  const offset = Number(typeof query.offset === 'string' ? query.offset : '0') || 0;
+  const analyticsOutcome = await readScheduleAnalytics(supabase, scheduleId, {
+    kind: 'all',
+    limit: '25',
+    offset: String(Math.max(0, offset)),
+  });
+
+  const version = schedule.exam_versions as unknown as {
+    version: number;
+    settings_jsonb: { feedback?: { releasePolicy?: string } } | null;
+    exams: { title: string } | null;
+  } | null;
+
+  return (
+    <ConsoleShell title={`Results · ${version?.exams?.title ?? 'Exam'}`} profile={profile}>
+      <p className="muted">
+        {schedule.name ? `${schedule.name} · ` : ''}window closes{' '}
+        {new Date(schedule.closes_at).toISOString()} ({schedule.timezone}) · release policy{' '}
+        <code>{version?.settings_jsonb?.feedback?.releasePolicy ?? 'after_close'}</code>
+      </p>
+
+      <ResultsConsole
+        scheduleId={scheduleId}
+        summary={summaryOutcome.summary}
+        analytics={'error' in analyticsOutcome ? null : analyticsOutcome.response}
+        analyticsError={'error' in analyticsOutcome ? analyticsOutcome.error : null}
+      />
+
+      <p>
+        <Link href="/examiner/schedules">← Schedules</Link>
+      </p>
+    </ConsoleShell>
+  );
+}

@@ -1,0 +1,817 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  paletteCounts,
+  remainingFromSync,
+  submissionSummary,
+  timerState,
+  type ItemProgress,
+  type PaletteState,
+} from '@/lib/engine';
+import type {
+  ArtifactView,
+  AttemptStateView,
+  IntegrityView,
+  ResponseValue,
+} from '@/lib/contracts';
+import { examSessionId } from './session-id';
+import {
+  clearAttempt,
+  enqueue,
+  markTried,
+  newIdempotencyKey,
+  pendingForAttempt,
+  remove,
+  type OutboxItem,
+} from './outbox';
+
+/**
+ * The runner's state: answers, flags, the outbox, the clock.
+ *
+ * Deliberately a hook rather than logic spread through components — the rule is
+ * that components render and do not decide. Every *rule* it applies
+ * (which palette state an item is in, how much time is left, whether the timer is
+ * amber) comes from lib/engine; this only sequences the I/O.
+ *
+ * ## The clock
+ *
+ * The countdown is `deadlineAt − serverNow`, advanced by a MONOTONIC measurement
+ * (`performance.now()`), never by the device's wall clock. A candidate who
+ * changes their system time mid-exam, or whose laptop clock is simply wrong, sees
+ * the correct remaining time. Each heartbeat re-anchors the sync point.
+ */
+
+export type SaveStatus = 'saved' | 'saving' | 'offline' | 'retrying';
+
+export interface AnswerState {
+  value: ResponseValue;
+  seq: number;
+  flagged: boolean;
+  visited: boolean;
+}
+
+const HEARTBEAT_MS = 30_000;
+const FLUSH_MS = 4_000;
+const TICK_MS = 250;
+
+export function useExamSession(attemptId: string, initial: AttemptStateView) {
+  const [state, setState] = useState<AttemptStateView>(initial);
+  /**
+   * This tab's exam session (Pass 5). Computed once, lazily, because
+   * `sessionStorage` is not readable while rendering on the server.
+   */
+  const [sessionId] = useState(() => examSessionId(attemptId));
+  const [integrity, setIntegrity] = useState<IntegrityView | null>(initial.integrity);
+  const [paused, setPaused] = useState(false);
+  const [sessionValid, setSessionValid] = useState(true);
+  const [answers, setAnswers] = useState<Record<string, AnswerState>>(() =>
+    Object.fromEntries(
+      initial.responses.map((response) => [
+        response.attemptItemId,
+        {
+          value: (response.value ?? null) as ResponseValue,
+          seq: response.seq,
+          flagged: response.flagged,
+          visited: response.visited,
+        },
+      ]),
+    ),
+  );
+
+  const [position, setPosition] = useState(1);
+  const [pending, setPending] = useState(0);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
+  const [online, setOnline] = useState(true);
+  const [fatal, setFatal] = useState<string | null>(null);
+
+  /** Sync point: server time, and the monotonic reading taken alongside it. */
+  const syncRef = useRef({ serverNowMs: Date.parse(initial.serverNow), monotonic: monotonicNow() });
+  const flushing = useRef(false);
+  // `reload` is defined below the outbox that needs it, so it is published
+  // through a ref — set in an effect, never during render.
+  const reloadRef = useRef<(() => Promise<void>) | null>(null);
+
+  /**
+   * Pass 8. The files attached to artifact-answer items, keyed by attempt item.
+   *
+   * Held here rather than in the control because the SERVER owns the answer:
+   * `attach_answer_artifact()` rewrites the response from the
+   * `answer_artifacts` table, so the only correct list is the one read back from
+   * it. A locally patched list would be a second, wrong idea of what the
+   * candidate has answered.
+   */
+  const [artifacts, setArtifacts] = useState<Record<string, ArtifactView[]>>(
+    () => initial.artifacts ?? {},
+  );
+
+  const deadlineMs = state.deadlineAt ? Date.parse(state.deadlineAt) : null;
+  const isLive = state.status === 'IN_PROGRESS';
+  /**
+   * Pass 8: NEEDS_MANUAL is final for the candidate.
+   *
+   * Their paper is submitted and their answers are frozen; the marking that
+   * follows is not theirs to wait for on this screen. The receipt says so.
+   */
+  const isFinal =
+    state.status === 'SUBMITTED' ||
+    state.status === 'AUTO_SUBMITTED' ||
+    state.status === 'NEEDS_MANUAL';
+
+  /* --- clock ------------------------------------------------------------- */
+
+  /**
+   * The countdown is STATE, recomputed on a tick, not derived during render.
+   *
+   * Reading `performance.now()` and the sync ref while rendering would be an
+   * impure render — it produces a different value every time React happens to
+   * re-render, which is the kind of thing the React Compiler is entitled to
+   * break. The clock is an external system, so it belongs in an effect.
+   */
+  // Seeded from the props rather than the ref: reading a ref during render is
+  // exactly what the guard above is about. The first effect tick corrects it.
+  const [remaining, setRemaining] = useState(() =>
+    computeRemaining(initial.deadlineAt, {
+      serverNowMs: Date.parse(initial.serverNow),
+      monotonic: 0,
+    }),
+  );
+
+  const resync = useCallback((serverNow: string) => {
+    syncRef.current = { serverNowMs: Date.parse(serverNow), monotonic: monotonicNow() };
+  }, []);
+
+  useEffect(() => {
+    const update = () =>
+      setRemaining(
+        deadlineMs === null ? 0 : computeRemaining(state.deadlineAt, syncRef.current),
+      );
+
+    if (deadlineMs === null) {
+      // Still scheduled, not synchronous: an attempt with no deadline yet (the
+      // ready screen) must not cascade a render on mount either.
+      const clear = setTimeout(update, 0);
+      return () => clearTimeout(clear);
+    }
+
+    // Scheduled, never called synchronously in the effect body: a synchronous
+    // setState there cascades a second render on every mount.
+    const first = setTimeout(update, 0);
+    if (!isLive) return () => clearTimeout(first);
+
+    // A paused attempt's clock does not run: the deadline is pushed out by the
+    // paused seconds when an invigilator resumes, so ticking in the meantime
+    // would show a countdown that then jumps backwards.
+    if (paused) return () => clearTimeout(first);
+
+    const tick = setInterval(update, TICK_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(tick);
+    };
+  }, [deadlineMs, isLive, paused, state.deadlineAt]);
+
+  /* --- items and progress ------------------------------------------------ */
+
+  const items = state.items;
+
+  const progress: ItemProgress[] = useMemo(
+    () =>
+      items.map((item) => {
+        const answer = answers[item.id];
+        return {
+          visited: answer?.visited ?? false,
+          answered: hasAnswer(answer?.value ?? null),
+          flagged: answer?.flagged ?? false,
+        };
+      }),
+    [items, answers],
+  );
+
+  const counts = useMemo(() => paletteCounts(progress), [progress]);
+  const summary = useMemo(() => submissionSummary(progress), [progress]);
+
+  const paletteByPosition: PaletteState[] = useMemo(
+    () =>
+      progress.map((item) =>
+        item.flagged
+          ? item.answered
+            ? 'answered_marked'
+            : 'marked'
+          : item.answered
+            ? 'answered'
+            : item.visited
+              ? 'not_answered'
+              : 'not_visited',
+      ),
+    [progress],
+  );
+
+  const currentItem = items[position - 1] ?? null;
+
+  /* --- outbox ------------------------------------------------------------ */
+
+  const refreshPending = useCallback(async () => {
+    const queued = await pendingForAttempt(attemptId);
+    setPending(queued.length);
+    return queued;
+  }, [attemptId]);
+
+  /**
+   * Sends one queued write. Returns true when the item can leave the queue —
+   * which includes the server reporting it as a duplicate or stale, because in
+   * both cases the server's copy is at least as new as ours.
+   */
+  const send = useCallback(
+    async (item: OutboxItem): Promise<boolean> => {
+      const response = await fetch(
+        `/api/v1/attempts/${item.attemptId}/responses/${item.attemptItemId}`,
+        {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            value: item.value,
+            seq: item.seq,
+            idempotencyKey: item.idempotencyKey,
+            clientTs: item.clientTs,
+            flagged: item.flagged,
+            visited: item.visited,
+            sessionId,
+          }),
+        },
+      );
+
+      if (response.ok) return true;
+
+      // 409 = a newer answer is already stored; 423 = the attempt is finalised.
+      // Neither is retryable, so the item must not sit in the queue forever.
+      if (response.status === 409 || response.status === 423 || response.status === 404) {
+        if (response.status === 423) {
+          /**
+           * 423 now means three different things — finalised, paused by an
+           * invigilator, or written from a session a newer one superseded — and
+           * only the first is "the exam is over". Asking the server rather than
+           * guessing keeps the screen honest; a paused candidate must not be
+           * shown a receipt.
+           */
+          void reloadRef.current?.();
+        }
+        return true;
+      }
+
+      if (response.status >= 400 && response.status < 500) {
+        // A malformed write will never succeed; drop it rather than wedge the queue.
+        console.error('[outbox] dropping an unacceptable write', await response.text());
+        return true;
+      }
+
+      return false;
+    },
+    [sessionId],
+  );
+
+  const flush = useCallback(async () => {
+    if (flushing.current) return;
+    flushing.current = true;
+
+    try {
+      const queued = await refreshPending();
+      if (queued.length === 0) {
+        setSaveStatus((current) => (current === 'saved' ? current : 'saved'));
+        return;
+      }
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setSaveStatus('offline');
+        return;
+      }
+
+      setSaveStatus('saving');
+      let failed = false;
+
+      for (const item of queued) {
+        try {
+          const done = await send(item);
+          if (done) {
+            await remove(item.idempotencyKey);
+          } else {
+            await markTried(item.idempotencyKey);
+            failed = true;
+          }
+        } catch {
+          await markTried(item.idempotencyKey);
+          failed = true;
+        }
+      }
+
+      const left = await refreshPending();
+      setSaveStatus(left.length === 0 ? 'saved' : failed ? 'retrying' : 'saving');
+    } finally {
+      flushing.current = false;
+    }
+  }, [refreshPending, send]);
+
+  /* --- answering --------------------------------------------------------- */
+
+  /**
+   * Records an answer: IndexedDB first, network second.
+   *
+   * The local write is what makes the answer durable. The send is an
+   * optimisation on top of it, which is why a network drop costs nothing.
+   */
+  const answer = useCallback(
+    async (attemptItemId: string, value: ResponseValue, options?: { flagged?: boolean }) => {
+      // A paused or superseded session would have every write refused with 423,
+      // so the answer is not accepted locally either: showing a candidate an
+      // option as selected and then losing it is the NTA trap this runner exists
+      // to avoid.
+      if (!isLive || paused || !sessionValid) return;
+
+      const previous = answers[attemptItemId];
+      const seq = (previous?.seq ?? 0) + 1;
+      const flagged = options?.flagged ?? previous?.flagged ?? false;
+
+      const next: AnswerState = { value, seq, flagged, visited: true };
+      setAnswers((current) => ({ ...current, [attemptItemId]: next }));
+
+      const item: OutboxItem = {
+        idempotencyKey: newIdempotencyKey(attemptItemId, seq),
+        attemptId,
+        attemptItemId,
+        value,
+        seq,
+        flagged,
+        visited: true,
+        clientTs: new Date().toISOString(),
+        tries: 0,
+        queuedAt: Date.now(),
+      };
+
+      try {
+        await enqueue(item);
+        setPending((n) => n + 1);
+        setSaveStatus('saving');
+      } catch {
+        // No IndexedDB (private window, locked-down browser): tell the candidate
+        // rather than pretending the answer is safe.
+        setFatal(
+          'This browser will not let the exam store answers locally. Answers are still sent to the server, but a network drop may lose the most recent one.',
+        );
+      }
+
+      void flush();
+    },
+    [answers, attemptId, flush, isLive, paused, sessionValid],
+  );
+
+  const toggleFlag = useCallback(
+    async (attemptItemId: string) => {
+      const previous = answers[attemptItemId];
+      await answer(attemptItemId, (previous?.value ?? null) as ResponseValue, {
+        flagged: !(previous?.flagged ?? false),
+      });
+    },
+    [answers, answer],
+  );
+
+  /** Marks an item seen, so the palette distinguishes "skipped" from "untouched". */
+  const visit = useCallback(
+    (attemptItemId: string) => {
+      setAnswers((current) => {
+        const existing = current[attemptItemId];
+        if (existing?.visited) return current;
+        return {
+          ...current,
+          [attemptItemId]: {
+            value: (existing?.value ?? null) as ResponseValue,
+            seq: existing?.seq ?? 0,
+            flagged: existing?.flagged ?? false,
+            visited: true,
+          },
+        };
+      });
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!currentItem) return undefined;
+    // Deferred: marking the item seen is a reaction to navigation, not state
+    // React needs during this render.
+    const mark = setTimeout(() => visit(currentItem.id), 0);
+    return () => clearTimeout(mark);
+  }, [currentItem, visit]);
+
+  /* --- heartbeat --------------------------------------------------------- */
+
+  const syncClock = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/v1/attempts/${attemptId}/heartbeat`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sessionId }),
+      });
+      if (!response.ok) return;
+
+      const payload = (await response.json()) as {
+        serverNow: string;
+        deadlineAt: string | null;
+        status: AttemptStateView['status'];
+        paused?: boolean;
+        sessionValid?: boolean;
+        integrity?: IntegrityView | null;
+      };
+
+      resync(payload.serverNow);
+
+      setState((current) => ({
+        ...current,
+        serverNow: payload.serverNow,
+        // This is how an invigilator's EXTEND reaches the candidate's clock:
+        // the deadline moved server-side and the next beat brings it back.
+        deadlineAt: payload.deadlineAt ?? current.deadlineAt,
+        // The server may have auto-submitted or suspended us while we answered.
+        status: payload.status,
+      }));
+
+      setPaused(payload.paused ?? false);
+      setSessionValid(payload.sessionValid ?? true);
+      if (payload.integrity) setIntegrity(payload.integrity);
+    } catch {
+      // A missed heartbeat is not fatal: the previous sync point still holds and
+      // the monotonic clock keeps counting down from it.
+    }
+  }, [attemptId, resync, sessionId]);
+
+  useEffect(() => {
+    if (!isLive) return undefined;
+    const beat = setInterval(() => void syncClock(), HEARTBEAT_MS);
+    return () => clearInterval(beat);
+  }, [isLive, syncClock]);
+
+  /* --- connectivity ------------------------------------------------------- */
+
+  useEffect(() => {
+    const update = () => {
+      const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine;
+      setOnline(isOnline);
+      if (isOnline) void flush();
+      else setSaveStatus('offline');
+    };
+
+    update();
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, [flush]);
+
+  useEffect(() => {
+    if (!isLive) return undefined;
+    const retry = setInterval(() => void flush(), FLUSH_MS);
+    return () => clearInterval(retry);
+  }, [isLive, flush]);
+
+  // Replay anything left from a previous session the moment the runner mounts.
+  useEffect(() => {
+    void flush();
+  }, [flush]);
+
+  /**
+   * Claim THE exam session for this attempt (§13).
+   *
+   * Runs once per mount, and only once the paper exists: a PRECREATED attempt
+   * has nothing to protect, and claiming before the candidate presses "I am
+   * ready" would mean a tab left open on the instructions page supersedes the
+   * one actually sitting the exam.
+   */
+  useEffect(() => {
+    if (!sessionId || state.status === 'PRECREATED') return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch(`/api/v1/attempts/${attemptId}/session`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ sessionId }),
+        });
+        if (!cancelled && response.ok) setSessionValid(true);
+      } catch {
+        // The heartbeat will discover the truth soon enough.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [attemptId, sessionId, state.status]);
+
+  /* --- transitions -------------------------------------------------------- */
+
+  const start = useCallback(async () => {
+    const response = await fetch(`/api/v1/attempts/${attemptId}/start`, { method: 'POST' });
+    const payload: unknown = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      setFatal(readError(payload, 'Could not start the exam'));
+      return false;
+    }
+
+    const started = payload as {
+      status: AttemptStateView['status'];
+      startedAt: string;
+      deadlineAt: string;
+      serverNow: string;
+      questions?: AttemptStateView['questions'];
+      items?: AttemptStateView['items'];
+      responses?: AttemptStateView['responses'];
+      integrity?: IntegrityView | null;
+    };
+
+    resync(started.serverNow);
+
+    // The paper only exists once the attempt has started, so the start response
+    // carries it — no second round trip on the hot path.
+    setState((current) => ({
+      ...current,
+      status: started.status,
+      startedAt: started.startedAt,
+      deadlineAt: started.deadlineAt,
+      serverNow: started.serverNow,
+      questions: started.questions ?? current.questions,
+      items: started.items ?? current.items,
+      responses: started.responses ?? current.responses,
+      integrity: started.integrity ?? current.integrity,
+    }));
+
+    if (started.integrity) setIntegrity(started.integrity);
+
+    if (started.responses && started.responses.length > 0) {
+      setAnswers(
+        Object.fromEntries(
+          started.responses.map((response) => [
+            response.attemptItemId,
+            {
+              value: (response.value ?? null) as ResponseValue,
+              seq: response.seq,
+              flagged: response.flagged,
+              visited: response.visited,
+            },
+          ]),
+        ),
+      );
+    }
+    return true;
+  }, [attemptId, resync]);
+
+  const submit = useCallback(async () => {
+    // Drain the outbox before finalising: an answer still queued would be
+    // rejected afterwards, and losing it is exactly what must not happen.
+    await flush();
+
+    const response = await fetch(`/api/v1/attempts/${attemptId}/submit`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    const payload: unknown = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      setFatal(readError(payload, 'Could not submit the exam'));
+      return null;
+    }
+
+    const result = payload as {
+      status: AttemptStateView['status'];
+      submittedAt: string;
+      reference: string;
+      answered: number;
+    };
+
+    setState((current) => ({
+      ...current,
+      status: result.status,
+      submittedAt: result.submittedAt,
+    }));
+    await clearAttempt(attemptId);
+    setPending(0);
+    return result;
+  }, [attemptId, flush]);
+
+  /** Re-reads everything from the server — used after an auto-submit is noticed. */
+  const reload = useCallback(async () => {
+    const response = await fetch(
+      `/api/v1/attempts/${attemptId}?sessionId=${encodeURIComponent(sessionId)}`,
+    );
+    if (!response.ok) return;
+    const fresh = (await response.json()) as AttemptStateView;
+
+    setState(fresh);
+    if (fresh.integrity) {
+      setIntegrity(fresh.integrity);
+      setPaused(fresh.integrity.paused);
+      setSessionValid(fresh.integrity.sessionValid);
+    }
+    setAnswers(
+      Object.fromEntries(
+        fresh.responses.map((response_) => [
+          response_.attemptItemId,
+          {
+            value: (response_.value ?? null) as ResponseValue,
+            seq: response_.seq,
+            flagged: response_.flagged,
+            visited: response_.visited,
+          },
+        ]),
+      ),
+    );
+    resync(fresh.serverNow);
+  }, [attemptId, resync, sessionId]);
+
+  // The outbox needs to be able to ask the server what a 423 meant; `reload` is
+  // defined below it, so it is published through a ref.
+  useEffect(() => {
+    reloadRef.current = reload;
+  }, [reload]);
+
+  // When the clock runs out, stop guessing and ask the server what happened.
+  useEffect(() => {
+    if (!isLive || deadlineMs === null) return undefined;
+    if (remaining > 0) return undefined;
+
+    const check = setTimeout(() => void reload(), 2000);
+    return () => clearTimeout(check);
+  }, [isLive, deadlineMs, remaining, reload]);
+
+  /**
+   * Re-reads one item's attached files from the server.
+   *
+   * Called after every upload and every removal — from an event handler, never
+   * from an effect. The FIRST paint needs no fetch at all: `loadAttemptState()`
+   * carries the files, which is the Pass 3 rule that one call restores
+   * everything, and is why a reload mid-exam shows what was already attached.
+   */
+  /* --- proctoring (Pass 9, BUILD-SPEC §15.1) ------------------------------ */
+
+  /**
+   * Records the candidate's answer to the consent question, then re-reads the
+   * attempt.
+   *
+   * The re-read is the point: `proctoring.gate` is the server's, so after a
+   * consent (or a decline, or a capture) the runner asks what the truth now is
+   * rather than predicting it. A declined candidate is then shown the
+   * alternative because the SERVER says their consent is 'declined', which is
+   * also the state that makes every capture path refuse.
+   */
+  const recordConsent = useCallback(
+    async (decision: 'consented' | 'declined') => {
+      setFatal(null);
+      try {
+        const response = await fetch(`/api/v1/attempts/${attemptId}/identity/consent`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ decision, sessionId }),
+        });
+
+        if (!response.ok) {
+          const payload: unknown = await response.json().catch(() => ({}));
+          setFatal(readError(payload, 'Your answer could not be recorded'));
+          return false;
+        }
+
+        await reloadRef.current?.();
+        return true;
+      } catch {
+        setFatal('Your answer could not be recorded. Check the connection and try again.');
+        return false;
+      }
+    },
+    [attemptId, sessionId],
+  );
+
+  /**
+   * Uploads one identity photograph and re-reads the attempt.
+   *
+   * Returns the server's MESSAGE on a refusal rather than throwing, because
+   * every refusal here is something the candidate can act on — the image was too
+   * large, it was not a photograph, the camera produced an empty frame — and the
+   * capture screen is the right place to say so.
+   */
+  const uploadIdentityCapture = useCallback(
+    async (kind: 'id_card' | 'face', file: File): Promise<string | null> => {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('kind', kind);
+      form.append('sessionId', sessionId);
+
+      try {
+        const response = await fetch(`/api/v1/attempts/${attemptId}/identity/captures`, {
+          method: 'POST',
+          body: form,
+        });
+
+        if (!response.ok) {
+          const payload: unknown = await response.json().catch(() => ({}));
+          return readError(payload, 'That photograph could not be uploaded');
+        }
+
+        await reloadRef.current?.();
+        return null;
+      } catch {
+        return 'That photograph could not be uploaded. Check the connection and try again.';
+      }
+    },
+    [attemptId, sessionId],
+  );
+
+  const refreshArtifacts = useCallback(
+    async (attemptItemId: string) => {
+      try {
+        const response = await fetch(
+          `/api/v1/attempts/${attemptId}/items/${attemptItemId}/artifacts`,
+          { cache: 'no-store' },
+        );
+        if (!response.ok) return;
+        const payload = (await response.json()) as { artifacts?: ArtifactView[] };
+        setArtifacts((current) => ({ ...current, [attemptItemId]: payload.artifacts ?? [] }));
+      } catch {
+        // Silent: the list is a view of server state, and a failed read leaves
+        // the previous one on screen rather than claiming the files are gone.
+      }
+    },
+    [attemptId],
+  );
+
+  return {
+    state,
+    answers,
+    artifacts,
+    refreshArtifacts,
+    recordConsent,
+    uploadIdentityCapture,
+    items,
+    currentItem,
+    position,
+    setPosition,
+    counts,
+    summary,
+    paletteByPosition,
+    remaining,
+    timer: timerState(remaining),
+    saveStatus: online ? saveStatus : ('offline' as SaveStatus),
+    pending,
+    online,
+    fatal,
+    isLive,
+    isFinal,
+    sessionId,
+    integrity,
+    paused,
+    sessionValid,
+    setIntegrity,
+    answer,
+    toggleFlag,
+    start,
+    submit,
+    reload,
+    flush,
+  };
+}
+
+/** A monotonic reading, immune to the device's wall clock being wrong or changed. */
+function monotonicNow(): number {
+  return typeof performance !== 'undefined' ? performance.now() : 0;
+}
+
+function computeRemaining(
+  deadlineAt: string | null,
+  sync: { serverNowMs: number; monotonic: number },
+): number {
+  if (!deadlineAt) return 0;
+  return remainingFromSync(Date.parse(deadlineAt), sync.serverNowMs, monotonicNow() - sync.monotonic);
+}
+
+/** Whether a stored value counts as an answer for the palette. */
+export function hasAnswer(value: ResponseValue): boolean {
+  if (value === null || value === undefined) return false;
+  if ('selectedOptionId' in value) {
+    return typeof value.selectedOptionId === 'string' && value.selectedOptionId.length > 0;
+  }
+  if ('selectedOptionIds' in value) {
+    return Array.isArray(value.selectedOptionIds) && value.selectedOptionIds.length > 0;
+  }
+  if ('value' in value) {
+    return value.value !== null && value.value !== undefined && value.value !== '';
+  }
+  return false;
+}
+
+function readError(payload: unknown, fallback: string): string {
+  if (typeof payload === 'object' && payload !== null && 'error' in payload) {
+    return String((payload as { error: unknown }).error);
+  }
+  return fallback;
+}

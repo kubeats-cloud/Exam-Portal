@@ -1,0 +1,249 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  # The required pipeline: typecheck · lint · test · build (docs/BUILD-SPEC.md §14).
+  verify:
+    name: typecheck · lint · test · build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Build-time placeholders. No real project is contacted: every page is
+      # dynamic and the unit tests never open a socket.
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key-not-a-secret
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint (eslint + unqualified-DML guard)
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: Build
+        run: npm run build
+
+  # Proves the migration applies, rolls back and re-applies on a real Postgres,
+  # then runs the RLS and audit-log suites against it.
+  database:
+    name: migration · rollback · RLS
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase
+        run: supabase start --exclude realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor
+
+      - name: Export local credentials
+        run: |
+          supabase status -o env | sed 's/="/=/; s/"$//' >> "$GITHUB_ENV"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321"
+            echo "SEED_EMAIL_DOMAIN=demo.exam-portal.test"
+            echo "SEED_PASSWORD=DemoExam2026"
+          } >> "$GITHUB_ENV"
+
+      - name: Map CLI names to app env
+        run: |
+          {
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+          } >> "$GITHUB_ENV"
+
+      # Pass 9. Proven HERE, before anything has created a capture: the 0012
+      # rollback deliberately refuses to narrow `media_assets` while a candidate
+      # photograph is stored (restoring content addressing over faces is the
+      # cross-candidate disclosure the forward migration exists to prevent), so
+      # the round trip has to be taken on a database the tests have not filled.
+      - name: Latest migration survives a round trip
+        run: |
+          npm run db:rollback
+          supabase migration up
+
+      - name: Seed demo org and one user per role
+        run: npm run db:seed
+
+      - name: Integration tests (RLS + append-only audit log)
+        run: npm run test:integration
+
+      # Every migration must survive a round trip, newest first.
+      - name: Roll back each migration, then re-apply them all
+        run: |
+          npm run db:rollback -- 0006
+          npm run db:rollback -- 0005
+          npm run db:rollback -- 0004
+          npm run db:rollback -- 0003
+          npm run db:rollback -- 0002
+          npm run db:rollback -- 0001
+          supabase migration up
+          npm run db:seed
+          npm run test:integration
+
+      # The generated types must match the schema they were generated from.
+      - name: Database types are up to date
+        run: |
+          npm run db:types
+          git diff --exit-code lib/db/database.types.ts
+
+  # The two mandatory delivery scenarios: an offline drop and a timeout.
+  # docs/BUILD-SPEC.md §13 — this pass does not pass without them.
+  e2e:
+    name: E2E · offline-drop + timeout
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 10s
+          --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+      - run: npx playwright install chromium --with-deps
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Start local Supabase
+        run: supabase start --exclude realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor
+
+      - name: Export env
+        run: |
+          supabase status -o env | sed 's/="/=/; s/"$//' >> "$GITHUB_ENV"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321"
+            echo "REDIS_URL=redis://127.0.0.1:6379"
+            echo "SEED_EMAIL_DOMAIN=demo.exam-portal.test"
+            echo "SEED_PASSWORD=DemoExam2026"
+          } >> "$GITHUB_ENV"
+
+      - name: Map CLI names to app env
+        run: |
+          {
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+          } >> "$GITHUB_ENV"
+
+      - run: npm run db:seed
+      - run: npm run build
+      # globalSetup starts the worker, so the timeout scenario exercises the real
+      # queue + sweeper rather than a stub.
+      - run: npm run test:e2e
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  # Static analysis. Advisory on pull requests, reported into the Security tab.
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      security-events: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+      - uses: github/codeql-action/analyze@v4
+
+  # Dependency vulnerabilities. Fails only on high/critical.
+  audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+
+  # Both images must build; the worker image also boots far enough to validate
+  # its environment contract.
+  docker:
+    name: docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build app image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.app
+          push: false
+          load: true
+          tags: exam-portal-app:ci
+          build-args: |
+            NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+            NEXT_PUBLIC_SUPABASE_ANON_KEY=ci-placeholder-anon-key-not-a-secret
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build worker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.worker
+          push: false
+          load: true
+          tags: exam-portal-worker:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

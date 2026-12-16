@@ -1,0 +1,71 @@
+{
+  "name": "exam-portal",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "worker:dev": "tsx watch --conditions=react-server worker/index.ts",
+    "worker:start": "tsx --conditions=react-server worker/index.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . && npm run lint:sql",
+    "lint:sql": "node scripts/check-sql-dml.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:integration": "vitest run --dir tests/integration",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:status": "supabase status",
+    "db:reset": "supabase db reset && npm run db:seed",
+    "db:migrate": "supabase migration up",
+    "db:rollback": "node scripts/db-rollback.mjs",
+    "db:seed": "node supabase/seed/seed.mjs",
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run build",
+    "db:types": "supabase gen types typescript --schema public > lib/db/database.types.ts",
+    "smoke:login": "node scripts/smoke-login.mjs",
+    "smoke:import": "node scripts/smoke-import.mjs",
+    "smoke:exam": "node scripts/smoke-exam.mjs",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "start:standalone": "node scripts/start-standalone.mjs",
+    "load:prepare": "tsx --conditions=react-server scripts/load-prepare.mjs",
+    "load:clean": "tsx --conditions=react-server scripts/load-prepare.mjs --clean",
+    "load:run": "docker run --rm -i -v \"$PWD:/work\" -w /work --add-host=host.docker.internal:host-gateway -e BASE_URL=http://host.docker.internal:3100 grafana/k6 run tests/load/synchronized-start.js"
+  },
+  "dependencies": {
+    "@e965/xlsx": "^0.20.3",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.1",
+    "bullmq": "^6.7.14",
+    "dotenv": "^17.2.3",
+    "ioredis": "^5.9.0",
+    "next": "16.5.1",
+    "qrcode-generator": "^2.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "tsx": "^4.23.16",
+    "unpdf": "^3.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.5.1",
+    "supabase": "^3.6.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "msgpackr-extract@3.0.7": true
+  }
+}

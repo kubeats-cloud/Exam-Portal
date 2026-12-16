@@ -1,0 +1,47 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { requireGroup } from '@/lib/auth/guard';
+import { createClient } from '@/lib/db/server';
+import { Uuid } from '@/lib/contracts';
+import { loadLiveBoard } from '@/lib/services/invigilation';
+import { ConsoleShell } from '@/app/_components/console-shell';
+import { LiveBoard } from './live-board';
+
+export const metadata = {
+  title: 'Live session · Exam Portal',
+  robots: { index: false, follow: false },
+};
+export const dynamic = 'force-dynamic';
+
+/**
+ * The invigilator's live view of one sitting (docs/BUILD-SPEC.md §12).
+ *
+ * The server renders the first board so the page is useful before any JavaScript
+ * runs — an invigilator opening this during an exam should not look at a spinner
+ * — and the client component then keeps it fresh by polling the same endpoint.
+ */
+export default async function LiveSessionPage({
+  params,
+}: {
+  params: Promise<{ scheduleId: string }>;
+}) {
+  const profile = await requireGroup('invigilator');
+  const { scheduleId } = await params;
+
+  if (!Uuid.safeParse(scheduleId).success) notFound();
+
+  const supabase = await createClient();
+  const outcome = await loadLiveBoard(supabase, scheduleId);
+
+  // RLS hides another org's schedule, so "not found" is also "not yours".
+  if ('error' in outcome) notFound();
+
+  return (
+    <ConsoleShell title={outcome.board.scheduleName || 'Exam session'} profile={profile}>
+      <p>
+        <Link href="/invigilator">← All sessions</Link>
+      </p>
+      <LiveBoard scheduleId={scheduleId} initial={outcome.board} />
+    </ConsoleShell>
+  );
+}

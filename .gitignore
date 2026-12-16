@@ -1,0 +1,71 @@
+# --- dependencies ------------------------------------------------------------
+node_modules/
+
+# --- build output ------------------------------------------------------------
+.next/
+out/
+dist/
+build/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts.timestamp
+
+# --- test and verification output ---------------------------------------------
+coverage/
+playwright-report/
+test-results/
+verify-out/
+tests/e2e/.fixtures.json
+tests/e2e/.worker.pid
+tests/e2e/.mailbox/
+tests/load/.load-candidates.json
+tests/load/.load-state.json
+tests/load/.last-run.json
+.mailbox/
+
+# --- secrets -------------------------------------------------------------------
+# EVERY env file is ignored, and the template is the one exception. The broad
+# `.env.*` matters more than it looks: the previous version of this file listed
+# only `.env`, `.env.local` and `.env*.local`, which left `.env.production` and
+# `.env.staging` — the two most dangerous names in the set — tracked.
+#
+# Order is load-bearing: git honours the LAST matching pattern, so the negation
+# has to come after the patterns it exempts from.
+.env
+.env.*
+!.env.example
+
+# Key material, in case any of it is ever put beside the code rather than in a
+# secret store. None of it belongs in a repository.
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+secrets.json
+service-account*.json
+
+# --- local Supabase stack --------------------------------------------------------
+# The CLI writes these next to the config; the Postgres data itself lives in a
+# Docker volume rather than in the tree, but a self-hosted or `--volumes` run
+# puts it here.
+supabase/.branches/
+supabase/.temp/
+supabase/.volumes/
+supabase/volumes/
+supabase/data/
+
+# Database dumps — a dump of an exam database contains candidates' answers,
+# identity captures' metadata and the whole audit trail.
+*.dump
+*.sql.gz
+*.backup
+
+# --- editor / OS ------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+npm-debug.log*
+yarn-error.log*
+.idea/
+.vscode/*
+!.vscode/extensions.json

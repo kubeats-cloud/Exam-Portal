@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+coverage
+dist
+tests/e2e
+tests/load
+*.md
+.env
+.env.local
+supabase/.temp
+supabase/.branches

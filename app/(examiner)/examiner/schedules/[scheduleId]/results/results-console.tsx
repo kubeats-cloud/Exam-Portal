@@ -1,0 +1,323 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import type { ScheduleResultsSummary } from '@/lib/contracts';
+import type { AnalyticsResponse } from '@/lib/services/analytics';
+
+/**
+ * The staff results console.
+ *
+ * Two jobs: show where a schedule's results stand, and let someone with the
+ * authority release them. It decides neither — the release endpoint checks the
+ * caller's roles itself and writes the audit row in the same transaction, so a
+ * button rendered to the wrong person still cannot release anything.
+ *
+ * The confirmation is a real one. Releasing marks is irreversible: a released
+ * result cannot be un-released (the database refuses), and the emails go out
+ * immediately.
+ */
+
+interface Props {
+  scheduleId: string;
+  summary: ScheduleResultsSummary;
+  analytics: AnalyticsResponse | null;
+  analyticsError: string | null;
+}
+
+function Stat({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string | number;
+  tone?: string | undefined;
+}) {
+  return (
+    <div style={{ minWidth: '7rem' }}>
+      <div className="muted" style={{ fontSize: '0.85rem' }}>
+        {label}
+      </div>
+      <div style={{ fontSize: '1.5rem', fontWeight: 700, color: tone ?? 'inherit' }}>{value}</div>
+    </div>
+  );
+}
+
+export function ResultsConsole({ scheduleId, summary, analytics, analyticsError }: Props) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [note, setNote] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function release() {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+
+    try {
+      const response = await fetch(`/api/v1/schedules/${scheduleId}/release-results`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ note, sendEmail: true }),
+      });
+      const payload: unknown = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        setError(
+          typeof payload === 'object' && payload !== null && 'error' in payload
+            ? String((payload as { error: unknown }).error)
+            : 'Could not release these results',
+        );
+        return;
+      }
+
+      const released = (payload as { released?: number }).released ?? 0;
+      setMessage(
+        released === 0
+          ? 'Nothing left to release — every result on this schedule was already published.'
+          : `Released ${released} ${released === 1 ? 'result' : 'results'}. Emails are queued.`,
+      );
+      setConfirming(false);
+      setNote('');
+      router.refresh();
+    } catch {
+      setError('Network error. Nothing was released.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      {error ? (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {message ? (
+        <p className="alert" role="status" style={{ borderColor: 'var(--ok)' }}>
+          {message}
+        </p>
+      ) : null}
+
+      <section className="card">
+        <h2>Marking</h2>
+        <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+          <Stat label="Attempts" value={summary.attempts} />
+          <Stat label="Graded" value={summary.graded} />
+          <Stat label="Released" value={summary.released} tone="var(--ok)" />
+          <Stat
+            label="Held"
+            value={summary.held}
+            tone={summary.held > 0 ? 'var(--warn)' : undefined}
+          />
+          <Stat label="Emails sent" value={summary.emailsSent} />
+          <Stat
+            label="Emails failed"
+            value={summary.emailsFailed}
+            tone={summary.emailsFailed > 0 ? 'var(--danger)' : undefined}
+          />
+        </div>
+
+        {summary.graded < summary.attempts ? (
+          <p className="muted">
+            {summary.attempts - summary.graded} attempt
+            {summary.attempts - summary.graded === 1 ? '' : 's'} not graded yet. Only finalised
+            attempts are marked; the worker picks up the rest automatically.
+          </p>
+        ) : null}
+
+        {confirming ? (
+          <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
+            <p>
+              <strong>Release {summary.held} held result{summary.held === 1 ? '' : 's'}?</strong>{' '}
+              Candidates will see their marks immediately and will be emailed. This cannot be
+              undone.
+            </p>
+            <label className="field">
+              <span>Note for the audit trail (optional)</span>
+              <input
+                type="text"
+                value={note}
+                maxLength={500}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="e.g. released early at the Controller of Examinations' request"
+                data-testid="release-note"
+              />
+            </label>
+            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.75rem' }}>
+              <button
+                className="btn"
+                type="button"
+                disabled={busy}
+                onClick={() => void release()}
+                data-testid="release-confirm"
+              >
+                {busy ? 'Releasing…' : 'Yes, release now'}
+              </button>
+              <button
+                className="btn btn-secondary"
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirming(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            className="btn"
+            type="button"
+            disabled={busy || summary.held === 0}
+            onClick={() => setConfirming(true)}
+            data-testid="release-results"
+          >
+            {summary.held === 0 ? 'All results released' : `Release ${summary.held} result(s) now`}
+          </button>
+        )}
+
+        {!summary.windowClosed && summary.releasePolicy === 'after_close' ? (
+          <p className="muted" style={{ marginTop: '0.75rem', marginBottom: 0 }}>
+            This exam releases automatically when the window closes. Releasing now overrides that —
+            use it only if you intend candidates to see their marks while others may still be
+            sitting.
+          </p>
+        ) : null}
+      </section>
+
+      <AnalyticsPanel analytics={analytics} error={analyticsError} />
+    </>
+  );
+}
+
+function AnalyticsPanel({
+  analytics,
+  error,
+}: {
+  analytics: AnalyticsResponse | null;
+  error: string | null;
+}) {
+  if (error) {
+    return (
+      <section className="card">
+        <h2>Analytics</h2>
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      </section>
+    );
+  }
+
+  if (!analytics || analytics.status !== 'ready') {
+    return (
+      <section className="card" data-testid="analytics-pending">
+        <h2>Analytics</h2>
+        <p className="muted" style={{ marginBottom: 0 }}>
+          {analytics?.status === 'failed'
+            ? `The last computation failed: ${analytics.error ?? 'unknown error'}. It has been requeued.`
+            : 'Being computed by the worker. Reload in a moment — analytics are never computed inside a page request.'}
+        </p>
+      </section>
+    );
+  }
+
+  const distribution = analytics.distribution;
+
+  return (
+    <>
+      {distribution ? (
+        <section className="card" data-testid="analytics-distribution">
+          <h2>Score distribution</h2>
+          <p className="muted">
+            {distribution.count} graded {distribution.count === 1 ? 'result' : 'results'} · mean{' '}
+            {distribution.mean} / {distribution.maxTotal} ({distribution.meanPercent}%) · median{' '}
+            {distribution.median} · σ {distribution.stdDev} · range {distribution.min}–
+            {distribution.max}
+          </p>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Marks</th>
+                <th>Candidates</th>
+                <th style={{ width: '50%' }}>Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              {distribution.buckets.map((bucket) => (
+                <tr key={bucket.label}>
+                  <td>{bucket.label}</td>
+                  <td>{bucket.count}</td>
+                  <td>
+                    {/* A bar rather than a chart library: one dependency fewer,
+                        and it degrades to a readable number without CSS. */}
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        display: 'inline-block',
+                        height: '0.75rem',
+                        width: `${Math.round(bucket.share * 100)}%`,
+                        minWidth: bucket.count > 0 ? '2px' : 0,
+                        background: 'var(--accent)',
+                        borderRadius: '2px',
+                      }}
+                    />{' '}
+                    <span className="muted">{Math.round(bucket.share * 1000) / 10}%</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
+
+      <section className="card" data-testid="analytics-difficulty">
+        <h2>Question difficulty</h2>
+        <p className="muted">
+          Percent correct across every candidate who sat the item. Hardest first. Showing{' '}
+          {analytics.items.length} of {analytics.page.total}.
+        </p>
+
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Q</th>
+                <th>Section</th>
+                <th>Correct</th>
+                <th>Band</th>
+                <th>Blank</th>
+                <th>Mean marks</th>
+                <th>Sat by</th>
+              </tr>
+            </thead>
+            <tbody>
+              {analytics.items.map((item) => (
+                <tr key={item.questionVersionId}>
+                  <td>{item.position}</td>
+                  <td>{item.sectionTitle ?? '—'}</td>
+                  <td>{item.percentCorrect}%</td>
+                  <td>{item.band.replace(/_/g, ' ')}</td>
+                  <td>{Math.round(item.blankRate * 100)}%</td>
+                  <td>{item.meanScore}</td>
+                  <td>{item.seen}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {analytics.flags.length > 0 ? (
+          <p className="muted" style={{ marginBottom: 0 }}>
+            Worth a look before the next sitting:{' '}
+            {analytics.flags.map((flag) => flag.reason.replace(/_/g, ' ')).join(', ')}.
+          </p>
+        ) : null}
+      </section>
+    </>
+  );
+}

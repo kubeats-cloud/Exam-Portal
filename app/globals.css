@@ -1,0 +1,1031 @@
+/* Pass 0 baseline styles. The student runner (Pass 3) builds its palette and
+   zoom controls on top of these tokens. */
+
+:root {
+  color-scheme: light dark;
+
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --border: #d9d9de;
+  --text: #16161a;
+  --muted: #5d5d66;
+  --accent: #1c4ed8;
+  --accent-text: #ffffff;
+  --danger: #b4231f;
+  --ok: #156b35;
+
+  /* §10: 18px base type. */
+  --font-base: 18px;
+  --radius: 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121216;
+    --surface: #1b1b21;
+    --border: #35353f;
+    --text: #f2f2f5;
+    --muted: #a6a6b2;
+    --accent: #7aa2ff;
+    --accent-text: #0b0b0f;
+    --danger: #ff8d87;
+    --ok: #74d49b;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: var(--font-base);
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.55;
+}
+
+a {
+  color: var(--accent);
+}
+
+.shell {
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 1rem;
+  margin-bottom: 2rem;
+}
+
+.topbar h1 {
+  font-size: 1.4rem;
+  margin: 0;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.card h2 {
+  margin-top: 0;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* §10: interactive targets at least 44px tall. */
+.btn,
+input[type='email'],
+input[type='password'],
+input[type='text'] {
+  min-height: 44px;
+  font: inherit;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.9rem;
+}
+
+input {
+  width: 100%;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.btn {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: transparent;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--border);
+  font-weight: 500;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.field {
+  display: block;
+  margin-bottom: 1rem;
+}
+
+.field span {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+  font-size: 0.95rem;
+}
+
+.alert {
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.pill {
+  display: inline-block;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.1rem 0.7rem;
+  margin: 0 0.35rem 0.35rem 0;
+  font-size: 0.8rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+th {
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+code {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 0.85em;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+/* ===========================================================================
+   Student runner (Pass 3)
+   Palette states are distinguished by COLOUR *and* SHAPE, so the paper is
+   readable without colour vision (docs/BUILD-SPEC.md §10).
+   =========================================================================== */
+
+:root {
+  --warn: #9a5b00;
+  --pal-not-visited: #6b6b76;
+  --pal-not-answered: #b4231f;
+  --pal-answered: #156b35;
+  --pal-marked: #6b3fa0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --warn: #e0a33a;
+    --pal-not-visited: #9a9aa6;
+    --pal-not-answered: #ff8d87;
+    --pal-answered: #74d49b;
+    --pal-marked: #c3a0ff;
+  }
+}
+
+.exam-shell {
+  max-width: 78rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 4rem;
+}
+
+.exam-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--border);
+  padding-bottom: 0.75rem;
+  margin-bottom: 1rem;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 10;
+}
+
+.exam-header h1 {
+  font-size: 1.2rem;
+  margin: 0;
+}
+
+.exam-header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/* §10: a LARGE server-synced timer. */
+.exam-timer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  border: 2px solid;
+  border-radius: var(--radius);
+  padding: 0.3rem 0.9rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 8.5rem;
+}
+
+.exam-timer strong {
+  font-size: 1.9rem;
+  line-height: 1.1;
+}
+
+.exam-timer-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.8;
+}
+
+.save-chip {
+  border: 1px solid;
+  border-radius: 999px;
+  padding: 0.25rem 0.8rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.offline-banner {
+  border-color: var(--warn);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+}
+
+.exam-body {
+  display: grid;
+  grid-template-columns: 1fr 18rem;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 60rem) {
+  .exam-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.exam-main {
+  min-width: 0;
+}
+
+.question {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+}
+
+.question-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.question-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
+}
+
+.question-head p {
+  margin: 0;
+}
+
+.question-stem {
+  font-size: 1.05rem;
+  line-height: 1.6;
+  margin: 0 0 1.25rem;
+}
+
+.options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+/* §10: full-width options, at least 44px tall. */
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.7rem 0.9rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  background: var(--bg);
+}
+
+.option:hover {
+  border-color: var(--accent);
+}
+
+.option.is-selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+
+.option input {
+  width: auto;
+  min-height: auto;
+  margin-top: 0.2rem;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.numeric-entry {
+  max-width: 20rem;
+}
+
+/* ---------------------------------------------------------------------------
+ * Pass 7 — images on questions, matching, ordering
+ * ------------------------------------------------------------------------- */
+
+/*
+ * A figure on a question. Focusable, so a keyboard user reaches it on the way
+ * through the question rather than tabbing straight past the only thing the
+ * question is about.
+ */
+.question-figure {
+  margin: 0 0 1.25rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  max-width: 44rem;
+}
+
+.question-figure:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.question-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: calc(var(--radius) - 2px);
+}
+
+/* The description is shown as well as being the alt text: a candidate whose
+   image fails to load still has the words. */
+.question-figure figcaption {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+}
+
+.option-image {
+  display: block;
+  max-width: min(100%, 18rem);
+  height: auto;
+  margin-top: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) - 2px);
+}
+
+.matching {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.matching-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.6rem 0.9rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.matching-prompt {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  flex: 1 1 16rem;
+  cursor: pointer;
+}
+
+.matching-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.matching-select {
+  flex: 1 1 14rem;
+  min-height: 44px;
+  padding: 0.5rem 0.7rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+
+.matching-legend {
+  padding: 0.6rem 0.9rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+.matching-legend > p {
+  margin: 0 0 0.4rem;
+}
+
+.matching-legend ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.ordering {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+  counter-reset: none;
+}
+
+.ordering-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.6rem 0.9rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.ordering-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.ordering-text {
+  flex: 1 1 auto;
+}
+
+.ordering-controls {
+  display: flex;
+  gap: 0.35rem;
+  flex: none;
+}
+
+/* The move buttons must still clear 44px for a touch target (§10). */
+.ordering-controls .btn {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.exam-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
+/* Submit sits apart from navigation so it is never pressed by accident. */
+.exam-submit-row {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--border);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+  border-color: transparent;
+}
+
+/* --- palette ------------------------------------------------------------ */
+
+.palette {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+  position: sticky;
+  top: 6.5rem;
+}
+
+.palette h2 {
+  margin: 0 0 0.75rem;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.palette-grid {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.6rem, 1fr));
+  gap: 0.45rem;
+}
+
+.palette-cell {
+  width: 100%;
+  min-height: 2.6rem;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  border: 2px solid;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.palette-cell.is-current {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Shape carries the same information as colour. */
+.pal-not-visited {
+  background: var(--pal-not-visited);
+  border-color: var(--pal-not-visited);
+  border-radius: 2px; /* square */
+}
+
+.pal-not-answered {
+  background: var(--pal-not-answered);
+  border-color: var(--pal-not-answered);
+  border-radius: 50%; /* circle */
+}
+
+.pal-answered {
+  background: var(--pal-answered);
+  border-color: var(--pal-answered);
+  border-radius: 50% 50% 50% 2px; /* teardrop */
+}
+
+.pal-marked {
+  background: var(--pal-marked);
+  border-color: var(--pal-marked);
+  border-radius: 2px;
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%); /* diamond */
+}
+
+.pal-answered-marked {
+  background: var(--pal-marked);
+  border-color: var(--pal-answered);
+  border-width: 4px;
+  border-radius: 50%;
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); /* star */
+}
+
+.palette-legend {
+  margin: 0;
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+}
+
+.palette-legend > div {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.palette-legend dt,
+.palette-legend dd {
+  margin: 0;
+}
+
+.palette-key {
+  display: block;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 2px solid;
+}
+
+/* --- modal --------------------------------------------------------------- */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 55%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 100;
+}
+
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  max-width: 30rem;
+  width: 100%;
+}
+
+.modal h2 {
+  margin-top: 0;
+}
+
+.summary-table th {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.95rem;
+  color: var(--text);
+  width: 55%;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 1.25rem;
+}
+
+.check-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.check-list li[data-ok='false'] {
+  color: var(--danger);
+}
+
+.check-list li[data-ok='true'],
+.check-list li[data-ok] {
+  color: var(--ok);
+}
+
+/* --- Pass 5: integrity + invigilation ------------------------------------ */
+
+/*
+ * The question stem is not selectable (docs/BUILD-SPEC.md §14).
+ *
+ * A deterrent, not a lock: a screenshot still works and always will. What this
+ * removes is the effortless select-and-copy path, which is the one that actually
+ * walks a question bank out of the building. Selection is not something a
+ * candidate needs in order to read and answer, so nothing is lost; screen
+ * readers are unaffected, because this hides nothing from the accessibility
+ * tree.
+ */
+.no-copy {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The warning overlay is a red-edged version of the summary modal. */
+.integrity-modal {
+  border: 2px solid var(--danger);
+}
+
+/* --- the invigilator's live board ---------------------------------------- */
+
+.live-board {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.live-board th,
+.live-board td {
+  text-align: left;
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.live-board th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.live-board tr[data-flagged='true'] {
+  background: #fff6f5;
+}
+
+/*
+ * Presence by COLOUR AND SHAPE, the same rule the candidate palette follows
+ * (§10). An invigilator scanning sixty rows for a red dot must not be relying on
+ * hue alone.
+ */
+.presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.presence::before {
+  content: '●';
+  font-size: 0.8rem;
+}
+
+.presence[data-presence='online'] {
+  color: var(--ok);
+}
+
+.presence[data-presence='slow'] {
+  color: var(--warn);
+}
+
+.presence[data-presence='slow']::before {
+  content: '◐';
+}
+
+.presence[data-presence='stale'] {
+  color: var(--danger);
+}
+
+.presence[data-presence='stale']::before {
+  content: '✕';
+}
+
+.presence[data-presence='never_seen'] {
+  color: var(--muted);
+}
+
+.presence[data-presence='never_seen']::before {
+  content: '○';
+}
+
+.progress-bar {
+  display: block;
+  width: 5rem;
+  height: 0.5rem;
+  background: var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.btn-small {
+  min-height: auto;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.85rem;
+  border-radius: var(--radius);
+}
+
+.flag-count {
+  display: inline-block;
+  min-width: 1.75rem;
+  text-align: center;
+  padding: 0.1rem 0.35rem;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.flag-count[data-tone='clear'] {
+  color: var(--muted);
+}
+
+.flag-count[data-tone='warn'] {
+  color: #fff;
+  background: var(--warn);
+}
+
+.flag-count[data-tone='danger'] {
+  color: #fff;
+  background: var(--danger);
+}
+
+/* ---------------------------------------------------------------------------
+ * Pass 8 — essays, answer files, the QR hand-off, the marking screen
+ * ------------------------------------------------------------------------- */
+
+.essay-answer textarea {
+  width: 100%;
+  font: inherit;
+  line-height: 1.6;
+  padding: 0.75rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: inherit;
+  resize: vertical;
+}
+
+.essay-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.essay-count[data-over='true'] {
+  color: var(--warn);
+}
+
+.essay-response {
+  margin: 0;
+  padding: 0.9rem 1.1rem;
+  border-left: 4px solid var(--accent);
+  background: var(--bg);
+  border-radius: var(--radius);
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.artifact-answer {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.artifact-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.artifact {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.artifact-thumb {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: calc(var(--radius) - 2px);
+  border: 1px solid var(--border);
+  flex: none;
+}
+
+/* A marker needs to read the candidate's handwriting, not identify a thumbnail. */
+.artifact-thumb-large {
+  width: min(100%, 28rem);
+  height: auto;
+  object-fit: contain;
+}
+
+.artifact-icon {
+  font-size: 2rem;
+  line-height: 1;
+  flex: none;
+}
+
+.artifact-meta {
+  display: grid;
+  gap: 0.2rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.capture-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.capture-panel {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+.capture-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.camera-preview {
+  width: 100%;
+  max-width: 32rem;
+  border-radius: var(--radius);
+  background: #000;
+}
+
+.qr-code {
+  display: block;
+  width: min(100%, 15rem);
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* The phone page: one hand, one thumb, bright sunlight. */
+.capture-shell {
+  max-width: 34rem;
+}
+
+.capture-field input[type='file'] {
+  min-height: 3.5rem;
+  padding: 0.9rem;
+}
+
+.rubric {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.rubric-row {
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.rubric-row .field {
+  margin-bottom: 0.25rem;
+}
+
+.rubric-row input {
+  max-width: 8rem;
+}

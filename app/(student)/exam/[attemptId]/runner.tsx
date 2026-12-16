@@ -1,0 +1,689 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { AttemptStateView, IntegrityView, ResponseValue } from '@/lib/contracts';
+import type { ProctoringStateView } from '@/lib/engine';
+import { useExamSession } from './use-exam-session';
+import { useIntegrity } from './use-integrity';
+import { useProctoring } from './use-proctoring';
+import { IdentityCheck } from './identity-check';
+import {
+  ExamTimer,
+  Palette,
+  QuestionView,
+  Receipt,
+  SaveChip,
+  SummaryModal,
+} from './components';
+import {
+  IntegrityChip,
+  IntegrityWarningOverlay,
+  PausedOverlay,
+  SuspendedScreen,
+  SupersededScreen,
+} from './integrity-components';
+
+/**
+ * The student runner (docs/BUILD-SPEC.md §10).
+ *
+ * Screens: system check + declaration → (identity check) → the exam → summary →
+ * receipt. The identity step appears only on a proctored exam, and only until
+ * it is satisfied or waived (§15.1).
+ *
+ * Everything the candidate relies on is server-authoritative: the paper comes
+ * from the server, the clock is `deadline_at − server_now`, and the submission is
+ * whatever the server says it is. The one thing that lives on the device is the
+ * outbox, and that exists precisely so a network drop cannot cost an answer.
+ */
+export function ExamRunner({
+  attemptId,
+  initial,
+  candidateName,
+}: {
+  attemptId: string;
+  initial: AttemptStateView;
+  candidateName: string;
+}) {
+  const session = useExamSession(attemptId, initial);
+  const [showSummary, setShowSummary] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [receipt, setReceipt] = useState<{ reference: string; submittedAt: string; answered: number } | null>(null);
+  /**
+   * Pass 9. Has the candidate moved past the declaration?
+   *
+   * Held HERE rather than inside `ReadyScreen`, because on a proctored exam the
+   * declaration is no longer the last screen before the clock — the identity
+   * check is — and the runner is what decides which one to render.
+   */
+  const [declared, setDeclared] = useState(false);
+  const [startingExam, setStartingExam] = useState(false);
+
+  /**
+   * T1 integrity (Pass 5).
+   *
+   * The hook watches and reports; the SERVER counts and decides. Both callbacks
+   * below do the same thing — ask the server what the truth now is — because
+   * neither a suspension nor a supersession is something this component is
+   * entitled to conclude on its own.
+   */
+  const { setIntegrity, reload } = session;
+  const onIntegrityUpdate = useCallback(
+    (view: IntegrityView) => setIntegrity(view),
+    [setIntegrity],
+  );
+  const onServerTookOver = useCallback(() => {
+    void reload();
+  }, [reload]);
+
+  const integrity = useIntegrity({
+    attemptId,
+    sessionId: session.sessionId,
+    state: session.integrity,
+    active: session.isLive && !session.paused,
+    onUpdate: onIntegrityUpdate,
+    onSuspended: onServerTookOver,
+    onSuperseded: onServerTookOver,
+  });
+
+  /**
+   * Pass 9. Periodic stills, on a proctored exam only.
+   *
+   * `active` is everything that must be true for a candidate to be photographed:
+   * the paper is live, the clock is running, and this tab is the one sitting the
+   * exam. A paused candidate has stepped away with permission — photographing
+   * them while an invigilator deals with a fire alarm is not proctoring, and
+   * `record_proctor_snapshot()` refuses it in SQL as well.
+   */
+  const snapshots = useProctoring({
+    attemptId,
+    proctoring: session.state.proctoring,
+    active: session.isLive && !session.paused && session.sessionValid !== false,
+    durationSec: Math.ceil(session.state.durationSec * session.state.timeMultiplier),
+  });
+
+  /**
+   * DERIVED from the server's status, not held in state.
+   *
+   * The server is the authority on whether this attempt is finished, so the
+   * screen follows it. An auto-submit that lands while the tab is open moves the
+   * candidate to the receipt on the next render, with no effect to synchronise
+   * and no window where the two disagree.
+   */
+  const proctoring = session.state.proctoring;
+
+  /**
+   * The identity check sits BETWEEN the declaration and the clock.
+   *
+   * Not before it: the declaration and the system check are what a candidate
+   * reads first in every exam, proctored or not, and the instructions are where
+   * they learn what this paper involves. Not after it either — §15.1 is explicit
+   * that the timer starts only once the check is done. So: ready → identity →
+   * exam, and the step is absent entirely from an unproctored exam.
+   *
+   * ## Why this is not `!gate.allowed`
+   *
+   * The first version keyed the step on the gate, which bounced the candidate
+   * back to the ready screen the instant their second photograph landed — the
+   * gate became satisfied, the step vanished, and the button that actually
+   * starts the exam went with it. The step is a property of the EXAM (does it
+   * ask?), not of how far through it this candidate is; the screen inside it is
+   * what tracks that, and the gate is what the Continue button is enabled by.
+   *
+   * A WAIVER removes the step, because there is then nothing to ask for and
+   * nothing to show — a candidate whose check an invigilator waived should press
+   * "I am ready" and start, not be walked through a screen that no longer
+   * applies to them.
+   */
+  const identityStep =
+    session.state.status === 'PRECREATED' &&
+    proctoring !== null &&
+    proctoring.identityCheck &&
+    proctoring.bypassedAt === null;
+
+  const screen: 'ready' | 'identity' | 'exam' | 'receipt' = session.isFinal
+    ? 'receipt'
+    : session.state.status !== 'PRECREATED'
+      ? 'exam'
+      : declared && identityStep
+        ? 'identity'
+        : 'ready';
+
+  const questions = session.state.questions;
+  const questionByPosition = useMemo(() => {
+    const map = new Map<number, (typeof questions)[number]>();
+    for (const question of questions) map.set(question.position, question);
+    return map;
+  }, [questions]);
+
+  /**
+   * A superseded session is checked FIRST.
+   *
+   * The tab that was taken over must stop showing a usable paper immediately —
+   * it cannot save anything, so leaving the questions on screen would invite a
+   * candidate to answer into a void. It is not a receipt either: the exam is
+   * very much still running, just not here.
+   */
+  if (integrity.superseded || session.sessionValid === false) {
+    return <SupersededScreen />;
+  }
+
+  if (session.state.submitReason === 'integrity_suspended') {
+    return (
+      <SuspendedScreen
+        reference={reference(attemptId)}
+        answered={receipt?.answered ?? session.summary.answered}
+        total={session.state.totalItems}
+      />
+    );
+  }
+
+  if (screen === 'receipt') {
+    const answered = receipt?.answered ?? session.summary.answered;
+    return (
+      <Receipt
+        attemptId={attemptId}
+        reference={receipt?.reference ?? reference(attemptId)}
+        submittedAt={receipt?.submittedAt ?? session.state.submittedAt ?? new Date().toISOString()}
+        timezone={session.state.schedule?.timezone ?? 'UTC'}
+        answered={answered}
+        total={session.state.totalItems}
+        auto={session.state.status === 'AUTO_SUBMITTED'}
+        submitReason={session.state.submitReason}
+      />
+    );
+  }
+
+  if (screen === 'ready') {
+    return (
+      <ReadyScreen
+        state={session.state}
+        candidateName={candidateName}
+        fatal={session.fatal}
+        integrity={session.integrity}
+        proctoring={proctoring}
+        identityStep={identityStep}
+        onStart={async () => {
+          /**
+           * On a proctored exam this button does NOT start the clock — it moves
+           * to the identity check, which is the screen that starts it. The
+           * fullscreen request therefore moves with it: browsers grant
+           * fullscreen only from a user gesture, so it has to be asked for on
+           * whichever press is the last one before the paper appears.
+           */
+          if (identityStep) {
+            setDeclared(true);
+            return;
+          }
+
+          /**
+           * Fullscreen is requested HERE, inside the click handler, because
+           * browsers grant it only from a user gesture. Asking after the start
+           * round trip would be asking from a promise callback, which Chrome
+           * and Firefox both refuse — the request would silently do nothing and
+           * the candidate would then be warned for leaving a mode they were
+           * never put into.
+           */
+          if (session.integrity?.fullscreenRequired) await integrity.enterFullscreen();
+          // No screen to set: `screen` follows the status the server returns.
+          await session.start();
+        }}
+      />
+    );
+  }
+
+  if (screen === 'identity' && proctoring) {
+    return (
+      <IdentityCheck
+        proctoring={proctoring}
+        scheduleName={session.state.schedule?.name ?? ''}
+        candidateName={candidateName}
+        fatal={session.fatal}
+        starting={startingExam}
+        onConsent={async (decision) => {
+          await session.recordConsent(decision);
+        }}
+        onCapture={(kind, file) => session.uploadIdentityCapture(kind, file)}
+        onStart={async () => {
+          setStartingExam(true);
+          /**
+           * The last gesture before the paper, so this is where fullscreen is
+           * asked for on a proctored exam (see the ReadyScreen handler).
+           */
+          if (session.integrity?.fullscreenRequired) await integrity.enterFullscreen();
+          await session.start();
+          setStartingExam(false);
+        }}
+      />
+    );
+  }
+
+  const current = session.currentItem
+    ? questionByPosition.get(session.position) ?? null
+    : null;
+
+  return (
+    <div className="exam-shell">
+      <header className="exam-header">
+        <div>
+          <h1>{session.state.schedule?.name || 'Examination'}</h1>
+          <p className="muted">{candidateName}</p>
+        </div>
+        <div className="exam-header-right">
+          {/*
+            Pass 9. A candidate on a proctored exam can see that the camera is
+            doing what the consent screen said it would, and how many stills have
+            been taken. Not decoration: "you are being photographed periodically"
+            is a promise, and a promise with no visible evidence is one a
+            candidate has to take on trust for three hours.
+          */}
+          {proctoring?.liveSnapshots && proctoring.consent === 'consented' ? (
+            <span
+              className="flag-count"
+              data-tone={snapshots.unavailable ? 'warn' : 'clear'}
+              data-testid="snapshot-chip"
+              title={
+                snapshots.unavailable ??
+                `A still is taken about every ${Math.round(
+                  (proctoring.snapshotIntervalSec ?? 0) / 60,
+                )} minutes. Only the invigilators can see them.`
+              }
+            >
+              {snapshots.capturing ? '◉' : '◎'} {snapshots.taken}
+            </span>
+          ) : null}
+          {session.integrity ? <IntegrityChip state={session.integrity} /> : null}
+          <SaveChip status={session.saveStatus} pending={session.pending} />
+          <ExamTimer remaining={session.remaining} state={session.timer} />
+        </div>
+      </header>
+
+      {snapshots.unavailable ? (
+        <p className="alert" role="status" data-testid="snapshot-unavailable">
+          {snapshots.unavailable} Your answers are unaffected and you will not be penalised — keep
+          working.
+        </p>
+      ) : null}
+
+      {!session.online ? (
+        <p className="alert offline-banner" role="status" data-testid="offline-banner">
+          You are offline. Your answers are being stored on this device and will sync automatically
+          when the connection returns. Keep working.
+        </p>
+      ) : null}
+
+      {session.fatal ? (
+        <p className="alert" role="alert">
+          {session.fatal}
+        </p>
+      ) : null}
+
+      <div className="exam-body">
+        <main className="exam-main">
+          {current ? (
+            <>
+              <QuestionView
+                question={current}
+                answer={session.answers[current.attemptItemId]}
+                disabled={!session.isLive || session.paused}
+                onAnswer={(value: ResponseValue) =>
+                  void session.answer(current.attemptItemId, value)
+                }
+                onBlockedCopy={(kind) => integrity.observe(kind)}
+                /**
+                 * Pass 7. Every figure is fetched through the attempt, so the
+                 * server re-authorises each request against this candidate's own
+                 * paper and the browser never holds a storage key, a bank id or
+                 * anything else about where the picture came from.
+                 */
+                mediaSrc={(assetId) => `/api/v1/attempts/${attemptId}/media/${assetId}`}
+                /**
+                 * Pass 8. A file or photo answer uploads to the server while the
+                 * candidate is answering, so the control is handed the attempt
+                 * it belongs to, the files already attached, and a way to
+                 * re-read them. The list is always the SERVER's.
+                 */
+                artifacts={{
+                  attemptId,
+                  items: session.artifacts[current.attemptItemId] ?? [],
+                  refresh: () => session.refreshArtifacts(current.attemptItemId),
+                }}
+              />
+
+              <nav className="exam-actions" aria-label="Question navigation">
+                <button
+                  className="btn btn-secondary"
+                  type="button"
+                  disabled={session.position <= 1}
+                  onClick={() => session.setPosition(session.position - 1)}
+                  data-testid="prev"
+                >
+                  ← Previous
+                </button>
+
+                <button
+                  className="btn btn-secondary"
+                  type="button"
+                  onClick={() => void session.toggleFlag(current.attemptItemId)}
+                  data-testid="mark-review"
+                >
+                  {session.answers[current.attemptItemId]?.flagged
+                    ? 'Unmark review'
+                    : 'Mark for review'}
+                </button>
+
+                <button
+                  className="btn btn-secondary"
+                  type="button"
+                  disabled={!session.isLive || session.paused}
+                  onClick={() => void session.answer(current.attemptItemId, null)}
+                  data-testid="clear"
+                >
+                  Clear
+                </button>
+
+                <button
+                  className="btn"
+                  type="button"
+                  disabled={session.position >= session.items.length}
+                  onClick={() => session.setPosition(session.position + 1)}
+                  data-testid="next"
+                >
+                  Save &amp; Next →
+                </button>
+              </nav>
+
+              {/* Submit is kept away from the navigation row on purpose (§10). */}
+              <div className="exam-submit-row">
+                <button
+                  className="btn btn-danger"
+                  type="button"
+                  onClick={() => setShowSummary(true)}
+                  data-testid="open-submit"
+                >
+                  Submit exam
+                </button>
+              </div>
+            </>
+          ) : (
+            <p className="muted">Loading your paper…</p>
+          )}
+        </main>
+
+        <Palette
+          states={session.paletteByPosition}
+          counts={session.counts}
+          position={session.position}
+          onJump={(next) => session.setPosition(next)}
+        />
+      </div>
+
+      {session.paused ? <PausedOverlay /> : null}
+
+      {integrity.warning ? (
+        <IntegrityWarningOverlay
+          warning={integrity.warning}
+          onAcknowledge={integrity.acknowledge}
+          fullscreenRequired={session.integrity?.fullscreenRequired ?? false}
+          willSuspend={session.integrity?.onExceed === 'suspend_and_submit'}
+        />
+      ) : null}
+
+      {showSummary ? (
+        <SummaryModal
+          summary={session.summary}
+          remaining={session.remaining}
+          busy={submitting}
+          onCancel={() => setShowSummary(false)}
+          onConfirm={async () => {
+            setSubmitting(true);
+            const result = await session.submit();
+            setSubmitting(false);
+            if (result) {
+              setReceipt({
+                reference: result.reference,
+                submittedAt: result.submittedAt,
+                answered: result.answered,
+              });
+              setShowSummary(false);
+            }
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * System check, instructions and declaration. The timer does not start until the
+ * candidate confirms — §10 is explicit that "I am ready" is the trigger.
+ */
+function ReadyScreen({
+  state,
+  candidateName,
+  fatal,
+  integrity,
+  proctoring,
+  identityStep,
+  onStart,
+}: {
+  state: AttemptStateView;
+  candidateName: string;
+  fatal: string | null;
+  integrity: IntegrityView | null;
+  proctoring: ProctoringStateView | null;
+  /** True when the next screen is the identity check rather than the paper. */
+  identityStep: boolean;
+  onStart: () => Promise<void>;
+}) {
+  const [declared, setDeclared] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [checks, setChecks] = useState<{ storage: boolean; online: boolean } | null>(null);
+
+  useEffect(() => {
+    // A real system check: can this browser persist answers, and is it online?
+    void (async () => {
+      const { outboxAvailable } = await import('./outbox');
+      setChecks({
+        storage: await outboxAvailable(),
+        online: typeof navigator === 'undefined' ? true : navigator.onLine,
+      });
+    })();
+  }, []);
+
+  const minutes = Math.round((state.durationSec * state.timeMultiplier) / 60);
+
+  return (
+    <main className="shell" style={{ maxWidth: '44rem' }} data-testid="ready-screen">
+      <div className="topbar">
+        <div>
+          <h1>{state.schedule?.name || 'Examination'}</h1>
+          <p className="muted">{candidateName}</p>
+        </div>
+      </div>
+
+      <section className="card">
+        <h2>System check</h2>
+        {checks === null ? (
+          <p className="muted">Checking…</p>
+        ) : (
+          <ul className="check-list">
+            <li data-ok={checks.storage} data-testid="check-storage">
+              {checks.storage ? '✓' : '✕'} Local answer storage{' '}
+              {checks.storage ? 'available' : 'unavailable — answers may be lost on a network drop'}
+            </li>
+            <li data-ok={checks.online} data-testid="check-online">
+              {checks.online ? '✓' : '✕'} Network {checks.online ? 'connected' : 'offline'}
+            </li>
+            <li data-ok>✓ Server-synced timer</li>
+          </ul>
+        )}
+      </section>
+
+      <section className="card">
+        <h2>Instructions</h2>
+        <ul>
+          <li>
+            This paper has <strong>{state.totalItems}</strong> questions worth{' '}
+            <strong>{state.totalMarks}</strong> marks.
+          </li>
+          <li>
+            You have <strong>{minutes} minutes</strong> once you begin
+            {state.timeMultiplier > 1 ? ' (including your approved extra time)' : ''}.
+          </li>
+          <li>Your answers save automatically as you work.</li>
+          <li>
+            If your connection drops, keep answering — answers are stored on this device and sync
+            when the connection returns.
+          </li>
+          <li>
+            The exam submits itself when the time runs out. You can submit earlier from the Submit
+            button.
+          </li>
+          <li>Use the palette on the right to move between questions and mark any for review.</li>
+        </ul>
+      </section>
+
+      {/*
+        The integrity rules are stated BEFORE the declaration is signed.
+        A candidate agreeing to a rule they have not been shown is not a
+        declaration, and "Warning 1 of 3" halfway through a paper is a poor time
+        to learn that switching tabs was ever counted.
+      */}
+      {integrity?.enforced ? (
+        <section className="card" data-testid="integrity-rules">
+          <h2>Exam conditions</h2>
+          <ul>
+            {integrity.fullscreenRequired ? (
+              <li>
+                This exam runs in <strong>full screen</strong>. It opens when you press the
+                button below.
+              </li>
+            ) : null}
+            <li>
+              Leaving the exam — switching tabs or windows, or leaving full screen — is{' '}
+              <strong>recorded and counted</strong>.
+            </li>
+            <li>
+              You are allowed <strong>{integrity.maxWarnings}</strong> warning
+              {integrity.maxWarnings === 1 ? '' : 's'}.{' '}
+              {integrity.onExceed === 'suspend_and_submit'
+                ? 'After that your exam is submitted automatically and you cannot continue.'
+                : 'Each further occurrence is recorded for the invigilator.'}
+            </li>
+            <li>
+              The count is kept on the server. Reloading the page, clearing your browser or
+              using a different device does not reset it.
+            </li>
+            <li>
+              Only one window may sit this exam at a time. Opening it elsewhere takes over, and
+              this one stops saving.
+            </li>
+            {integrity.countedEvents > 0 ? (
+              <li data-testid="integrity-prior-count">
+                <strong>
+                  {integrity.countedEvents} warning
+                  {integrity.countedEvents === 1 ? ' has' : 's have'} already been recorded
+                </strong>{' '}
+                against this attempt.
+              </li>
+            ) : null}
+          </ul>
+          <p className="muted" style={{ marginBottom: 0 }}>
+            If your browser will not open full screen, carry on — you will not be penalised for
+            that. Tell the invigilator so it is on the record.
+          </p>
+        </section>
+      ) : null}
+
+      {/*
+        Pass 9. The proctoring conditions are stated on the READY screen as well
+        as on the consent screen, and that is not a duplication: this is the
+        screen a candidate reads before signing the declaration, and "I confirm I
+        am sitting this exam myself" is a different thing to sign when you know a
+        photograph of you is about to be taken. The consent screen then asks
+        properly, with the detail and the alternative.
+      */}
+      {proctoring?.identityCheck ? (
+        <section className="card" data-testid="proctoring-notice">
+          <h2>Identity check</h2>
+          <ul>
+            <li>
+              Before the timer starts you will be asked to confirm your identity
+              {proctoring.requireIdCard && proctoring.requireFace
+                ? ' with a photograph of your ID card and a photograph of you'
+                : proctoring.requireIdCard
+                  ? ' with a photograph of your ID card'
+                  : ' with a photograph of you'}
+              .
+            </li>
+            {proctoring.liveSnapshots ? (
+              <li>
+                Still photographs are then taken about every{' '}
+                {Math.round((proctoring.snapshotIntervalSec ?? 0) / 60)} minutes during the exam.{' '}
+                <strong>No video and no sound</strong> are recorded.
+              </li>
+            ) : null}
+            <li>
+              They are kept for {proctoring.retentionDays} day
+              {proctoring.retentionDays === 1 ? '' : 's'}, seen only by the invigilators and
+              reviewers for this session, and then deleted.
+            </li>
+            <li>
+              <strong>You can decline.</strong> The next screen explains exactly what is captured
+              and offers another way to sit the exam.
+            </li>
+          </ul>
+        </section>
+      ) : null}
+
+      <section className="card">
+        <h2>Declaration</h2>
+        {fatal ? (
+          <p className="alert" role="alert">
+            {fatal}
+          </p>
+        ) : null}
+
+        <label className="field" htmlFor="declaration">
+          <input
+            id="declaration"
+            type="checkbox"
+            style={{ width: 'auto', minHeight: 'auto', marginRight: '0.5rem' }}
+            checked={declared}
+            onChange={(event) => setDeclared(event.target.checked)}
+            data-testid="declaration"
+          />
+          I have read the instructions and confirm I am sitting this exam myself.
+        </label>
+
+        <button
+          className="btn"
+          type="button"
+          disabled={!declared || starting}
+          data-testid="i-am-ready"
+          onClick={async () => {
+            setStarting(true);
+            await onStart();
+            setStarting(false);
+          }}
+        >
+          {starting
+            ? 'Starting…'
+            : identityStep
+              ? 'I am ready — continue to the identity check'
+              : 'I am ready — start the exam'}
+        </button>
+        <p className="muted" style={{ marginTop: '0.75rem', marginBottom: 0 }}>
+          {identityStep
+            ? 'Your timer does not start yet — the identity check comes first.'
+            : 'Your timer starts when you press this button.'}
+        </p>
+      </section>
+    </main>
+  );
+}
+
+/** Mirrors attemptReference() on the server, for the optimistic receipt. */
+function reference(attemptId: string): string {
+  return attemptId.replace(/-/g, '').slice(0, 12).toUpperCase();
+}
