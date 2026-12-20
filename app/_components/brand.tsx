@@ -1,5 +1,5 @@
 /**
- * Karnavati University brand furniture (Pass 14).
+ * Karnavati University brand furniture.
  *
  * ## The one place artwork is named
  *
@@ -16,61 +16,117 @@
  * decision, or talks to the network.
  */
 
+/*
+  ## TEMPORARY STOCK PHOTOGRAPHY — replace before launch
+  ------------------------------------------------------------------------
+  The three `campus*` images below are STOCK placeholders, not Karnavati
+  University. They are licensed for commercial use with no attribution
+  required (Unsplash License), so they are safe to ship in the interim, but
+  they show OTHER institutions' buildings and must be swapped for official KU
+  photography before this portal goes live. See NOTICE-ASSETS.md in the
+  repository root for each photograph's source URL and photographer.
+
+  Swapping them is editing the three paths here and nothing else.
+
+  The `logo` and `naac` marks are a different problem and are deliberately NOT
+  stock: a stand-in university logo would misrepresent the institution rather
+  than merely under-represent it. They remain hand-drawn approximations until
+  KU's real artwork is supplied, and they are tracked separately.
+*/
 export const BRAND_ASSETS = {
-  /** Square flame mark. Header, login panel. */
+  /** Flame mark over the KARNAVATI UNIVERSITY wordmark. Header, login panel. */
   logo: '/assets/brand/ku-flame-logo.svg',
-  /** Wide accreditation badge, ~3.3:1. */
+  /** NAAC Grade A+ accreditation lockup. */
   naac: '/assets/brand/naac-a-plus-badge.svg',
-  /** Landscape campus photograph behind hero banners. */
-  campus: '/assets/brand/campus-hero.svg',
+  /** Portrait crop (3:4) behind the login panel. TEMPORARY STOCK. */
+  campusLogin: '/assets/brand/campus-login.jpg',
+  /** Wide aerial (8:3) behind the dashboard hero. TEMPORARY STOCK. */
+  campusAerial: '/assets/brand/campus-aerial.jpg',
+  /** Landscape crop (4:3) for the help banner. TEMPORARY STOCK. */
+  campusHelp: '/assets/brand/campus-help.jpg',
 } as const;
 
 /** The institution and product names, in one place for the same reason. */
 export const BRAND_TEXT = {
   institution: 'Karnavati University',
-  product: 'KU Exam360',
+  /** The big half of the header wordmark. */
+  wordmark: 'Exam360',
+  /** The small half, under it. */
   portal: 'Examination Portal',
-  accreditation: 'NAAC Accredited · Grade A+',
+  product: 'KU Exam360',
+  accreditation: 'NAAC Grade A+ — Accredited University',
 } as const;
 
 /**
- * The flame mark plus the "Examination Portal / KU Exam360" wordmark.
+ * The full header lockup: KU mark · rule · NAAC badge · rule · Exam360 wordmark.
  *
- * `decorative` drops the logo out of the accessibility tree — correct when the
- * wordmark beside it already says the same words, so a screen reader does not
- * read the institution's name twice in a row.
+ * The two images carry real alt text rather than being decorative — an
+ * institution's name and its accreditation grade are information, not ornament,
+ * and a candidate using a screen reader is entitled to both. The wordmark that
+ * follows is live text, so it needs no alternative of its own.
  */
-export function BrandMark({ decorative = true }: { decorative?: boolean }) {
+export function BrandLockup() {
   return (
-    <span className="brand">
+    <span className="brand-lockup">
       {/*
-        A plain <img>, not next/image: these are small static SVGs served from
-        the same origin, so the optimiser would add a request and a layout
-        shift to save nothing. The dimensions are set so nothing reflows.
+        Plain <img>, not next/image: these are small same-origin static SVGs, so
+        the optimiser would add a request and a layout shift to save nothing.
+        Dimensions are set so nothing reflows while they load.
       */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         className="brand-logo"
         src={BRAND_ASSETS.logo}
-        alt={decorative ? '' : BRAND_TEXT.institution}
-        aria-hidden={decorative || undefined}
-        width={32}
-        height={32}
+        alt={BRAND_TEXT.institution}
+        width={92}
+        height={64}
       />
+      <span className="brand-rule" aria-hidden="true" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        className="brand-badge"
+        src={BRAND_ASSETS.naac}
+        alt={BRAND_TEXT.accreditation}
+        width={164}
+        height={56}
+      />
+      <span className="brand-rule brand-rule-tall" aria-hidden="true" />
       <span className="brand-words">
-        <span className="brand-name">{BRAND_TEXT.portal}</span>
-        <span className="brand-sub">{BRAND_TEXT.product}</span>
+        <span className="brand-name">{BRAND_TEXT.wordmark}</span>
+        <span className="brand-sub">{BRAND_TEXT.portal}</span>
       </span>
     </span>
   );
 }
 
 /**
- * The NAAC Grade A+ badge.
+ * The compact mark — flame plus wordmark, no accreditation badge.
  *
- * Carries real alt text rather than being decorative: an accreditation grade is
- * information about the institution, not ornament, and a candidate using a
- * screen reader is entitled to it.
+ * Used where the full lockup does not fit or would be noise: the standalone
+ * exam chrome, the phone capture hand-off, the refusal pages.
+ */
+export function BrandMark() {
+  return (
+    <span className="brand-lockup brand-lockup-compact">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        className="brand-logo"
+        src={BRAND_ASSETS.logo}
+        alt={BRAND_TEXT.institution}
+        width={92}
+        height={64}
+      />
+      <span className="brand-rule brand-rule-tall" aria-hidden="true" />
+      <span className="brand-words">
+        <span className="brand-name">{BRAND_TEXT.wordmark}</span>
+        <span className="brand-sub">{BRAND_TEXT.portal}</span>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The NAAC Grade A+ badge on its own, for the login panel.
  */
 export function NaacBadge() {
   return (
@@ -79,8 +135,8 @@ export function NaacBadge() {
       className="brand-badge"
       src={BRAND_ASSETS.naac}
       alt={BRAND_TEXT.accreditation}
-      width={132}
-      height={40}
+      width={164}
+      height={56}
     />
   );
 }
@@ -88,17 +144,32 @@ export function NaacBadge() {
 /**
  * The campus photograph used as a hero background.
  *
- * Always `alt=""`: it sits behind a navy wash with text over it, so it is
+ * Always `alt=""`: it sits behind a red wash with text over it, so it is
  * decoration. A description would interrupt the heading it is behind.
+ *
+ * `variant` picks the crop rather than the subject — each surface has a very
+ * different aspect ratio, and letting one wide file serve a portrait panel is
+ * what produces the "zoomed into a wall" look. A file per shape, chosen here.
  */
-export function CampusBackdrop() {
+export function CampusBackdrop({
+  variant = 'aerial',
+}: {
+  variant?: 'aerial' | 'login' | 'help';
+}) {
+  const src =
+    variant === 'login'
+      ? BRAND_ASSETS.campusLogin
+      : variant === 'help'
+        ? BRAND_ASSETS.campusHelp
+        : BRAND_ASSETS.campusAerial;
+
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img className="hero-media" src={BRAND_ASSETS.campus} alt="" aria-hidden="true" />
+    <img className="hero-media" src={src} alt="" aria-hidden="true" />
   );
 }
 
-/** Initials for the header avatar — never more than two letters. */
+/** Initials for an avatar — never more than two letters. */
 export function initialsOf(name: string, fallback: string): string {
   const source = name.trim() || fallback.trim();
   const parts = source.split(/[\s.@_-]+/u).filter(Boolean);
@@ -112,11 +183,11 @@ export function initialsOf(name: string, fallback: string): string {
  * A slim branded bar for the standalone student screens — the pre-exam flow,
  * the receipt, the phone capture hand-off, the refusal pages.
  *
- * Those screens sit OUTSIDE `ConsoleShell` (the runner deliberately has no
- * console nav, and the capture page has no session at all), so without this the
- * portal would lose its identity on exactly the screens a candidate is most
- * anxious on. It is quiet by design: a mark, a wordmark and the accreditation
- * badge — no navigation to wander into mid-exam.
+ * Those screens sit OUTSIDE `AppShell` (the runner deliberately has no console
+ * nav, and the capture page has no session at all), so without this the portal
+ * would lose its identity on exactly the screens a candidate is most anxious
+ * on. It is quiet by design: a mark and a wordmark — no navigation to wander
+ * into mid-exam.
  */
 export function ExamBrandBar() {
   return (

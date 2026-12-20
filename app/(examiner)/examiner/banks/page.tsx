@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { requireGroup } from '@/lib/auth/guard';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { CreateBankForm } from './create-bank-form';
 
-export const metadata = { title: 'Question banks · KU Exam360' };
+export const metadata = { title: 'Question banks' };
 export const dynamic = 'force-dynamic';
 
 export default async function BanksPage() {
@@ -26,7 +26,7 @@ export default async function BanksPage() {
   }
 
   return (
-    <ConsoleShell title="Question banks" profile={profile}>
+    <AppShell title="Question banks" profile={profile}>
       <section className="card">
         <h2>Your banks</h2>
         {banks && banks.length > 0 ? (
@@ -76,6 +76,6 @@ export default async function BanksPage() {
       <p>
         <Link href="/examiner/import">Import questions from XLSX →</Link>
       </p>
-    </ConsoleShell>
+    </AppShell>
   );
 }

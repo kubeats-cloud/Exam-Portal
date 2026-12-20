@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import { requireGroup } from '@/lib/auth/guard';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { QUESTION_TYPE_LABELS, type QuestionType } from '@/lib/contracts';
 import { listGradingQueue } from '@/lib/services/grading';
 
-export const metadata = { title: 'Marking · KU Exam360' };
+export const metadata = { title: 'Marking' };
 export const dynamic = 'force-dynamic';
 
 /**
@@ -40,7 +40,7 @@ export default async function GradingQueuePage() {
   const disputed = rows.filter((row) => row.status === 'disputed');
 
   return (
-    <ConsoleShell
+    <AppShell
       title="Marking"
       subtitle="Questions a person must mark. You are not shown whose work it is — marking here is blind unless an exam has switched that off."
       profile={profile}
@@ -160,6 +160,6 @@ export default async function GradingQueuePage() {
       <p>
         <Link href="/examiner">← Examiner console</Link>
       </p>
-    </ConsoleShell>
+    </AppShell>
   );
 }

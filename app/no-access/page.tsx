@@ -2,7 +2,7 @@ import { getSessionProfile } from '@/lib/auth/session';
 import { SignOutButton } from '@/app/_components/sign-out-button';
 import { ExamBrandBar } from '@/app/_components/brand';
 
-export const metadata = { title: 'No access · KU Exam360' };
+export const metadata = { title: 'No access' };
 export const dynamic = 'force-dynamic';
 
 const REASONS: Record<string, string> = {

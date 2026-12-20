@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { requireGroup } from '@/lib/auth/guard';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { CreateExamForm } from './create-exam-form';
 
-export const metadata = { title: 'Exams · KU Exam360' };
+export const metadata = { title: 'Exams' };
 export const dynamic = 'force-dynamic';
 
 export default async function ExamsPage() {
@@ -20,7 +20,7 @@ export default async function ExamsPage() {
     .order('created_at', { ascending: false });
 
   return (
-    <ConsoleShell title="Exams" profile={profile}>
+    <AppShell title="Exams" profile={profile}>
       <section className="card">
         <h2>Your exams</h2>
         {exams && exams.length > 0 ? (
@@ -78,6 +78,6 @@ export default async function ExamsPage() {
         {' · '}
         <Link href="/examiner/banks">Question banks →</Link>
       </p>
-    </ConsoleShell>
+    </AppShell>
   );
 }

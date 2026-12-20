@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Button, Card, MetaTag, StatusBadge } from '@/app/_components/kit';
+import { CalendarIcon, ClockIcon, FileTextIcon } from '@/app/_components/icons';
 
 /**
  * The candidate's exam list and the way into the runner.
@@ -10,10 +12,10 @@ import { useRouter } from 'next/navigation';
  * attempt or builds one on the spot. That is the §6 guarantee in the UI: a
  * candidate assigned after pre-create ran still gets in.
  *
- * Pass 14 turned the table into the reference design's stat tiles + tabs +
- * exam cards. Nothing it decides changed: `windowState` is still the SERVER's
- * verdict on whether the window is open, the button still posts to the same
- * endpoint, and `open-<scheduleId>` is still what it is called.
+ * The KU rebuild restyled the tabs and the cards to the reference's "My
+ * examinations" screen. Nothing it decides changed: `windowState` is still the
+ * SERVER's verdict on whether the window is open, the button still posts to the
+ * same endpoint, and `open-<scheduleId>` is still what it is called.
  */
 
 export interface ExamRow {
@@ -23,6 +25,11 @@ export interface ExamRow {
   sessionName: string;
   opensAtLabel: string;
   closesAtLabel: string;
+  /** Date parts in the exam's own zone, for the card and the schedule rail. */
+  opensDay: string;
+  opensMonth: string;
+  opensTime: string;
+  opensDate: string;
   timezone: string;
   status: string | null;
   totalItems: number;
@@ -56,7 +63,8 @@ const TAB_ORDER: Bucket[] = ['available', 'upcoming', 'completed'];
  * "Available now" would be a button that cannot work.
  */
 function bucketOf(row: ExamRow): Bucket {
-  const finished = row.status === 'SUBMITTED' || row.status === 'AUTO_SUBMITTED';
+  const finished =
+    row.status === 'SUBMITTED' || row.status === 'AUTO_SUBMITTED' || row.status === 'NEEDS_MANUAL';
   if (finished || row.windowState === 'after') return 'completed';
   if (row.windowState === 'open') return 'available';
   return 'upcoming';
@@ -121,21 +129,9 @@ export function MyExamsList({ rows }: { rows: ExamRow[] }) {
 
   return (
     <>
-      {/* The three counts, from the rows already on the page. */}
-      <div className="tiles">
-        {TAB_ORDER.map((bucket) => (
-          <div
-            className="tile"
-            key={bucket}
-            data-tone={bucket === 'available' ? 'accent' : bucket === 'completed' ? 'ok' : 'info'}
-          >
-            <span className="tile-icon" aria-hidden="true">
-              {bucket === 'available' ? '▶' : bucket === 'upcoming' ? '📅' : '✓'}
-            </span>
-            <span className="tile-value">{buckets[bucket].length}</span>
-            <span className="tile-label">{TAB_LABEL[bucket]}</span>
-          </div>
-        ))}
+      <div className="section-head">
+        <h2>My examinations</h2>
+        <p>Review scheduled assessments and completed attempts.</p>
       </div>
 
       {error ? (
@@ -165,81 +161,71 @@ export function MyExamsList({ rows }: { rows: ExamRow[] }) {
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} tabIndex={0}>
         {shown.length === 0 ? (
-          <section className="card">
-            <p className="muted" style={{ marginBottom: 0 }}>
+          <Card>
+            <p className="empty-note">
               {tab === 'available'
                 ? 'No exam is open for you right now. One will appear here the moment its window opens.'
                 : tab === 'upcoming'
                   ? 'Nothing scheduled yet. An exam appears here once your cohort is assigned to a session.'
                   : 'You have not completed an exam on this portal yet.'}
             </p>
-          </section>
+          </Card>
         ) : (
           <ul className="exam-cards">
             {shown.map((row) => {
               const isOpen = row.windowState === 'open';
-              const isFinal = row.status === 'SUBMITTED' || row.status === 'AUTO_SUBMITTED';
+              const isFinal =
+                row.status === 'SUBMITTED' ||
+                row.status === 'AUTO_SUBMITTED' ||
+                row.status === 'NEEDS_MANUAL';
               const inProgress = row.status === 'IN_PROGRESS';
 
               return (
                 <li className="exam-card" key={row.scheduleId}>
-                  <div className="exam-card-main">
-                    <div className="exam-card-title">
-                      <h3>{row.title}</h3>
-                      {isFinal ? (
-                        <span className="badge" data-tone="ok">
-                          {row.status === 'AUTO_SUBMITTED' ? 'Auto-submitted' : 'Submitted'}
-                        </span>
-                      ) : inProgress ? (
-                        <span className="badge" data-tone="warn">
-                          In progress
-                        </span>
-                      ) : isOpen ? (
-                        <span className="badge" data-tone="live">
-                          Live
-                        </span>
-                      ) : row.windowState === 'before' ? (
-                        <span className="badge" data-tone="info">
-                          Scheduled
-                        </span>
-                      ) : (
-                        <span className="badge" data-tone="neutral">
-                          Closed
-                        </span>
-                      )}
-                    </div>
+                  <div className="exam-card-head">
+                    <span className="exam-card-icon" aria-hidden="true">
+                      <FileTextIcon size="1.1rem" />
+                    </span>
+                    {isFinal ? (
+                      <StatusBadge variant="success">
+                        {row.status === 'AUTO_SUBMITTED' ? 'Auto-submitted' : 'Completed'}
+                      </StatusBadge>
+                    ) : inProgress ? (
+                      <StatusBadge variant="warning">In progress</StatusBadge>
+                    ) : isOpen ? (
+                      <StatusBadge variant="danger" dot>
+                        Live
+                      </StatusBadge>
+                    ) : row.windowState === 'before' ? (
+                      <StatusBadge variant="success">Upcoming</StatusBadge>
+                    ) : (
+                      <StatusBadge>Closed</StatusBadge>
+                    )}
+                  </div>
 
-                    {row.sessionName ? <p className="muted">{row.sessionName}</p> : null}
+                  <h3>{row.title}</h3>
+                  {row.sessionName ? <p className="exam-card-sub">{row.sessionName}</p> : null}
 
-                    <dl className="exam-card-meta">
-                      <div>
-                        <dt>Opens</dt>
-                        <dd>{row.opensAtLabel}</dd>
-                      </div>
-                      <div>
-                        <dt>Closes</dt>
-                        <dd>
-                          {row.closesAtLabel} <span className="muted">{row.timezone}</span>
-                        </dd>
-                      </div>
-                      {row.totalItems > 0 ? (
-                        <div>
-                          <dt>Paper</dt>
-                          <dd>
-                            {row.totalItems} questions · {row.totalMarks} marks
-                          </dd>
-                        </div>
-                      ) : null}
-                    </dl>
+                  <p className="exam-card-line">
+                    <CalendarIcon size="1rem" />
+                    {row.opensDate}
+                  </p>
+                  <p className="exam-card-line">
+                    <ClockIcon size="1rem" />
+                    {row.opensTime} · {row.timezone}
+                  </p>
+
+                  <div className="exam-card-tags">
+                    {row.totalItems > 0 ? <MetaTag>{row.totalItems} questions</MetaTag> : null}
+                    {row.totalMarks > 0 ? <MetaTag>{row.totalMarks} marks</MetaTag> : null}
                   </div>
 
                   <div className="exam-card-action">
                     {isFinal ? (
-                      <span className="muted">No action needed</span>
+                      <span className="muted">Closes {row.closesAtLabel}</span>
                     ) : (
-                      <button
-                        className="btn"
-                        type="button"
+                      <Button
+                        variant={isOpen ? 'primary' : 'secondary'}
                         disabled={busy !== null || !isOpen}
                         aria-busy={busy === row.scheduleId}
                         onClick={() => void open(row)}
@@ -248,9 +234,11 @@ export function MyExamsList({ rows }: { rows: ExamRow[] }) {
                         {busy === row.scheduleId
                           ? 'Opening…'
                           : inProgress
-                            ? 'Resume'
-                            : 'Start'}
-                      </button>
+                            ? 'Resume examination'
+                            : isOpen
+                              ? 'Start examination'
+                              : 'View examination'}
+                      </Button>
                     )}
                   </div>
                 </li>

@@ -2,7 +2,7 @@ import { ROUTE_GROUP_HOME, type RouteGroup, type SessionProfile } from '@/lib/co
 import { allowedGroups, heldRoles } from '@/lib/auth/roles';
 
 /**
- * What the console sidebar offers (Pass 14).
+ * What the console sidebar offers.
  *
  * ## This is navigation, not authorisation
  *
@@ -15,14 +15,42 @@ import { allowedGroups, heldRoles } from '@/lib/auth/roles';
  * It derives from `ROUTE_GROUP_ROLES` through `allowedGroups()`, the same
  * source the guards read, so the menu cannot drift away from the gate.
  *
+ * ## Every item here is a route that exists
+ *
+ * The KU Exam360 reference prototype's sidebar lists pages the portal has no
+ * data source for — a practice test, a help centre, a student profile editor.
+ * They are deliberately NOT in this file. A nav item is a promise that there is
+ * something at the other end of it, and a link to a 404 is a worse experience
+ * than a shorter menu. Labels and ordering follow the reference wherever a real
+ * route corresponds to one of its screens.
+ *
  * Pure. No I/O, no React — it is a list of links.
  */
+
+/**
+ * Which drawing sits beside a label.
+ *
+ * A key rather than a component, because this module is imported by a Server
+ * Component and must stay free of JSX; `sidebar-nav.tsx` resolves the key.
+ */
+export type NavIcon =
+  | 'home'
+  | 'file'
+  | 'calendar'
+  | 'chart'
+  | 'book'
+  | 'upload'
+  | 'pencil'
+  | 'monitor'
+  | 'lock'
+  | 'users'
+  | 'shield'
+  | 'id';
 
 export interface NavItem {
   href: string;
   label: string;
-  /** A glyph, rendered `aria-hidden`: the label is what is announced. */
-  icon: string;
+  icon: NavIcon;
   /**
    * When true, the item is "current" only on an exact path match. Used for a
    * section's own index, so `/examiner` does not light up on `/examiner/exams`.
@@ -31,31 +59,36 @@ export interface NavItem {
 }
 
 export interface NavSection {
+  /** The role name shown in the WORKSPACE switcher box. */
   label: string;
+  /** The uppercase rail label above the links, e.g. "STUDENT WORKSPACE". */
+  railLabel: string;
+  group: RouteGroup;
+  href: string;
   items: NavItem[];
 }
 
 const ADMIN: NavItem[] = [
-  { href: '/admin', label: 'Dashboard', icon: '▣', exact: true },
-  { href: '/admin/audit', label: 'Audit log', icon: '🗒' },
+  { href: '/admin', label: 'Overview', icon: 'home', exact: true },
+  { href: '/admin/audit', label: 'Audit logs', icon: 'lock' },
 ];
 
 const EXAMINER: NavItem[] = [
-  { href: '/examiner', label: 'Dashboard', icon: '▣', exact: true },
-  { href: '/examiner/banks', label: 'Question bank', icon: '📚' },
-  { href: '/examiner/import', label: 'Import', icon: '⇪' },
-  { href: '/examiner/exams', label: 'Exams', icon: '📝' },
-  { href: '/examiner/schedules', label: 'Schedules', icon: '📅' },
-  { href: '/examiner/grading', label: 'Grading queue', icon: '✍' },
+  { href: '/examiner', label: 'Overview', icon: 'home', exact: true },
+  { href: '/examiner/exams', label: 'Examinations', icon: 'file' },
+  { href: '/examiner/banks', label: 'Question bank', icon: 'book' },
+  { href: '/examiner/import', label: 'Import questions', icon: 'upload' },
+  { href: '/examiner/schedules', label: 'Schedules & batches', icon: 'calendar' },
+  { href: '/examiner/grading', label: 'Evaluation', icon: 'pencil' },
 ];
 
 const INVIGILATOR: NavItem[] = [
-  { href: '/invigilator', label: 'Live sessions', icon: '👁', exact: true },
+  { href: '/invigilator', label: 'Live overview', icon: 'monitor', exact: true },
 ];
 
 const STUDENT: NavItem[] = [
-  { href: '/student', label: 'My exams', icon: '📝', exact: true },
-  { href: '/student/results', label: 'My results', icon: '🏆' },
+  { href: '/student', label: 'Dashboard', icon: 'home', exact: true },
+  { href: '/student/results', label: 'My results', icon: 'chart' },
 ];
 
 const BY_GROUP: Record<RouteGroup, NavItem[]> = {
@@ -65,11 +98,12 @@ const BY_GROUP: Record<RouteGroup, NavItem[]> = {
   student: STUDENT,
 };
 
+/** The role name in the switcher box, matching the reference's wording. */
 const GROUP_LABEL: Record<RouteGroup, string> = {
-  admin: 'Administration',
-  examiner: 'Examinations',
-  invigilator: 'Invigilation',
-  student: 'My portal',
+  admin: 'Administrator',
+  examiner: 'Examiner',
+  invigilator: 'Invigilator',
+  student: 'Student',
 };
 
 /**
@@ -84,15 +118,29 @@ const GROUP_LABEL: Record<RouteGroup, string> = {
  */
 export function navSectionsFor(profile: Pick<SessionProfile, 'roles'>): NavSection[] {
   const roles = new Set(heldRoles(profile));
-  const onlyGrader = roles.has('grader') && !roles.has('examiner') && !roles.has('org_admin') && !roles.has('super_admin');
+  const onlyGrader =
+    roles.has('grader') &&
+    !roles.has('examiner') &&
+    !roles.has('org_admin') &&
+    !roles.has('super_admin');
 
   return allowedGroups(profile).map((group) => {
     const items =
       group === 'examiner' && onlyGrader
-        ? EXAMINER.filter((item) => item.href === '/examiner' || item.href === '/examiner/grading')
+        ? EXAMINER.filter(
+            (item) => item.href === '/examiner' || item.href === '/examiner/grading',
+          )
         : BY_GROUP[group];
 
-    return { label: GROUP_LABEL[group], items };
+    const label = group === 'examiner' && onlyGrader ? 'Grader' : GROUP_LABEL[group];
+
+    return {
+      label,
+      railLabel: `${label} workspace`,
+      group,
+      href: ROUTE_GROUP_HOME[group],
+      items,
+    };
   });
 }
 
@@ -112,4 +160,19 @@ export function homeHrefFor(profile: Pick<SessionProfile, 'roles'>): string {
 export function isCurrent(item: NavItem, pathname: string): boolean {
   if (item.exact) return pathname === item.href;
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
+}
+
+/**
+ * Which of a user's workspaces the current URL belongs to.
+ *
+ * Falls back to the first reachable one, which is what a user who has landed
+ * somewhere outside any console (an error page, say) should see named in the
+ * switcher — never an empty box.
+ */
+export function currentSection(sections: NavSection[], pathname: string): NavSection | undefined {
+  return (
+    sections.find(
+      (section) => pathname === section.href || pathname.startsWith(`${section.href}/`),
+    ) ?? sections[0]
+  );
 }

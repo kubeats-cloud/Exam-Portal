@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireGroup } from '@/lib/auth/guard';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { Uuid } from '@/lib/contracts';
 import { RevealAnswerKey } from './reveal-answer-key';
 
-export const metadata = { title: 'Bank · KU Exam360' };
+export const metadata = { title: 'Bank' };
 export const dynamic = 'force-dynamic';
 
 export default async function BankPage({
@@ -44,7 +44,7 @@ export default async function BankPage({
     .order('created_at');
 
   return (
-    <ConsoleShell title={bank.name} profile={profile}>
+    <AppShell title={bank.name} profile={profile}>
       <p className="muted">
         {bank.description || 'No description.'} · {questions?.length ?? 0} questions ·{' '}
         {bank.owner_id === profile.id ? 'owned by you' : 'owned by a colleague'}
@@ -170,6 +170,6 @@ export default async function BankPage({
       <p>
         <Link href="/examiner/banks">← All banks</Link>
       </p>
-    </ConsoleShell>
+    </AppShell>
   );
 }

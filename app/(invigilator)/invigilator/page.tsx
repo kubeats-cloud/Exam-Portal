@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { requireGroup } from '@/lib/auth/guard';
 import { createClient } from '@/lib/db/server';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 
-export const metadata = { title: 'Invigilator · KU Exam360' };
+export const metadata = { title: 'Invigilator' };
 export const dynamic = 'force-dynamic';
 
 /**
@@ -47,7 +47,7 @@ export default async function InvigilatorPage({
   const upcoming = rows.filter((schedule) => schedule.opens_at > nowIso).length;
 
   return (
-    <ConsoleShell
+    <AppShell
       title="Invigilator console"
       subtitle="Sittings open now, and those that opened or closed recently."
       profile={profile}
@@ -133,7 +133,7 @@ export default async function InvigilatorPage({
           </div>
         )}
       </section>
-    </ConsoleShell>
+    </AppShell>
   );
 }
 

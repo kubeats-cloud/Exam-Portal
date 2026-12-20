@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { requireGroup } from '@/lib/auth/guard';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { listAuditEvents } from '@/lib/services/audit';
 
-export const metadata = { title: 'Audit log · KU Exam360' };
+export const metadata = { title: 'Audit log' };
 export const dynamic = 'force-dynamic';
 
 /** The append-only trail, as the org admin is permitted to see it. */
@@ -14,7 +14,7 @@ export default async function AuditPage() {
   const result = await listAuditEvents(supabase, { limit: 200 });
 
   return (
-    <ConsoleShell title="Audit log" profile={profile}>
+    <AppShell title="Audit log" profile={profile}>
       <p className="muted">
         Append-only. Enforced by RLS (no update/delete policy), revoked grants, and statement-level
         triggers that reject UPDATE/DELETE/TRUNCATE even for the service role.
@@ -61,6 +61,6 @@ export default async function AuditPage() {
       <p>
         <Link href="/admin">← Admin console</Link>
       </p>
-    </ConsoleShell>
+    </AppShell>
   );
 }

@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { requireGroup } from '@/lib/auth/guard';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 
-export const metadata = { title: 'Examiner · KU Exam360' };
+export const metadata = { title: 'Examiner' };
 export const dynamic = 'force-dynamic';
 
 export default async function ExaminerPage({
@@ -19,7 +19,7 @@ export default async function ExaminerPage({
   const { data: cohorts } = await supabase.from('cohorts').select('id, name').order('name');
 
   return (
-    <ConsoleShell
+    <AppShell
       title="Examiner console"
       subtitle="Author questions, build papers, schedule sittings, and mark what a person must mark."
       profile={profile}
@@ -90,6 +90,6 @@ export default async function ExaminerPage({
           <p className="muted">No cohorts visible.</p>
         )}
       </section>
-    </ConsoleShell>
+    </AppShell>
   );
 }

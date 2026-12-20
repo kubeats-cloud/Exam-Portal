@@ -1,15 +1,22 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireGroup } from '@/lib/auth/guard';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { Uuid } from '@/lib/contracts';
 import { loadAttemptResult, loadAttemptReview } from '@/lib/services/results';
 import { HeldResult, ReleasedResult } from '@/app/_components/result-view';
 import { inZone } from '@/app/_components/result-format';
 import { AnswerReview } from './answer-review';
+import { ActionLink, Card } from '@/app/_components/kit';
+import { ChevronRightIcon } from '@/app/_components/icons';
 
-export const metadata = { title: 'Result · KU Exam360' };
+/** The trail every state of this page shares. */
+const CRUMB = [
+  { label: 'Dashboard', href: '/student' },
+  { label: 'My results', href: '/student/results' },
+];
+
+export const metadata = { title: 'Result' };
 export const dynamic = 'force-dynamic';
 
 /**
@@ -39,11 +46,11 @@ export default async function ResultPage({
   if ('error' in outcome) {
     if (outcome.status === 404 || outcome.status === 403) notFound();
     return (
-      <ConsoleShell title="Result" profile={profile}>
+      <AppShell title="Result" profile={profile} breadcrumb={CRUMB}>
         <p className="alert" role="alert">
           {outcome.error}
         </p>
-      </ConsoleShell>
+      </AppShell>
     );
   }
 
@@ -51,18 +58,22 @@ export default async function ResultPage({
 
   if (!view.released) {
     return (
-      <ConsoleShell title="Result" profile={profile}>
-        <section className="card">
-          <h2>Not published yet</h2>
+      <AppShell
+        title="Result"
+        subtitle="This scorecard has not been released yet."
+        profile={profile}
+        breadcrumb={CRUMB}
+      >
+        <Card title="Not published yet">
           <HeldResult expectedAt={view.expectedAt} timezone="UTC" message={view.message} />
           <p className="muted">
             Reference <code>{view.reference}</code>
           </p>
-        </section>
-        <p>
-          <Link href="/student/results">← My results</Link>
-        </p>
-      </ConsoleShell>
+          <ActionLink href="/student/results" icon={ChevronRightIcon}>
+            Back to my results
+          </ActionLink>
+        </Card>
+      </AppShell>
     );
   }
 
@@ -70,37 +81,35 @@ export default async function ResultPage({
   const reviewItems = review && !('error' in review) ? review.items : [];
 
   return (
-    <ConsoleShell title={view.examTitle} profile={profile}>
-      <section className="card">
-        <p className="muted" style={{ marginTop: 0 }}>
-          {view.sessionName ? `${view.sessionName} · ` : ''}
-          submitted {inZone(view.submittedAt, view.timezone)} · released{' '}
-          {inZone(view.releasedAt, view.timezone)} ({view.timezone})
-        </p>
-
+    <AppShell
+      title={view.examTitle}
+      subtitle={`${view.sessionName ? `${view.sessionName} · ` : ''}submitted ${inZone(view.submittedAt, view.timezone)} · released ${inZone(view.releasedAt, view.timezone)} (${view.timezone})`}
+      profile={profile}
+      breadcrumb={CRUMB}
+    >
+      <Card title="Scorecard">
         <ReleasedResult result={view} />
 
         <p className="muted" style={{ marginBottom: 0 }}>
           Reference <code data-testid="result-reference">{view.reference}</code>
         </p>
-      </section>
+      </Card>
 
       {view.canReviewAnswers && reviewItems.length > 0 ? (
         <AnswerReview attemptId={attemptId} items={reviewItems} />
       ) : (
-        <section className="card">
-          <h2>Answer review</h2>
+        <Card title="Answer review">
           <p className="muted" style={{ marginBottom: 0 }}>
             {view.canReviewAnswers
               ? 'The answer review could not be loaded for this paper.'
               : 'This exam does not publish correct answers.'}
           </p>
-        </section>
+        </Card>
       )}
 
-      <p>
-        <Link href="/student/results">← My results</Link>
-      </p>
-    </ConsoleShell>
+      <ActionLink href="/student/results" icon={ChevronRightIcon}>
+        Back to my results
+      </ActionLink>
+    </AppShell>
   );
 }

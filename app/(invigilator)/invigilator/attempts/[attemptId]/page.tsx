@@ -5,11 +5,11 @@ import { createClient } from '@/lib/db/server';
 import { Uuid } from '@/lib/contracts';
 import { loadAttemptCaptures } from '@/lib/services/proctoring';
 import { listIntegrityEvents } from '@/lib/services/integrity';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { CapturePanel } from './capture-panel';
 
 export const metadata = {
-  title: 'Identity check · KU Exam360',
+  title: 'Identity check',
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';
@@ -86,7 +86,7 @@ export default async function AttemptProctoringPage({
   const events = await listIntegrityEvents(supabase, attemptId, 200);
 
   return (
-    <ConsoleShell title={candidate?.full_name || 'Candidate'} profile={profile}>
+    <AppShell title={candidate?.full_name || 'Candidate'} profile={profile}>
       <p>
         {schedule ? (
           <Link href={`/invigilator/schedules/${schedule.id}`}>← {schedule.name}</Link>
@@ -103,6 +103,6 @@ export default async function AttemptProctoringPage({
         initial={captures.view}
         events={'error' in events ? [] : events.events}
       />
-    </ConsoleShell>
+    </AppShell>
   );
 }

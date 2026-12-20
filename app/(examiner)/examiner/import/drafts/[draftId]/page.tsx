@@ -4,12 +4,12 @@ import { requireGroup } from '@/lib/auth/guard';
 import { createClient } from '@/lib/db/server';
 import { Uuid, type ImportDraftView } from '@/lib/contracts';
 import { loadImportDraft } from '@/lib/services/imports/drafts';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { DraftReview } from './draft-review';
 import { DraftWaiting } from './draft-waiting';
 
 export const metadata = {
-  title: 'Review imported questions · KU Exam360',
+  title: 'Review imported questions',
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';
@@ -48,7 +48,7 @@ export default async function DraftReviewPage({
   const dead = draft.status === 'unparseable' || draft.status === 'failed';
 
   return (
-    <ConsoleShell title="Review imported questions" profile={profile}>
+    <AppShell title="Review imported questions" profile={profile}>
       <p>
         <Link href="/examiner/import">← Import</Link>
       </p>
@@ -106,7 +106,7 @@ export default async function DraftReviewPage({
       ) : null}
 
       {draft.status === 'ready' ? <DraftReview draft={draft} /> : null}
-    </ConsoleShell>
+    </AppShell>
   );
 }
 

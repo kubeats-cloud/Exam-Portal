@@ -363,7 +363,7 @@ function Row({
       </td>
 
       <td>
-        <span className="progress-bar" aria-hidden="true">
+        <span className="progress-mini" aria-hidden="true">
           <span style={{ width: `${row.progressPercent}%` }} />
         </span>
         <span className="muted" style={{ fontSize: '0.85rem' }}>

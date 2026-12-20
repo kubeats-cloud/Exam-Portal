@@ -4,7 +4,7 @@ import { resolveCaptureToken } from '@/lib/services/artifacts';
 import { CapturePage } from './capture-page';
 
 export const metadata = {
-  title: 'Add a photo · KU Exam360',
+  title: 'Add a photo',
   // A phone, held in a hand, in a hurry.
   viewport: 'width=device-width, initial-scale=1',
 };

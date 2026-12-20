@@ -1,12 +1,12 @@
 import { notFound } from 'next/navigation';
 import { requireGroup } from '@/lib/auth/guard';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { Uuid } from '@/lib/contracts';
 import { loadGradingItem } from '@/lib/services/grading';
 import { MarkingScreen } from './marking-screen';
 
-export const metadata = { title: 'Mark · KU Exam360' };
+export const metadata = { title: 'Mark' };
 export const dynamic = 'force-dynamic';
 
 /**
@@ -32,17 +32,17 @@ export default async function MarkingPage({
 
   if ('error' in outcome) {
     return (
-      <ConsoleShell title="Marking" profile={profile}>
+      <AppShell title="Marking" profile={profile}>
         <p className="alert" role="alert" data-testid="grading-error">
           {outcome.error}
         </p>
-      </ConsoleShell>
+      </AppShell>
     );
   }
 
   return (
-    <ConsoleShell title={`Question ${outcome.item.position}`} profile={profile}>
+    <AppShell title={`Question ${outcome.item.position}`} profile={profile}>
       <MarkingScreen item={outcome.item} />
-    </ConsoleShell>
+    </AppShell>
   );
 }

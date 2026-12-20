@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireGroup } from '@/lib/auth/guard';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { Uuid } from '@/lib/contracts';
 import { validateDraft } from '@/lib/services/exams';
 import { ExamBuilder } from './exam-builder';
 
-export const metadata = { title: 'Exam builder · KU Exam360' };
+export const metadata = { title: 'Exam builder' };
 export const dynamic = 'force-dynamic';
 
 export default async function ExamPage({ params }: { params: Promise<{ examId: string }> }) {
@@ -58,7 +58,7 @@ export default async function ExamPage({ params }: { params: Promise<{ examId: s
   const validation = current && !current.published_at ? await validateDraft(supabase, current.id) : null;
 
   return (
-    <ConsoleShell title={exam.title} profile={profile}>
+    <AppShell title={exam.title} profile={profile}>
       <p className="muted">
         {exam.description || 'No description.'} · status <strong>{exam.status}</strong> · mode{' '}
         <code>{exam.mode_key}</code>
@@ -143,6 +143,6 @@ export default async function ExamPage({ params }: { params: Promise<{ examId: s
       <p>
         <Link href="/examiner/exams">← All exams</Link>
       </p>
-    </ConsoleShell>
+    </AppShell>
   );
 }

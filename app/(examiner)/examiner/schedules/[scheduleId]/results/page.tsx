@@ -1,14 +1,14 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireGroup } from '@/lib/auth/guard';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { Uuid } from '@/lib/contracts';
 import { scheduleResultsSummary } from '@/lib/services/results';
 import { readScheduleAnalytics } from '@/lib/services/analytics';
 import { ResultsConsole } from './results-console';
 
-export const metadata = { title: 'Results · KU Exam360' };
+export const metadata = { title: 'Results' };
 export const dynamic = 'force-dynamic';
 
 /**
@@ -51,11 +51,11 @@ export default async function ScheduleResultsPage({
   const summaryOutcome = await scheduleResultsSummary(supabase, scheduleId);
   if ('error' in summaryOutcome) {
     return (
-      <ConsoleShell title="Results" profile={profile}>
+      <AppShell title="Results" profile={profile}>
         <p className="alert" role="alert">
           {summaryOutcome.error}
         </p>
-      </ConsoleShell>
+      </AppShell>
     );
   }
 
@@ -73,7 +73,7 @@ export default async function ScheduleResultsPage({
   } | null;
 
   return (
-    <ConsoleShell title={`Results · ${version?.exams?.title ?? 'Exam'}`} profile={profile}>
+    <AppShell title={`Results · ${version?.exams?.title ?? 'Exam'}`} profile={profile}>
       <p className="muted">
         {schedule.name ? `${schedule.name} · ` : ''}window closes{' '}
         {new Date(schedule.closes_at).toISOString()} ({schedule.timezone}) · release policy{' '}
@@ -90,6 +90,6 @@ export default async function ScheduleResultsPage({
       <p>
         <Link href="/examiner/schedules">← Schedules</Link>
       </p>
-    </ConsoleShell>
+    </AppShell>
   );
 }

@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { requireGroup } from '@/lib/auth/guard';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { listAuditEvents } from '@/lib/services/audit';
 
-export const metadata = { title: 'Admin · KU Exam360' };
+export const metadata = { title: 'Admin' };
 export const dynamic = 'force-dynamic';
 
 export default async function AdminPage({
@@ -31,7 +31,7 @@ export default async function AdminPage({
   const auditRows = 'rows' in audit ? audit.rows : [];
 
   return (
-    <ConsoleShell
+    <AppShell
       title="Admin console"
       subtitle="Organisation, people and the audit trail."
       profile={profile}
@@ -143,6 +143,6 @@ export default async function AdminPage({
           <Link href="/examiner/schedules">Schedules →</Link>
         </p>
       </section>
-    </ConsoleShell>
+    </AppShell>
   );
 }

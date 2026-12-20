@@ -9,22 +9,39 @@ If a filename must change, change it there and nowhere else.
 
 | Slot file | Used for | Replace with | Notes |
 |---|---|---|---|
-| `ku-flame-logo.svg` | Header mark on every console and the student portal; the login hero | Official KU flame logo | Square-ish viewBox. SVG preferred; a transparent PNG at 256×256 or larger also works. Must read at 28 px tall. |
-| `naac-a-plus-badge.svg` | "NAAC Grade A+" badge beside the wordmark in the app header | Official NAAC accreditation badge | Wide aspect (~3.3:1). Rendered at 34 px tall. |
-| `campus-hero.svg` | Hero banner behind the student dashboard greeting and the login panel | KU campus photograph | Landscape, ≥1600 px wide. A `.jpg`/`.webp` is expected here eventually — see "Changing a file extension" below. |
+| `ku-flame-logo.svg` | Header mark on every console; the login panel | Official KU flame logo | Rendered by HEIGHT with `width: auto`, so any aspect ratio works. SVG preferred; a transparent PNG ≥256 px tall also works. Must stay legible at 44 px tall. |
+| `naac-a-plus-badge.svg` | "NAAC Grade A+" badge beside the wordmark | Official NAAC accreditation badge | Same: sized by height, any aspect ratio. Rendered at 38 px in the header, 58 px on the login panel. |
+| `campus-login.jpg` | Left half of the login panel | KU campus photograph | Portrait, ~3:4, ≥1200 px wide. |
+| `campus-aerial.jpg` | Student dashboard hero banner | KU campus aerial | Wide, ~8:3, ≥2000 px wide. An OBLIQUE aerial, not a straight-down one — top-down reads as a map, not a campus. |
+| `campus-help.jpg` | Help banner | KU campus photograph | Landscape, ~4:3, ≥1400 px wide. |
 
-## Current contents are PLACEHOLDERS
+Every image is laid out with `object-fit: cover` against a container whose
+shape is fixed, so a replacement of a different aspect ratio crops rather than
+distorts. Match the ratios above and nothing moves.
 
-The three files shipped with Pass 14 are hand-drawn SVG stand-ins built from the
-KU palette tokens. They are deliberately plain: they exist so every surface can
-be laid out, measured and contrast-checked against artwork of the right shape,
-not so they can be mistaken for the real thing.
+## Current contents are PLACEHOLDERS — of two different kinds
+
+**The three `campus*.jpg` files are real photographs of OTHER institutions.**
+They are stock images under the Unsplash License (commercial use, no
+attribution required) standing in until KU's own photography is supplied. Each
+one's source URL and photographer are recorded in `NOTICE-ASSETS.md` in the
+repository root, which is also where the replacement checklist lives.
+
+**The two marks are hand-drawn approximations** built from the KU palette
+tokens — deliberately plain, so they can be laid out and contrast-checked
+without being mistaken for the real thing.
+
+The distinction matters when you are tempted to "just grab something": a stock
+photograph of a campus under-represents KU, which is tolerable for a few weeks.
+A stock or invented *logo* misrepresents the university and the accreditation
+body, which is not tolerable at all. Never substitute artwork for the marks —
+leave them visibly approximate until the official files arrive.
 
 ## Changing a file extension
 
 `BRAND_ASSETS` in `app/_components/brand.tsx` holds the full path including the
-extension. Dropping in `campus-hero.jpg` means editing that one string. Keeping
-the same extension means editing nothing at all.
+extension. Dropping in `campus-login.webp` means editing that one string.
+Keeping the same extension means editing nothing at all.
 
 ## Why these are not inlined
 

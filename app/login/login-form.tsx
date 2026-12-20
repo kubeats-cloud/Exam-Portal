@@ -2,16 +2,25 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { EyeIcon, LockIcon, UserIcon } from '@/app/_components/icons';
 
 /**
  * Presentation only. It posts credentials to /api/v1/auth/login, which validates
  * with Zod, signs in server-side and appends the audit event. No business logic
  * here (docs/BUILD-SPEC.md §13).
  *
- * Pass 14 restyled it and added the show/hide control on the password. That
- * control is `type="button"` so the form still has exactly ONE submit button —
- * which is what every E2E sign-in helper clicks — and it toggles the input's
- * own `type`, so the browser's password manager and autofill behave normally.
+ * The show/hide control on the password is `type="button"` so the form still
+ * has exactly ONE submit button — which is what every E2E sign-in helper
+ * clicks — and it toggles the input's own `type`, so the browser's password
+ * manager and autofill behave normally.
+ *
+ * The reference prototype also shows a "Preview role" select above the ID
+ * field. It is not here: a role is granted in `user_roles` and resolved by
+ * `requireGroup()`, so a control that appeared to let somebody choose one at
+ * the login screen would be describing an authorisation model this portal does
+ * not have. The same reasoning retires the reference's "Forgot password?"
+ * link — there is no reset route to send anyone to, and a dead link on the
+ * sign-in page is worse than its absence.
  */
 export function LoginForm({ redirectTo }: { redirectTo?: string | undefined }) {
   const router = useRouter();
@@ -64,30 +73,36 @@ export function LoginForm({ redirectTo }: { redirectTo?: string | undefined }) {
         </p>
       ) : null}
 
-      <label className="field" htmlFor="email">
-        <span>University email</span>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="username"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-      </label>
-
       {/*
-        Not a wrapping <label> like the field above it: a <label> may not
-        contain interactive content other than the control it labels, and the
-        show/hide button is interactive. So the label is explicit, tied by
-        htmlFor, and the button is a sibling.
+        A <label> may not contain interactive content other than its own
+        control, so both labels are explicit and tied by htmlFor. The icons are
+        siblings inside the input shell and are decorative — the label is what
+        is announced.
       */}
-      <div className="field">
-        <label htmlFor="password">
-          <span>Password</span>
-        </label>
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'stretch' }}>
+      <div className="auth-field">
+        <label htmlFor="email">University email</label>
+        <div className="input-shell">
+          <span className="input-icon" aria-hidden="true">
+            <UserIcon size="1.1rem" />
+          </span>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="username"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="auth-field">
+        <label htmlFor="password">Password</label>
+        <div className="input-shell">
+          <span className="input-icon" aria-hidden="true">
+            <LockIcon size="1.1rem" />
+          </span>
           <input
             id="password"
             name="password"
@@ -103,19 +118,24 @@ export function LoginForm({ redirectTo }: { redirectTo?: string | undefined }) {
             half-typed credentials by being pressed on a phone.
           */}
           <button
-            className="btn btn-secondary"
+            className="input-affix"
             type="button"
             onClick={() => setRevealed((shown) => !shown)}
             aria-pressed={revealed}
             aria-controls="password"
-            style={{ flex: 'none', minWidth: '3.5rem' }}
+            aria-label={revealed ? 'Hide password' : 'Show password'}
           >
-            {revealed ? 'Hide' : 'Show'}
+            <EyeIcon size="1.1rem" />
           </button>
         </div>
       </div>
 
-      <button className="btn btn-block" type="submit" disabled={pending} aria-busy={pending}>
+      <button
+        className="btn btn-primary btn-block"
+        type="submit"
+        disabled={pending}
+        aria-busy={pending}
+      >
         {pending ? 'Signing in…' : 'Sign in'}
       </button>
     </form>

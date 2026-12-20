@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { requireGroup } from '@/lib/auth/guard';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { ScheduleManager } from './schedule-manager';
 
-export const metadata = { title: 'Schedules · KU Exam360' };
+export const metadata = { title: 'Schedules' };
 export const dynamic = 'force-dynamic';
 
 /** Renders a UTC instant in the schedule's own zone, which is the point of storing one. */
@@ -49,7 +49,7 @@ export default async function SchedulesPage() {
   const { data: cohorts } = await supabase.from('cohorts').select('id, name').order('name');
 
   return (
-    <ConsoleShell title="Schedules" profile={profile}>
+    <AppShell title="Schedules" profile={profile}>
       <p className="muted">
         Windows are stored in UTC and rendered in each schedule&apos;s own time zone. Only published
         exam versions can be scheduled — the paper must not change under an assigned candidate.
@@ -129,6 +129,6 @@ export default async function SchedulesPage() {
       <p>
         <Link href="/examiner/exams">← Exams</Link>
       </p>
-    </ConsoleShell>
+    </AppShell>
   );
 }

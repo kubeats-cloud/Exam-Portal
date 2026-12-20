@@ -15,20 +15,6 @@ const SSO_MESSAGES: Record<string, string> = {
     'administrator to unlink it before signing in this way.',
 };
 
-/**
- * What the campus panel says about the portal.
- *
- * Claims about the PRODUCT, all of which the preceding passes actually built —
- * no marketing the software does not back up.
- */
-const ASSURANCES = [
-  'Role-based workspaces for every exam duty',
-  'Eleven question types, auto- and hand-marked',
-  'Proctored and non-proctored sittings',
-  'Live invigilation with server-owned timing',
-  'Works on campus and online, on any device',
-];
-
 export default async function LoginPage({
   searchParams,
 }: {
@@ -79,25 +65,19 @@ export default async function LoginPage({
   return (
     <div className="auth-layout">
       {/*
-        Pass 14. The campus panel.
+        The campus panel.
 
         Hidden below 62rem by CSS, not dropped from the markup: the sign-in form
         is the only thing a phone needs here, and a decorative column that
         pushes it below the fold is a worse first screen than no column at all.
+        It carries no text — the reference's left panel is the photograph and
+        the gold corner sweep, and a heading over a photograph is one more
+        contrast guarantee to hold for nothing.
       */}
-      <aside className="auth-aside">
+      <aside className="auth-aside" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="hero-media" src={BRAND_ASSETS.campus} alt="" aria-hidden="true" />
-        <h2>Secure. Reliable. University exams.</h2>
-        <p>
-          Conduct, invigilate and mark {BRAND_TEXT.institution} examinations — in the lab and
-          online.
-        </p>
-        <ul className="auth-points">
-          {ASSURANCES.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
+        <img className="hero-media" src={BRAND_ASSETS.campusLogin} alt="" />
+        <span className="auth-sweep" />
       </aside>
 
       <main className="auth-main">
@@ -107,20 +87,18 @@ export default async function LoginPage({
             <img
               className="brand-logo"
               src={BRAND_ASSETS.logo}
-              alt=""
-              aria-hidden="true"
-              width={42}
-              height={42}
+              alt={BRAND_TEXT.institution}
+              width={92}
+              height={64}
             />
-            <span className="brand-words">
-              <span className="brand-name">{BRAND_TEXT.portal}</span>
-              <span className="brand-sub">{BRAND_TEXT.product}</span>
-            </span>
+            <span className="brand-rule brand-rule-tall" aria-hidden="true" />
+            <NaacBadge />
           </div>
 
-          <h1 style={{ margin: '0 0 0.35rem', fontSize: '1.5rem' }}>Sign in to your account</h1>
-          <p className="muted" style={{ margin: '0 0 1.5rem' }}>
-            Use your {BRAND_TEXT.institution} email address to continue.
+          {/* The gold rule under the title is `.auth-title::after`. */}
+          <h1 className="auth-title">{BRAND_TEXT.portal}</h1>
+          <p className="auth-lead">
+            Sign in to manage your examinations, schedules and academic results.
           </p>
 
           {ssoMessage ? (
@@ -140,7 +118,7 @@ export default async function LoginPage({
                 {providers.map((provider) => (
                   <a
                     key={provider.slug}
-                    className="btn btn-secondary"
+                    className="btn btn-secondary btn-block"
                     data-testid={`sso-start-${provider.slug}`}
                     href={`/api/v1/auth/sso/start?provider=${encodeURIComponent(provider.slug)}${
                       redirectTo ? `&redirectTo=${encodeURIComponent(redirectTo)}` : ''
@@ -156,9 +134,9 @@ export default async function LoginPage({
             </div>
           ) : null}
 
-          <div style={{ marginTop: '2rem' }}>
-            <NaacBadge />
-          </div>
+          <p className="auth-foot">
+            {BRAND_TEXT.institution} · {BRAND_TEXT.product}
+          </p>
         </div>
       </main>
     </div>

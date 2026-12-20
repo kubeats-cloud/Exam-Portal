@@ -112,6 +112,9 @@ const ZOOM_STEPS = [
 
 type ZoomKey = (typeof ZOOM_STEPS)[number]['key'];
 
+/** The paper's own base size, independent of the console's. */
+const DEFAULT_ZOOM_PX = ZOOM_STEPS[1].px;
+
 /**
  * A candidate's chosen text size.
  *
@@ -134,12 +137,22 @@ export function ZoomControl() {
     }
   }, []);
 
-  // Leaving the runner must not leave the rest of the portal rescaled.
+  /*
+    The runner sets its own base on mount and gives it back on unmount.
+
+    The consoles are measured at 16px to match the reference design; a question
+    paper is not, because §10's reading comfort is about the thing a candidate
+    stares at for two hours. So the default here is applied rather than merely
+    assumed — without this, lowering the application's :root base would silently
+    shrink every exam paper, which is the one place that must not happen.
+  */
   useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    root.style.setProperty('--font-base', DEFAULT_ZOOM_PX);
+    // Leaving the runner must not leave the rest of the portal rescaled.
     return () => {
-      if (typeof document !== 'undefined') {
-        document.documentElement.style.removeProperty('--font-base');
-      }
+      root.style.removeProperty('--font-base');
     };
   }, []);
 

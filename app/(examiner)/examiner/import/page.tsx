@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { requireGroup } from '@/lib/auth/guard';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { importColumnHelp } from '@/lib/services/imports';
 import type { BankRow } from '@/lib/contracts';
@@ -8,7 +8,7 @@ import { listImportDrafts } from '@/lib/services/imports/drafts';
 import { ImportWizard } from './import-wizard';
 import { DocumentUpload } from './document-upload';
 
-export const metadata = { title: 'Import questions · KU Exam360' };
+export const metadata = { title: 'Import questions' };
 export const dynamic = 'force-dynamic';
 
 export default async function ImportPage() {
@@ -29,7 +29,7 @@ export default async function ImportPage() {
   const drafts = await listImportDrafts(supabase, { limit: 10 });
 
   return (
-    <ConsoleShell title="Import questions" profile={profile}>
+    <AppShell title="Import questions" profile={profile}>
       <p className="muted">
         Three routes in, and <strong>all of them end in a review before anything is written</strong>
         . The <strong>XLSX template</strong> is the reliable default: columns are matched by header
@@ -95,6 +95,6 @@ export default async function ImportPage() {
       <p>
         <Link href="/examiner/banks">← Question banks</Link>
       </p>
-    </ConsoleShell>
+    </AppShell>
   );
 }

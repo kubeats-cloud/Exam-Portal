@@ -4,11 +4,11 @@ import { requireGroup } from '@/lib/auth/guard';
 import { createClient } from '@/lib/db/server';
 import { Uuid } from '@/lib/contracts';
 import { loadLiveBoard } from '@/lib/services/invigilation';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { LiveBoard } from './live-board';
 
 export const metadata = {
-  title: 'Live session · KU Exam360',
+  title: 'Live session',
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';
@@ -37,11 +37,11 @@ export default async function LiveSessionPage({
   if ('error' in outcome) notFound();
 
   return (
-    <ConsoleShell title={outcome.board.scheduleName || 'Exam session'} profile={profile}>
+    <AppShell title={outcome.board.scheduleName || 'Exam session'} profile={profile}>
       <p>
         <Link href="/invigilator">← All sessions</Link>
       </p>
       <LiveBoard scheduleId={scheduleId} initial={outcome.board} />
-    </ConsoleShell>
+    </AppShell>
   );
 }

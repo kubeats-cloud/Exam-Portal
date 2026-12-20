@@ -5,7 +5,7 @@ import { describeSebRequirement, resolveSebSettings } from '@/lib/engine';
 import { ExamBrandBar } from '@/app/_components/brand';
 
 export const metadata = {
-  title: 'Safe Exam Browser required · KU Exam360',
+  title: 'Safe Exam Browser required',
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';

@@ -21,12 +21,17 @@
  * ## Contrast
  *
  * Measured against --white. Body/affordance colours clear WCAG AA (4.5:1):
- *   --ku-red 6.3 · --ku-blue 5.8 · --ku-muted 5.0 · --ku-green 4.9
- *   --ku-amber 5.1 · --ku-purple 6.0 · --ku-teal 4.9 · --ku-ink 14.2
- * --ku-orange (3.7) and --ku-gold (1.6) do NOT clear it and are therefore
- * DECORATIVE ONLY — the flame gradient, rules and large display numerals. They
- * are never used for body text or for an affordance's only colour. Anything
- * that must be read on a gold or orange ground uses --ku-ink.
+ *   --ku-red 6.3 · --ku-blue 5.8 · --ku-muted 4.8 · --ku-green 5.4
+ *   --ku-amber 5.2 · --ku-purple 6.0 · --ku-teal 4.9
+ *   --ku-ink 14.6 (headings) · --ku-body 10.3 (prose)
+ * --ku-orange (3.7), --ku-gold (1.6) and the two bar-chart golds (#d9a520 2.3,
+ * #c08f1c 2.9) do NOT clear it and are therefore DECORATIVE ONLY — the flame
+ * gradient, rules, hero washes and chart bars. They never carry body text, and
+ * they are never an affordance's only colour. Anything that must be read on a
+ * gold or orange ground uses --ku-ink.
+ *
+ * The chart golds are listed here, beside the ratio, precisely so the next
+ * person reaching for "that nice gold" for a status chip sees why they cannot.
  * ======================================================================== */
 
 :root {
@@ -36,21 +41,39 @@
   /* --- KU brand primitives ------------------------------------------------
      The Karnavati palette, verbatim. Swap these to re-skin the portal. */
   --ku-red: #b8232f;
+  --ku-red-dark: #9e1e28;
   --ku-navy: #24425f;
   --ku-blue: #3567a3;
-  --ku-ink: #212b37;
-  --ku-muted: #637083;
-  --ku-line: #e1e6eb;
-  --ku-bg: #f5f7fa;
+  --ku-ink: #1f2733;
+  --ku-body: #374151;
+  --ku-muted: #6b7280;
+  --ku-line: #eaecef;
+  --ku-bg: #f5f6f8;
   --ku-white: #fff;
-  --ku-green: #21804c;
-  --ku-amber: #94650d;
+  --ku-green: #1e7e45;
+  --ku-amber: #8a6d1a;
   --ku-gold: #ffc72c;
+  --ku-gold-bar-a: #d9a520;
+  --ku-gold-bar-b: #c08f1c;
   --ku-orange: #ef4b29;
   --ku-purple: #7252a4;
   --ku-teal: #167d83;
 
-  --ku-shadow: 0 2px 8px rgb(39 31 28 / 4.5%);
+  /* --- status chip grounds -------------------------------------------------
+     A chip is a tinted GROUND plus a darker text colour, both named here so a
+     chip cannot be assembled ad hoc on a page. Each pair clears AA:
+       green  #1e7e45 on #e7f6ec = 4.9  · amber #8a6d1a on #fdf3d7 = 5.0
+       red    #b3261e on #fbe4e4 = 5.6  · neutral #3a4a5e on #eef2f7 = 8.3 */
+  --chip-ok-bg: #e7f6ec;
+  --chip-ok-fg: #1e7e45;
+  --chip-warn-bg: #fdf3d7;
+  --chip-warn-fg: #8a6d1a;
+  --chip-danger-bg: #fbe4e4;
+  --chip-danger-fg: #b3261e;
+  --chip-neutral-bg: #eef2f7;
+  --chip-neutral-fg: #3a4a5e;
+
+  --ku-shadow: 0 1px 2px rgb(16 24 40 / 5%);
   /* Lifted surfaces — menus, modals, the mobile palette sheet. */
   --ku-shadow-lifted: 0 10px 30px rgb(39 31 28 / 12%), 0 2px 8px rgb(39 31 28 / 6%);
 
@@ -68,12 +91,20 @@
      they are called, which is why no behavioural test moved. */
   --bg: var(--ku-bg);
   --surface: var(--ku-white);
-  --surface-sunken: #eef2f6;
+  --surface-sunken: #eef2f7;
   --border: var(--ku-line);
-  --border-strong: #cfd7df;
-  --text: var(--ku-ink);
+  --border-strong: #d6dbe2;
+  /*
+    Two text colours, not one. `--heading` is the near-black a title is set in;
+    `--text` is the slightly lighter body grey the reference uses for prose and
+    table cells. Headings take --heading through the h1–h4 rule below, so a
+    component never has to choose.
+  */
+  --heading: var(--ku-ink);
+  --text: var(--ku-body);
   --muted: var(--ku-muted);
   --accent: var(--ku-red);
+  --accent-hover: var(--ku-red-dark);
   --accent-text: var(--ku-white);
   --accent-soft: #fbeced;
   --link: var(--ku-blue);
@@ -88,21 +119,21 @@
     --font-base on <html>; everything else is in rem, so one attribute rescales
     the whole paper without a reflow bug of its own.
   */
-  --font-base: 18px;
+  --font-base: 16px;
   --font-sans:
     'Inter', 'Inter var', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
     'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', 'Source Code Pro', Menlo, Consolas, monospace;
 
   /* 7–9px at the 18px base. */
-  --radius: 8px;
-  --radius-sm: 6px;
-  --radius-lg: 12px;
+  --radius: 10px;
+  --radius-sm: 8px;
+  --radius-lg: 16px;
   --radius-pill: 999px;
 
   /* Chrome heights, shared so sticky offsets cannot drift apart. */
-  --app-header-h: 4rem;
-  --sidebar-w: 15rem;
+  --app-header-h: 4.5rem;
+  --sidebar-w: 16.25rem;
 }
 
 /*
@@ -139,7 +170,7 @@ h1,
 h2,
 h3,
 h4 {
-  color: var(--text);
+  color: var(--heading);
   font-weight: 700;
   letter-spacing: -0.011em;
   text-wrap: balance;
@@ -223,85 +254,142 @@ hr {
  * Brand furniture
  * ======================================================================== */
 
-/*
-  The application header: KU flame mark, the "Examination Portal / KU Exam360"
-  wordmark, the NAAC Grade A+ badge, and the signed-in user.
+/* ===========================================================================
+ * THE SHELL — header · sidebar · breadcrumb · page head · footer
+ *
+ * One shell wraps every authenticated page (app/_components/app-shell.tsx) and
+ * pages add no chrome of their own. Every brand value below is a token or an
+ * asset slot (public/assets/brand/README.md), so the official artwork drops in
+ * without a component changing.
+ * ======================================================================== */
 
-  Every brand value here is a token or an asset slot
-  (public/assets/brand/README.md), so the official artwork drops in without a
-  component changing.
-*/
 .app-header {
   position: sticky;
   top: 0;
   z-index: 40;
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.9rem;
   min-height: var(--app-header-h);
-  padding: 0.5rem clamp(0.9rem, 2.5vw, 1.75rem);
+  padding: 0.5rem clamp(0.9rem, 2vw, 1.5rem);
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  box-shadow: var(--shadow);
-}
-
-/* The flame, as a hairline along the very top of the application. */
-.app-header::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  background: var(--ku-flame);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
   text-decoration: none;
   color: inherit;
   min-width: 0;
 }
 
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
 .brand-logo {
-  width: 2rem;
+  width: auto;
+  height: 2.75rem;
+  flex: none;
+}
+
+.brand-badge {
+  width: auto;
+  height: 2.4rem;
+  flex: none;
+}
+
+/* The hairline between the three parts of the lockup. */
+.brand-rule {
+  width: 1px;
   height: 2rem;
   flex: none;
-  object-fit: contain;
+  background: var(--border-strong);
+}
+
+.brand-rule-tall {
+  height: 2.6rem;
 }
 
 .brand-words {
   display: flex;
   flex-direction: column;
-  line-height: 1.15;
+  line-height: 1.12;
   min-width: 0;
 }
 
 .brand-name {
-  font-size: 0.95rem;
+  font-size: 1.35rem;
   font-weight: 800;
-  letter-spacing: -0.01em;
-  color: var(--ku-navy);
+  letter-spacing: -0.02em;
+  color: var(--heading);
   white-space: nowrap;
 }
 
 .brand-sub {
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
+  font-weight: 400;
   color: var(--muted);
   white-space: nowrap;
 }
 
-.brand-badge {
-  height: 2.1rem;
-  width: auto;
-  flex: none;
-}
-
 .app-header-spacer {
   flex: 1 1 auto;
+}
+
+/* The tenant pill: which organisation's data is on screen. */
+.workspace-pill {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 0.45rem 0.85rem;
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  color: var(--heading);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--heading);
+  text-decoration: none;
+}
+
+.bell:hover {
+  background: var(--surface-sunken);
+  color: var(--heading);
+}
+
+.bell-dot {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.45rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.header-rule {
+  width: 1px;
+  height: 2.25rem;
+  flex: none;
+  background: var(--border);
 }
 
 .app-header-user {
@@ -314,37 +402,41 @@ hr {
 .app-user {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.65rem;
   min-width: 0;
 }
 
-/* Initials, not a photograph: the portal holds candidate images under a
-   retention policy (Pass 9) and the header is not a place to spend one. */
+/*
+  Initials, not a photograph: the portal holds candidate images under a
+  retention policy (Pass 9) and the header is not a place to spend one.
+  The tinted ground is gold at 22% — decorative, with --ku-ink over it.
+*/
 .avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.5rem;
+  height: 2.5rem;
   flex: none;
   border-radius: 50%;
-  background: var(--ku-navy);
-  color: var(--ku-white);
-  font-size: 0.8rem;
-  font-weight: 700;
+  background: #f7e6b8;
+  color: #7a5c10;
+  font-size: 0.85rem;
+  font-weight: 800;
   letter-spacing: 0.02em;
 }
 
 .app-user-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.2;
+  line-height: 1.25;
   min-width: 0;
 }
 
 .app-user-name {
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   font-weight: 700;
+  color: var(--heading);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -352,17 +444,26 @@ hr {
 }
 
 .app-user-meta {
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 12rem;
+  text-transform: capitalize;
+}
+
+@media (max-width: 68rem) {
+  .brand-badge,
+  .brand-rule,
+  .workspace-pill {
+    display: none;
+  }
 }
 
 @media (max-width: 52rem) {
-  .brand-badge,
-  .app-user-text {
+  .app-user-text,
+  .brand-words {
     display: none;
   }
 }
@@ -377,76 +478,137 @@ hr {
 }
 
 .sidebar {
+  display: flex;
+  flex-direction: column;
   position: sticky;
   top: var(--app-header-h);
   align-self: start;
   max-height: calc(100vh - var(--app-header-h));
   overflow-y: auto;
-  padding: 1.25rem 0.75rem 2rem;
+  padding: 1.5rem 1rem 1.5rem;
   background: var(--surface);
   border-right: 1px solid var(--border);
   min-height: calc(100vh - var(--app-header-h));
 }
 
 .sidebar-label {
-  margin: 0 0 0.5rem 0.6rem;
-  font-size: 0.66rem;
-  font-weight: 800;
+  margin: 0 0 0.6rem 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--muted);
 }
 
+/* The WORKSPACE box naming the console you are in. */
+.workspace-switch {
+  margin-bottom: 1.6rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.workspace-current {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.workspace-others {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0 0;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 0.3rem;
+}
+
+.workspace-others a {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.workspace-others a:hover {
+  text-decoration: underline;
+}
+
 .sidebar-nav {
   list-style: none;
-  margin: 0 0 1.5rem;
+  margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.15rem;
+  gap: 0.2rem;
 }
 
 .sidebar-link {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.75rem;
   /* §10: 44px targets, in the consoles as well as the runner. */
   min-height: 44px;
-  padding: 0.4rem 0.7rem;
+  padding: 0.5rem 0.8rem;
   border-radius: var(--radius);
-  color: var(--text);
-  font-size: 0.86rem;
+  color: var(--heading);
+  font-size: 0.95rem;
   font-weight: 600;
   text-decoration: none;
-  border-left: 3px solid transparent;
 }
 
 .sidebar-link:hover {
   background: var(--surface-sunken);
-  color: var(--text);
+  color: var(--heading);
 }
 
 /*
-  The active item carries KU red AND a left bar AND bolder weight: "where I am"
-  is never signalled by colour alone (§10).
+  The active item is solid KU red with white text — and it is the ONLY filled
+  item in the rail, so "where I am" survives with no colour perception at all
+  (§10: never colour alone).
 */
 .sidebar-link[aria-current='page'] {
-  background: var(--accent-soft);
-  border-left-color: var(--accent);
-  color: var(--accent);
-  font-weight: 800;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.sidebar-link[aria-current='page']:hover {
+  background: var(--accent-hover);
+  color: var(--accent-text);
 }
 
 .sidebar-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
-  width: 1.15rem;
-  text-align: center;
-  font-size: 0.95rem;
-  line-height: 1;
+  width: 1.3rem;
+}
+
+.sidebar-foot {
+  margin-top: auto;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar-link-quiet {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.sidebar-caption {
+  margin: 0.4rem 0 0 0.8rem;
+  font-size: 0.78rem;
+  color: var(--muted);
 }
 
 .console-main {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  padding: clamp(1rem, 2.5vw, 2rem) clamp(0.9rem, 2.5vw, 2rem) 4rem;
+  padding: clamp(1rem, 2vw, 1.75rem) clamp(0.9rem, 2.5vw, 2.25rem) 2rem;
+  gap: 1.25rem;
 }
 
 @media (max-width: 64rem) {
@@ -457,6 +619,7 @@ hr {
   /* Tablet and below: the nav becomes a horizontal scroller above the page. */
   .sidebar {
     position: static;
+    display: block;
     min-height: 0;
     max-height: none;
     overflow: visible;
@@ -465,96 +628,572 @@ hr {
     padding: 0.6rem 0.75rem;
   }
 
-  .sidebar-label {
+  .sidebar-label,
+  .sidebar-foot,
+  .workspace-others {
     display: none;
+  }
+
+  .workspace-switch {
+    margin: 0 0 0.5rem;
+    padding: 0.35rem 0.6rem;
   }
 
   .sidebar-nav {
     grid-auto-flow: column;
     grid-auto-columns: max-content;
     gap: 0.35rem;
-    margin-bottom: 0;
     overflow-x: auto;
     padding-bottom: 0.2rem;
   }
 
   .sidebar-link {
-    border-left: 0;
-    border-bottom: 3px solid transparent;
     white-space: nowrap;
-  }
-
-  .sidebar-link[aria-current='page'] {
-    border-left: 0;
-    border-bottom-color: var(--accent);
   }
 }
 
-/* --- page heading, with the flame rule ---------------------------------- */
+/* --- breadcrumb ---------------------------------------------------------- */
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.breadcrumb a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.breadcrumb a:hover {
+  color: var(--heading);
+  text-decoration: underline;
+}
+
+.breadcrumb-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.breadcrumb-sep {
+  color: var(--border-strong);
+}
+
+.breadcrumb [aria-current='page'] {
+  color: var(--heading);
+  font-weight: 600;
+}
+
+/* --- page heading -------------------------------------------------------- */
 
 .page-head {
-  margin-bottom: 1.5rem;
+  margin: 0;
 }
 
 .page-head h1 {
   margin: 0;
-  font-size: clamp(1.35rem, 2.6vw, 1.7rem);
-}
-
-/* The flame underline: the motif at its smallest, under every page title. */
-.page-head h1::after {
-  content: '';
-  display: block;
-  width: 3.25rem;
-  height: 4px;
-  margin-top: 0.5rem;
-  border-radius: 2px;
-  background: var(--ku-flame);
+  font-size: clamp(1.65rem, 3vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.022em;
 }
 
 .page-head p {
-  margin: 0.6rem 0 0;
+  margin: 0.45rem 0 0;
   color: var(--muted);
-  font-size: 0.92rem;
+  font-size: 0.95rem;
 }
 
 .page-head-row {
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
 }
 
-/* --- the hero banner ----------------------------------------------------- */
+.page-head-text {
+  min-width: 0;
+}
+
+.page-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+/* --- footer -------------------------------------------------------------- */
+
+.app-footer {
+  margin-top: auto;
+  padding: 2.5rem 0 0.5rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* ===========================================================================
+ * THE COMPONENT KIT (app/_components/kit.tsx)
+ *
+ * Every page composes these and styles nothing of its own.
+ * ======================================================================== */
+
+/* --- cards --------------------------------------------------------------- */
+
+.card {
+  padding: clamp(1.1rem, 2vw, 1.6rem);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.card h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.1rem;
+}
+
+.card-head-aside {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.9rem;
+}
+
+.card-grid {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.card-grid[data-cols='2'] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+
+.card-grid[data-cols='3'] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+
+.card-grid[data-cols='4'] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+/* --- stat cards ---------------------------------------------------------- */
+
+.stat-row {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
+}
+
+.stat-card {
+  padding: 1.4rem 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.stat-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.stat-label {
+  font-size: 1rem;
+  color: var(--text);
+}
 
 /*
-  Used for the student dashboard greeting and the login panel. The campus
-  photograph is an asset slot; the navy wash over it is what keeps white text
-  above AA no matter which photograph is dropped in.
+  Only the icon chip is tinted. The figure itself is always --heading: a tone
+  describes the CATEGORY a statistic belongs to, and colouring the number would
+  make it look like a judgement about the value.
+*/
+.stat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: var(--radius-sm);
+  background: var(--chip-neutral-bg);
+  color: var(--chip-neutral-fg);
+}
+
+.stat-card[data-tone='ok'] .stat-icon {
+  background: var(--chip-ok-bg);
+  color: var(--chip-ok-fg);
+}
+
+.stat-card[data-tone='warn'] .stat-icon,
+.stat-card[data-tone='accent'] .stat-icon {
+  background: var(--chip-warn-bg);
+  color: var(--chip-warn-fg);
+}
+
+.stat-card[data-tone='danger'] .stat-icon {
+  background: var(--chip-danger-bg);
+  color: var(--chip-danger-fg);
+}
+
+.stat-card[data-tone='purple'] .stat-icon {
+  background: #f1ecfa;
+  color: #5b3f8a;
+}
+
+.stat-card[data-tone='info'] .stat-icon {
+  background: #e3f1f2;
+  color: var(--ku-teal);
+}
+
+.stat-value {
+  margin-top: 0.7rem;
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--heading);
+}
+
+.stat-caption {
+  margin: 0.5rem 0 0;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+/* --- status chips -------------------------------------------------------- */
+
+/*
+  A tinted ground plus a darker text colour. Every pair is measured at AA where
+  it is defined (see the --chip-* block at the top of this file). `data-dot`
+  adds a filled circle so a chip differs by more than hue.
+*/
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--chip-neutral-bg);
+  color: var(--chip-neutral-fg);
+}
+
+.chip[data-variant='success'] {
+  background: var(--chip-ok-bg);
+  color: var(--chip-ok-fg);
+}
+
+.chip[data-variant='warning'] {
+  background: var(--chip-warn-bg);
+  color: var(--chip-warn-fg);
+}
+
+.chip[data-variant='danger'] {
+  background: var(--chip-danger-bg);
+  color: var(--chip-danger-fg);
+}
+
+.chip[data-variant='info'] {
+  background: #e3f1f2;
+  color: var(--ku-teal);
+}
+
+.chip[data-dot='true']::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentcolor;
+  flex: none;
+}
+
+.meta-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background: var(--chip-neutral-bg);
+  color: var(--chip-neutral-fg);
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* --- data table ---------------------------------------------------------- */
+
+.table-search {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+
+.table-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: none;
+  padding: 0.65rem 0;
+  font: inherit;
+  color: var(--heading);
+}
+
+.table-search input:focus-visible {
+  outline: none;
+}
+
+.table-search:focus-within {
+  border-color: var(--ku-blue);
+  box-shadow: 0 0 0 3px rgb(53 103 163 / 18%);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+/*
+  Sentence case, not the small-caps of earlier passes. The generic `th` rule
+  further down this file still sets `text-transform: uppercase` for the
+  consoles' plain tables, so both properties are reset here explicitly — a rule
+  that only overrides font-size would leave the heading shouting.
+*/
+.data-table thead th {
+  position: static;
+  padding: 0.85rem 1rem;
+  background: var(--surface-sunken);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  border: 0;
+  white-space: nowrap;
+}
+
+.data-table thead th:first-child {
+  border-top-left-radius: var(--radius-sm);
+  border-bottom-left-radius: var(--radius-sm);
+}
+
+.data-table thead th:last-child {
+  border-top-right-radius: var(--radius-sm);
+  border-bottom-right-radius: var(--radius-sm);
+}
+
+.data-table td {
+  padding: 1rem;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.95rem;
+  color: var(--text);
+  vertical-align: middle;
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.data-table tbody tr:hover td {
+  background: #fbfaf8;
+}
+
+.cell-stack {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.cell-primary {
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.cell-secondary {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.empty-note {
+  margin: 0;
+  padding: 1.5rem 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* --- buttons ------------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.6rem 1.1rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+  color: var(--accent-text);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn[aria-busy='true'] {
+  cursor: progress;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.btn-secondary,
+.btn-outline {
+  background: var(--surface);
+  color: var(--heading);
+  border-color: var(--border-strong);
+}
+
+.btn-secondary:hover:not(:disabled),
+.btn-outline:hover:not(:disabled) {
+  background: var(--surface-sunken);
+  color: var(--heading);
+  border-color: var(--border-strong);
+}
+
+.btn-ghost {
+  background: none;
+  color: var(--heading);
+  border-color: transparent;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--surface-sunken);
+  color: var(--heading);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: var(--ku-white);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--accent-hover);
+  color: var(--ku-white);
+}
+
+.btn-small {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.88rem;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.action-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--heading);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.action-link:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* --- hero ---------------------------------------------------------------- */
+
+/*
+  The red banner. The photograph sits under a fixed wash, which is what keeps
+  the white text above AA no matter which image is dropped into the asset slot:
+  the banner must not stop being readable because someone swapped the picture.
 */
 .hero {
   position: relative;
   overflow: hidden;
   border-radius: var(--radius-lg);
-  background: var(--ku-navy);
+  background: var(--ku-red);
   color: var(--ku-white);
-  padding: clamp(1.25rem, 3vw, 2rem);
-  margin-bottom: 1.5rem;
   isolation: isolate;
 }
 
 .hero-media {
   position: absolute;
   inset: 0;
-  z-index: -2;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  z-index: -2;
 }
 
-/* Same rule as the login panel: opaque where the words are, open where they
-   are not, so the campus is visible and the text still clears AA. */
 .hero::before {
   content: '';
   position: absolute;
@@ -562,42 +1201,584 @@ hr {
   z-index: -1;
   background: linear-gradient(
     100deg,
-    rgb(36 66 95 / 92%) 0%,
-    rgb(36 66 95 / 72%) 55%,
-    rgb(36 66 95 / 40%) 100%
+    var(--ku-red) 0%,
+    var(--ku-red) 40%,
+    rgb(184 35 47 / 88%) 56%,
+    rgb(184 35 47 / 42%) 100%
   );
 }
 
-/* The flame along the foot of the hero. */
+/*
+  The gold sweep in the bottom-right corner of the reference banner.
+
+  Clipped to a quarter-ellipse hugging the corner rather than a disc floating
+  over the middle of the photograph: the motif is an edge treatment, and a
+  circle large enough to read as a sweep is also large enough to become the
+  thing the eye lands on instead of the exam title.
+*/
 .hero::after {
   content: '';
   position: absolute;
-  inset: auto 0 0;
+  right: -9rem;
+  bottom: -14rem;
+  width: 30rem;
+  height: 22rem;
+  z-index: -1;
+  border-radius: 50%;
+  background: linear-gradient(120deg, var(--ku-red), var(--ku-orange) 55%, var(--ku-gold));
+}
+
+.hero-body {
+  position: relative;
+  padding: clamp(1.5rem, 3vw, 2.25rem);
+  max-width: 46rem;
+}
+
+/* The short gold rule above the eyebrow. */
+.hero-accent {
+  display: block;
+  width: 2.75rem;
   height: 4px;
-  background: var(--ku-flame);
-}
-
-.hero h1,
-.hero h2 {
-  margin: 0;
-  color: var(--ku-white);
-  font-size: clamp(1.4rem, 3vw, 1.9rem);
-}
-
-.hero p {
-  margin: 0.5rem 0 0;
-  color: rgb(255 255 255 / 88%);
-  max-width: 44ch;
+  margin-bottom: 1rem;
+  border-radius: 2px;
+  background: var(--ku-gold);
 }
 
 .hero-eyebrow {
-  display: inline-block;
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: rgb(255 255 255 / 92%);
+}
+
+.hero-title {
+  margin: 0.35rem 0 0;
+  font-size: clamp(1.7rem, 3.4vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  color: var(--ku-white);
+}
+
+.hero p {
+  color: rgb(255 255 255 / 92%);
+}
+
+.hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.1rem;
+  margin-top: 0.9rem;
+  font-size: 0.98rem;
+  color: rgb(255 255 255 / 95%);
+}
+
+.hero-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.4rem;
+}
+
+/*
+  On the red ground the primary action inverts — white button, red text — so it
+  stays the most prominent thing in the banner. A red button on red would be
+  invisible, and an outline button would read as secondary.
+*/
+.hero-actions .btn-primary,
+.hero-actions .btn-secondary {
+  background: var(--surface);
+  color: var(--heading);
+  border-color: transparent;
+}
+
+.hero-actions .btn-primary:hover:not(:disabled),
+.hero-actions .btn-secondary:hover:not(:disabled) {
+  background: #f3f1ee;
+  color: var(--heading);
+}
+
+.hero-actions .chip,
+.hero-actions .meta-tag {
+  background: rgb(255 255 255 / 22%);
+  color: var(--ku-white);
+}
+
+/* --- info note ----------------------------------------------------------- */
+
+.info-note {
+  display: flex;
+  gap: 0.7rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  color: var(--text);
+  font-size: 0.92rem;
+}
+
+.info-note p {
+  margin: 0;
+}
+
+.info-note p + p {
+  margin-top: 0.5rem;
+}
+
+.info-note-icon {
+  flex: none;
+  display: inline-flex;
+  padding-top: 0.1rem;
+  color: var(--muted);
+}
+
+.info-note[data-tone='warn'] {
+  background: var(--chip-warn-bg);
+  color: #6f5614;
+}
+
+.info-note[data-tone='warn'] .info-note-icon {
+  color: var(--chip-warn-fg);
+}
+
+.info-note[data-tone='ok'] {
+  background: var(--chip-ok-bg);
+  color: #1a6639;
+}
+
+.info-note[data-tone='ok'] .info-note-icon {
+  color: var(--chip-ok-fg);
+}
+
+.info-note[data-tone='danger'] {
+  background: var(--chip-danger-bg);
+  color: #8f1e18;
+}
+
+.info-note[data-tone='danger'] .info-note-icon {
+  color: var(--chip-danger-fg);
+}
+
+/* --- progress + charts --------------------------------------------------- */
+
+.progress-row + .progress-row {
+  margin-top: 1.1rem;
+}
+
+.progress-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
   margin-bottom: 0.5rem;
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ku-gold);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.progress-bar {
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+
+.progress-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ku-gold-bar-a), var(--ku-gold-bar-b));
+}
+
+/*
+  The gold bar chart. Seven <li>s and a flexbox — a charting library would be a
+  dependency in the audit gate and a client bundle for a drawing this size.
+  Every bar carries its value in an accessible name, and the pages using it put
+  the same figures in a table or a stat card nearby, so the chart is never the
+  only route to a number.
+*/
+.bar-chart-plot {
+  list-style: none;
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(0.5rem, 2vw, 1.6rem);
+  margin: 0;
+  padding: 0;
+  height: 13rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.bar-chart-plot > li {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  gap: 0.6rem;
+}
+
+.bar-chart-plot .bar {
+  display: block;
+  width: 100%;
+  max-width: 3rem;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(180deg, var(--ku-gold-bar-a), var(--ku-gold-bar-b));
+}
+
+.bar-label {
+  font-size: 0.88rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.bar-chart-caption {
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* --- forms --------------------------------------------------------------- */
+
+.form-grid {
+  display: grid;
+  gap: 1.1rem 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.form-field > label {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.file-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 2rem 1.25rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.file-drop-icon {
+  color: var(--muted);
+}
+
+.file-drop-title {
+  margin: 0.4rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.file-drop-hint {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.file-drop-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  margin-top: 1rem;
+  width: 100%;
+}
+
+/*
+  The pill toggle. A real checkbox underneath — the switch is the control's
+  appearance, not a div pretending to be one, so it keeps the native keyboard
+  behaviour and the checked state assistive technology reads.
+*/
+.toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.toggle:last-child {
+  border-bottom: 0;
+}
+
+.toggle-text {
+  min-width: 0;
+}
+
+.toggle-title {
+  display: block;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.toggle-hint {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.toggle input[type='checkbox'] {
+  appearance: none;
+  flex: none;
+  width: 3rem;
+  height: 1.7rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: #cbd2da;
+  cursor: pointer;
+  position: relative;
+  transition: background 120ms ease-out;
+}
+
+.toggle input[type='checkbox']::after {
+  content: '';
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 50%;
+  background: var(--ku-white);
+  box-shadow: 0 1px 3px rgb(16 24 40 / 25%);
+  transition: transform 120ms ease-out;
+}
+
+.toggle input[type='checkbox']:checked {
+  background: #1f9254;
+}
+
+.toggle input[type='checkbox']:checked::after {
+  transform: translateX(1.3rem);
+}
+
+.toggle input[type='checkbox']:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* --- wizard -------------------------------------------------------------- */
+
+.wizard {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+  align-items: start;
+}
+
+@media (max-width: 60rem) {
+  .wizard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.wizard-rail {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.wizard-rail > li {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius);
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.wizard-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.wizard-rail > li[data-state='current'] {
+  background: var(--chip-warn-bg);
+  color: #6f5614;
+  font-weight: 700;
+}
+
+.wizard-rail > li[data-state='current'] .wizard-num {
+  background: var(--ku-gold-bar-a);
+  border-color: var(--ku-gold-bar-a);
+  color: var(--ku-ink);
+}
+
+/* Done carries a TICK as well as the colour change. */
+.wizard-rail > li[data-state='done'] .wizard-num {
+  background: var(--chip-ok-bg);
+  border-color: var(--chip-ok-fg);
+  color: var(--chip-ok-fg);
+}
+
+.wizard-progress {
+  margin-bottom: 1.5rem;
+}
+
+.wizard-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.6rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* --- FAQ ----------------------------------------------------------------- */
+
+.faq > details {
+  border-bottom: 1px solid var(--border);
+}
+
+.faq > details:last-child {
+  border-bottom: 0;
+}
+
+.faq summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1rem 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--heading);
+  cursor: pointer;
+  list-style: none;
+}
+
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq summary svg {
+  flex: none;
+  color: var(--muted);
+  transition: transform 120ms ease-out;
+}
+
+.faq > details[open] summary svg {
+  transform: rotate(90deg);
+}
+
+.faq-body {
+  padding: 0 0 1rem 1.5rem;
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+.faq-body p {
+  margin: 0;
+}
+
+/* --- rail items ---------------------------------------------------------- */
+
+.rail-item {
+  display: flex;
+  gap: 0.85rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.rail-item:first-child {
+  padding-top: 0;
+}
+
+.rail-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.rail-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: var(--radius-sm);
+  background: var(--chip-neutral-bg);
+  color: var(--chip-neutral-fg);
+}
+
+.rail-icon[data-tone='warn'] {
+  background: var(--chip-warn-bg);
+  color: var(--chip-warn-fg);
+}
+
+.rail-icon[data-tone='danger'] {
+  background: var(--chip-danger-bg);
+  color: var(--chip-danger-fg);
+}
+
+.rail-icon[data-tone='ok'] {
+  background: var(--chip-ok-bg);
+  color: var(--chip-ok-fg);
+}
+
+.rail-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.rail-body p {
+  margin: 0.15rem 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.rail-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.rail-head strong {
+  color: var(--heading);
+  font-size: 0.98rem;
+}
+
+.rail-time {
+  flex: none;
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 
 /* ===========================================================================
@@ -642,30 +1823,11 @@ hr {
 }
 
 /* ===========================================================================
- * Cards
+ * Cards — the accent variant
+ *
+ * `.card` itself is defined once, in the component kit above. Only the feature
+ * variant lives here.
  * ======================================================================== */
-
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 1.25rem 1.5rem;
-  margin-bottom: 1.25rem;
-  box-shadow: var(--shadow);
-}
-
-.card h2 {
-  margin-top: 0;
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-  font-weight: 800;
-}
-
-.card h3 {
-  font-size: 1rem;
-}
 
 /* A card that leads the page: the flame down its left edge. */
 .card-feature {
@@ -681,18 +1843,6 @@ hr {
   width: 5px;
   border-radius: var(--radius-lg) 0 0 var(--radius-lg);
   background: var(--ku-flame-v);
-}
-
-.card-grid {
-  display: grid;
-  gap: 1.25rem;
-  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  align-items: start;
-  margin-bottom: 1.25rem;
-}
-
-.card-grid > .card {
-  margin-bottom: 0;
 }
 
 /* ===========================================================================
@@ -779,10 +1929,13 @@ hr {
 }
 
 /* ===========================================================================
- * Buttons
+ * Form controls — the shared base
+ *
+ * Buttons are defined once, in the component kit above. What remains here is
+ * the base every text input, select and textarea shares, which the kit's
+ * FormField and the pages' own inputs both rely on.
  * ======================================================================== */
 
-.btn,
 input[type='email'],
 input[type='password'],
 input[type='text'],
@@ -793,25 +1946,24 @@ input[type='search'],
 select,
 textarea {
   /* §10: every interactive target at least 44px tall. */
-  min-height: 44px;
+  min-height: 2.75rem;
+  width: 100%;
   font: inherit;
   font-family: var(--font-sans);
   border-radius: var(--radius);
   border: 1px solid var(--border-strong);
-  padding: 0.5rem 0.9rem;
+  background: var(--surface);
+  color: var(--heading);
+  padding: 0.6rem 0.9rem;
 }
 
-input,
-select,
 textarea {
-  width: 100%;
-  background: var(--surface);
-  color: var(--text);
+  min-height: 6rem;
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: #8e9aa8;
+  color: #9aa3ae;
 }
 
 input:hover,
@@ -826,107 +1978,20 @@ textarea:focus-visible {
   border-color: var(--ku-blue);
 }
 
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  background: var(--accent);
-  color: var(--accent-text);
-  border-color: transparent;
-  cursor: pointer;
-  font-weight: 700;
-  font-size: 0.92rem;
-  text-decoration: none;
-  box-shadow: var(--shadow);
-  transition:
-    background-color 0.14s ease,
-    border-color 0.14s ease,
-    color 0.14s ease;
-}
-
-.btn:hover:not(:disabled) {
-  background: #a31d28;
-  color: var(--accent-text);
-}
-
-.btn:active:not(:disabled) {
-  background: #8d1922;
-}
-
-.btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-  box-shadow: none;
-}
-
-/* A pending action is a progress cursor; a refused one is not-allowed. */
-.btn[aria-busy='true'] {
-  cursor: progress;
-}
-
-.btn-secondary {
-  background: var(--surface);
-  color: var(--text);
-  border-color: var(--border-strong);
-  font-weight: 600;
-}
-
-.btn-secondary:hover:not(:disabled) {
-  background: var(--surface-sunken);
-  border-color: var(--muted);
-  color: var(--text);
-}
-
-.btn-secondary:active:not(:disabled) {
-  background: #e4e9ee;
-}
-
-/* Outline: the brand colour without the weight of a primary. */
-.btn-outline {
-  background: transparent;
-  color: var(--accent);
-  border-color: var(--accent);
-  font-weight: 700;
-  box-shadow: none;
-}
-
-.btn-outline:hover:not(:disabled) {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-/*
-  Danger. Deliberately the SAME red as the primary, because KU red is the
-  brand's own colour — so a destructive action is set apart by its solid fill
-  plus its label, and never by hue alone.
-*/
-.btn-danger {
-  background: var(--danger);
-  color: var(--ku-white);
-  border-color: transparent;
-}
-
-.btn-danger:hover:not(:disabled) {
-  background: #a31d28;
-}
-
-.btn-small {
-  min-height: 2.1rem;
-  padding: 0.2rem 0.7rem;
-  font-size: 0.82rem;
-  border-radius: var(--radius-sm);
-}
-
-.btn-block {
-  width: 100%;
-}
-
-.btn-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  align-items: center;
+/* The reference's chevron on a select, drawn rather than fetched: an external
+   background image would be blocked by the CSP's img-src. */
+select {
+  appearance: none;
+  padding-right: 2.4rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.15rem) calc(50% + 2px),
+    calc(100% - 0.8rem) calc(50% + 2px);
+  background-size:
+    6px 6px,
+    6px 6px;
+  background-repeat: no-repeat;
 }
 
 /* ===========================================================================
@@ -1104,9 +2169,8 @@ legend {
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: 0.5rem;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 1.25rem;
 }
 
 .tab {
@@ -1115,28 +2179,26 @@ legend {
   background: none;
   border: 0;
   border-bottom: 3px solid transparent;
-  padding: 0.55rem 0.95rem;
+  padding: 0.6rem 0.2rem;
+  margin-bottom: -1px;
   min-height: 44px;
-  font-size: 0.88rem;
+  font-size: 0.98rem;
   font-weight: 600;
   color: var(--muted);
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  text-decoration: none;
 }
 
 .tab:hover {
-  color: var(--text);
-  background: var(--surface-sunken);
+  color: var(--heading);
 }
 
-/* Active: brand colour, bolder weight AND the flame rule beneath. */
+/* Active: brand colour, bolder weight AND a solid rule beneath — never colour
+   alone (§10). The reference uses a flat red bar rather than the flame. */
 .tab[aria-selected='true'] {
   color: var(--accent);
   font-weight: 800;
-  border-bottom-color: transparent;
-  background-image: var(--ku-flame);
-  background-repeat: no-repeat;
-  background-size: 100% 3px;
-  background-position: bottom left;
+  border-bottom-color: var(--accent);
+  background: none;
 }
 
 /* ===========================================================================
@@ -1185,6 +2247,16 @@ tbody tr:last-child th {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
+}
+
+/*
+  The kit's DataTable is already inside a Card, so it must not draw a second
+  frame around itself — it scrolls, and that is all.
+*/
+.table-scroll-plain {
+  border: 0;
+  border-radius: 0;
+  background: none;
 }
 
 /* A table already inside a bordered scroller does not need a second frame. */
@@ -2104,7 +3176,13 @@ code {
   content: '○';
 }
 
-.progress-bar {
+/*
+  The live board's inline answered-so-far bar. A fixed 5rem sliver inside a
+  table cell, so it is its own class rather than a width override on the kit's
+  full-width ProgressRow — two components that look alike at a glance but are
+  measured differently should not share a selector.
+*/
+.progress-mini {
   display: block;
   width: 5rem;
   height: 0.5rem;
@@ -2114,10 +3192,10 @@ code {
   overflow: hidden;
 }
 
-.progress-bar > span {
+.progress-mini > span {
   display: block;
   height: 100%;
-  background: var(--ku-flame);
+  background: linear-gradient(90deg, var(--ku-gold-bar-a), var(--ku-gold-bar-b));
 }
 
 .flag-count {
@@ -2463,127 +3541,215 @@ code {
 
 .auth-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0;
   min-height: 100vh;
-  background: var(--bg);
-}
-
-/* The campus panel. Hidden on a phone, where it would push the form below the
-   fold on the one screen that must never need scrolling to be usable. */
-.auth-aside {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: clamp(1.5rem, 4vw, 3rem);
-  color: var(--ku-white);
-  background: var(--ku-navy);
-  isolation: isolate;
-}
-
-.auth-aside .hero-media {
-  z-index: -2;
+  background: var(--surface);
 }
 
 /*
-  The wash over the campus photograph.
+  The campus panel. Hidden on a phone, where it would push the form below the
+  fold on the one screen that must never need scrolling to be usable.
 
-  Heavy enough at the foot, where the white heading and the bullet list sit, to
-  hold them above AA against ANY photograph dropped into the slot; light at the
-  top so the building is actually visible. The first draft was 72–93% all over
-  and flattened the image into a navy rectangle.
+  It carries no text, so unlike the hero banners there is no contrast guarantee
+  to hold over the photograph and therefore no wash: the picture is shown as it
+  is, which is what the reference does.
 */
-.auth-aside::before {
-  content: '';
+.auth-aside {
+  position: relative;
+  overflow: hidden;
+  background: var(--ku-navy);
+}
+
+/*
+  z-index is reset to 0 here on purpose. The shared `.hero-media` rule sits at
+  -2 so a hero's red wash can be painted over it inside an isolated stacking
+  context; this panel has no wash and no isolation, so a negative index would
+  put the photograph BEHIND the panel's own background colour and the picture
+  would silently vanish — which is exactly what it did before this line.
+*/
+.auth-aside .hero-media {
   position: absolute;
   inset: 0;
-  z-index: -1;
-  background: linear-gradient(
-    172deg,
-    rgb(36 66 95 / 30%) 0%,
-    rgb(36 66 95 / 55%) 45%,
-    rgb(36 66 95 / 92%) 100%
-  );
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-.auth-aside::after {
-  content: '';
+/* The flame sweep across the foot of the photograph, as the reference shows:
+   a shallow wide arc, not a corner blob. */
+/*
+  The flame sweep across the foot of the photograph.
+
+  A wide shallow ellipse whose top edge arcs across the panel, with most of its
+  body below the fold — so what shows is a curve, not a shape. An earlier draft
+  rotated a narrower band to hug the corner; the rotation left a visible flat
+  edge where the band ran out mid-panel, which is worse than no tilt at all.
+*/
+.auth-sweep {
   position: absolute;
-  inset: auto 0 0;
-  height: 5px;
-  background: var(--ku-flame);
-}
-
-.auth-aside h2 {
-  color: var(--ku-white);
-  font-size: clamp(1.5rem, 3.2vw, 2.25rem);
-  margin: 0 0 0.6rem;
-  max-width: 16ch;
-}
-
-.auth-aside p {
-  color: rgb(255 255 255 / 88%);
-  max-width: 38ch;
-  margin: 0;
-}
-
-.auth-points {
-  list-style: none;
-  margin: 1.5rem 0 0;
-  padding: 0;
-  display: grid;
-  gap: 0.5rem;
-}
-
-.auth-points li {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-size: 0.88rem;
-  color: rgb(255 255 255 / 92%);
-}
-
-.auth-points li::before {
-  content: '✓';
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.3rem;
-  height: 1.3rem;
-  flex: none;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 16%);
-  color: var(--ku-gold);
-  font-size: 0.72rem;
-  font-weight: 800;
+  left: -24%;
+  right: -24%;
+  bottom: -13rem;
+  z-index: 1;
+  height: 17rem;
+  border-radius: 50% 50% 0 0;
+  background: linear-gradient(90deg, var(--ku-red), var(--ku-orange) 48%, var(--ku-gold));
 }
 
 .auth-main {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: clamp(1.5rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem);
+  padding: clamp(1.5rem, 4vw, 3rem) clamp(1rem, 5vw, 4rem);
   background: var(--surface);
 }
 
 .auth-panel {
   width: 100%;
-  max-width: 24rem;
+  max-width: 30rem;
   margin: 0 auto;
 }
 
+/*
+  The logo lockup is deliberately large here — it is the first thing on the
+  first screen, and the reference sets it at roughly three quarters of the
+  panel's width. Sized by HEIGHT with `width: auto` so swapping either asset
+  for artwork of a different aspect ratio rescales it without distortion.
+*/
 .auth-brand {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1.75rem;
+  gap: 1.25rem;
+  margin-bottom: 2.25rem;
 }
 
 .auth-brand .brand-logo {
-  width: 2.6rem;
-  height: 2.6rem;
+  width: auto;
+  height: 5.5rem;
+}
+
+.auth-brand .brand-rule {
+  height: 4rem;
+}
+
+.auth-brand .brand-badge {
+  width: auto;
+  height: 3.6rem;
+}
+
+.auth-title {
+  margin: 0;
+  font-size: clamp(1.9rem, 4vw, 2.4rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+/* The short gold rule under the title. */
+.auth-title::after {
+  content: '';
+  display: block;
+  width: 3rem;
+  height: 4px;
+  margin-top: 0.75rem;
+  border-radius: 2px;
+  background: var(--ku-gold);
+}
+
+.auth-lead {
+  margin: 1.1rem 0 1.75rem;
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.auth-field {
+  margin-bottom: 1.1rem;
+}
+
+.auth-field > label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+/*
+  An input with a leading glyph and an optional trailing control. The border
+  lives on the SHELL and the input inside it is bare, so the focus ring is one
+  rectangle around the whole control rather than a box inside a box.
+*/
+.input-shell {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.input-shell:focus-within {
+  border-color: var(--ku-blue);
+  box-shadow: 0 0 0 3px rgb(53 103 163 / 18%);
+}
+
+.input-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+
+.input-shell input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 2.9rem;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: var(--heading);
+}
+
+.input-shell input:hover,
+.input-shell input:focus-visible {
+  border: 0;
+  outline: none;
+}
+
+.input-affix {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.input-affix:hover {
+  color: var(--heading);
+  background: var(--surface-sunken);
+}
+
+.input-affix[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.auth-panel .btn-block {
+  margin-top: 0.5rem;
+}
+
+.auth-foot {
+  margin: 2.25rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 
 @media (max-width: 62rem) {
@@ -2923,7 +4089,114 @@ code {
  * Student dashboard — exam cards (Pass 14)
  * ======================================================================== */
 
+/*
+  The candidate's exam cards — a grid of equal tiles, as the reference's "My
+  examinations" screen shows, rather than the full-width rows of earlier passes.
+  A tile is a whole exam at a glance: state, title, when, how big, one action.
+*/
 .exam-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+}
+
+.exam-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1.35rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.exam-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.exam-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: var(--radius-sm);
+  background: var(--chip-warn-bg);
+  color: var(--chip-warn-fg);
+}
+
+.exam-card h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -0.014em;
+}
+
+.exam-card-sub {
+  margin: 0.15rem 0 0.5rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.exam-card-line {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.3rem 0 0;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+.exam-card-line svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.exam-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.85rem;
+}
+
+.exam-card-action {
+  margin-top: 1.1rem;
+}
+
+.exam-card-action .btn {
+  width: 100%;
+}
+
+/* --- the dashboard's two-column band ------------------------------------ */
+
+/*
+  The wide list beside a narrow rail. It collapses to one column before the
+  table would have to scroll inside a column narrower than its own header.
+*/
+.split-main {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+@media (max-width: 68rem) {
+  .split-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The schedule rail: a gold date chip beside the sitting it names. */
+.date-rail {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -2931,97 +4204,77 @@ code {
   gap: 0.9rem;
 }
 
-.exam-card {
+.date-rail > li {
   display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
   align-items: center;
-  justify-content: space-between;
-  padding: 1.1rem 1.25rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow);
-  position: relative;
-  overflow: hidden;
+  gap: 0.9rem;
 }
 
-/* The flame edge marks the card whose exam is open. */
-.exam-card:has(.badge[data-tone='live'])::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 4px;
-  background: var(--ku-flame-v);
-}
-
-.exam-card-main {
-  flex: 1 1 22rem;
-  min-width: 0;
-}
-
-.exam-card-title {
-  display: flex;
-  flex-wrap: wrap;
+.date-chip {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
   align-items: center;
-  gap: 0.6rem;
+  justify-content: center;
+  width: 3.1rem;
+  height: 3.1rem;
+  border-radius: var(--radius);
+  background: var(--chip-warn-bg);
+  color: #6f5614;
+  line-height: 1.05;
 }
 
-.exam-card-title h3 {
-  margin: 0;
-  font-size: 1.05rem;
-  letter-spacing: -0.012em;
+.date-chip strong {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--heading);
 }
 
-.exam-card-main > .muted {
-  margin: 0.25rem 0 0;
-}
-
-.exam-card-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1.75rem;
-  margin: 0.8rem 0 0;
-}
-
-.exam-card-meta div {
-  min-width: 0;
-}
-
-.exam-card-meta dt {
-  margin: 0;
+.date-chip small {
   font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.date-rail-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.date-rail-body strong {
+  color: var(--heading);
+  font-size: 1rem;
+}
+
+.date-rail-body span {
+  font-size: 0.88rem;
   color: var(--muted);
 }
 
-.exam-card-meta dd {
-  margin: 0.1rem 0 0;
-  font-size: 0.86rem;
-  font-weight: 600;
+/* --- a section heading inside the page (not the page's own <h1>) --------- */
+
+.section-head h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.018em;
 }
 
-.exam-card-action {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
+.section-head p {
+  margin: 0.3rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
 }
 
-.exam-card-action .btn {
-  min-width: 7rem;
-}
-
-@media (max-width: 40rem) {
-  .exam-card-action {
-    width: 100%;
-  }
-
-  .exam-card-action .btn {
-    width: 100%;
-  }
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+  color: var(--text);
 }
 
 /* ===========================================================================

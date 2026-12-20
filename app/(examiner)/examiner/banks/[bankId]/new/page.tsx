@@ -1,11 +1,11 @@
 import { notFound } from 'next/navigation';
 import { requireGroup } from '@/lib/auth/guard';
-import { ConsoleShell } from '@/app/_components/console-shell';
+import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { Uuid } from '@/lib/contracts';
 import { QuestionComposer } from './question-composer';
 
-export const metadata = { title: 'New question · KU Exam360' };
+export const metadata = { title: 'New question' };
 export const dynamic = 'force-dynamic';
 
 /**
@@ -37,7 +37,7 @@ export default async function NewQuestionPage({
   if (!bank) notFound();
 
   return (
-    <ConsoleShell title={`New question · ${bank.name}`} profile={profile}>
+    <AppShell title={`New question · ${bank.name}`} profile={profile}>
       {bank.status !== 'active' ? (
         <p className="alert" role="alert">
           This bank is archived, so nothing can be added to it.
@@ -45,6 +45,6 @@ export default async function NewQuestionPage({
       ) : (
         <QuestionComposer bankId={bank.id} bankName={bank.name} />
       )}
-    </ConsoleShell>
+    </AppShell>
   );
 }
