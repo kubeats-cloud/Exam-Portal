@@ -62,6 +62,16 @@ const ALLOWED_CODE = new Set(
     'tests/integration/helpers-seb.ts',
     'tests/integration/helpers-delivery.ts',
     'tests/unit/seb-key-containment.test.ts',
+    /**
+     * Names the TABLE in a grant probe and never a column of it: it asks
+     * `has_table_privilege` whether `authenticated` is still locked out and
+     * `service_role` still let in. That second half is why the probe is worth
+     * the allow-list entry — `lib/services/seb/index.ts` ignores the error on
+     * its read, so a missing service_role grant would make SEB report "no
+     * Browser Exam Key configured" rather than fail, which is a lockdown that
+     * silently switches itself off.
+     */
+    'tests/integration/security-posture.test.ts',
   ].map((p) => p.split('/').join(sep)),
 );
 

@@ -1,0 +1,33 @@
+-- =============================================================================
+-- Rollback 0019 — explicit DML grants on the six tables 0001 created
+-- =============================================================================
+--
+-- 0019 did two things. Only one of them is reversible, and that asymmetry is
+-- the whole content of this file.
+--
+-- 1. It RESTATED the grants 0001 §6 intended. Those are not undone here. The
+--    state 0019 describes is the state the application requires: withdrawing
+--    `authenticated`'s SELECT on `public.profiles` would not restore some
+--    earlier working configuration, it would reproduce the hosted login failure
+--    0019 exists to fix, on purpose. A rollback that breaks every login is not
+--    a rollback.
+--
+-- 2. It WITHDREW two privileges Supabase's default had handed out and no RLS
+--    policy backs: UPDATE on `public.user_roles` and on
+--    `public.cohort_members`, for `authenticated`. That is the only net change
+--    on a database where the default privileges landed correctly, so it is the
+--    only thing a rollback has to put back.
+--
+-- Running this is therefore safe but close to pointless: it re-grants two
+-- privileges that cannot match a row, because neither table has an UPDATE
+-- policy. It exists because every migration in this repository has a rollback
+-- that has been EXECUTED, not merely written, and because leaving a file out
+-- would make the next person wonder whether the omission was deliberate.
+--
+-- After running it, `tests/integration/security-posture.test.ts` should report
+-- exactly two failures — the two UPDATE assertions — and nothing else. That is
+-- the check that this file and 0019 describe the same two privileges.
+-- =============================================================================
+
+grant update on public.user_roles     to authenticated;
+grant update on public.cohort_members to authenticated;

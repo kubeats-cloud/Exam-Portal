@@ -270,3 +270,67 @@ describe('every migration ships a rollback', () => {
     );
   });
 });
+
+/**
+ * A table's grants must be WRITTEN DOWN, not inherited.
+ *
+ * Migration 0001 created seven tables and issued revokes only, leaving the
+ * positive half of their privileges to Supabase's
+ * `alter default privileges … grant all on tables to anon, authenticated,
+ * service_role`. Under `supabase db reset` that configuration applies and the
+ * grants appear, which is why fifteen passes of integration tests — including
+ * the live posture guards — never saw a problem. Apply the same files by hand
+ * in the hosted SQL Editor and it does not: those seven tables come up with no
+ * DML grant at all, `select … from public.profiles` as `authenticated` fails
+ * with 42501 before RLS is consulted, and every login reports "Signed in but no
+ * profile row exists".
+ *
+ * Every migration from 0002 onward happened to grant explicitly, so the blast
+ * radius was exactly 0001 plus one table in 0014. This guard is what makes that
+ * an invariant rather than a habit: a `create table` in `public` must be
+ * followed, somewhere in the migration set, by an explicit GRANT naming it, or
+ * by an explicit REVOKE ALL naming it — the second being how this schema says
+ * "this table is reachable through SECURITY DEFINER functions only"
+ * (`result_deliveries`, `sso_identities`, `sso_role_mappings`).
+ *
+ * Silence is the one thing a table may not say about its own privileges.
+ */
+describe('a table never relies on default privileges', () => {
+  const sql = migrationFiles()
+    .map((file) => stripComments(readFileSync(file, 'utf8')))
+    .join('\n')
+    .replace(/\s+/g, ' ');
+
+  const created = [
+    ...sql.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?public\.([a-z0-9_]+)/gi),
+  ].map((m) => (m[1] ?? '').toLowerCase());
+
+  it('finds the tables to check', () => {
+    // A regex that silently matched nothing would make every assertion below
+    // pass. Pass 15 shipped the tables; the count is a floor, not a fixture.
+    expect(created.length).toBeGreaterThanOrEqual(30);
+    expect(created).toContain('profiles');
+  });
+
+  it.each([...new Set(created)].sort())(
+    'public.%s states its own privileges',
+    (table) => {
+      const granted = new RegExp(
+        `grant\\s+[a-z0-9_,()\\s]+\\s+on\\s+public\\.${table}\\s+to\\s`,
+        'i',
+      ).test(sql);
+      const revokedWholesale = new RegExp(
+        `revoke\\s+all\\s+on\\s+public\\.${table}\\s+from\\s`,
+        'i',
+      ).test(sql);
+
+      expect(
+        granted || revokedWholesale,
+        `public.${table} has neither an explicit GRANT nor an explicit REVOKE ALL. ` +
+          'Its privileges therefore come from Supabase default privileges, which ' +
+          'do not apply when the migrations are run by hand in the hosted SQL ' +
+          'Editor. State them (see migration 0019).',
+      ).toBe(true);
+    },
+  );
+});

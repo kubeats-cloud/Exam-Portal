@@ -177,6 +177,15 @@ revoke all on public.exam_seb_configs  from anon, authenticated;
 revoke all on public.sso_identities    from anon, authenticated;
 revoke all on public.sso_role_mappings from anon, authenticated;
 
+-- `service_role` reads this table directly (lib/services/seb/index.ts loads
+-- `config_key` / `browser_exam_keys` on every SEB-gated request) and the test
+-- fixtures write it. Stated explicitly rather than left to Supabase's default
+-- privileges: that reliance is what left 0001's tables ungranted on a database
+-- whose migrations were applied by hand, and here the failure would be silent —
+-- the read ignores its error and falls back to `configKey: null`, so SEB would
+-- behave as though no Browser Exam Key were configured. See migration 0019.
+grant select, insert, update, delete on public.exam_seb_configs to service_role;
+
 /**
  * `exam_seb_configs` gets NO grant at all — not even SELECT.
  *

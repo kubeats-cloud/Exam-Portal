@@ -291,3 +291,116 @@ describeDb('security posture · append-only audit', () => {
     ).toThrow(/append-only/i);
   });
 });
+
+/**
+ * The grants migration 0001 left to Supabase's default privileges.
+ *
+ * 0001 §6 issued revokes only and let
+ * `alter default privileges … grant all on tables to anon, authenticated,
+ * service_role` supply the positive half. Under `supabase db reset` that
+ * applies and everything works, which is why the suites above have been green
+ * for fifteen passes. Applied by hand in the hosted SQL Editor it does not, and
+ * the seven tables 0001 creates come up with no DML grant at all: a candidate's
+ * `select … from public.profiles` then fails with 42501 before RLS is
+ * consulted, and the portal reports "Signed in but no profile row exists" to
+ * every single login.
+ *
+ * `tests/unit/sql-security-guards.test.ts` now refuses a `create table` with no
+ * explicit GRANT or REVOKE ALL beside it, which catches the omission at review
+ * time. This asks Postgres what it actually did — the same pairing, and the
+ * same reason, as the function-callability guards at the top of this file.
+ *
+ * The expectation is derived from the RLS policies, not from the defaults: a
+ * privilege no policy could ever use is not granted. `user_roles` and
+ * `cohort_members` have no UPDATE policy and therefore no UPDATE grant, which
+ * is the one place migration 0019 is narrower than what the default handed out.
+ */
+describeDb('security posture · core table grants', () => {
+  /** [table, role, privilege, expected] — the whole intended matrix. */
+  const MATRIX: ReadonlyArray<readonly [string, string, string, boolean]> = [
+    // orgs: orgs_select_own_org, orgs_update_by_admin. Provisioned out of band.
+    ['orgs', 'authenticated', 'select', true],
+    ['orgs', 'authenticated', 'insert', false],
+    ['orgs', 'authenticated', 'update', true],
+    ['orgs', 'authenticated', 'delete', false],
+    // profiles: read own / org admin. Written by the auth trigger; UPDATE is
+    // column-level, asserted separately below.
+    ['profiles', 'authenticated', 'select', true],
+    ['profiles', 'authenticated', 'insert', false],
+    ['profiles', 'authenticated', 'update', false],
+    ['profiles', 'authenticated', 'delete', false],
+    // roles: reference data, read by anyone signed in, written by nobody.
+    ['roles', 'authenticated', 'select', true],
+    ['roles', 'authenticated', 'insert', false],
+    ['roles', 'authenticated', 'update', false],
+    ['roles', 'authenticated', 'delete', false],
+    ['roles', 'service_role', 'select', true],
+    ['roles', 'service_role', 'insert', false],
+    ['roles', 'service_role', 'update', false],
+    ['roles', 'service_role', 'delete', false],
+    // user_roles: own + org-admin management. No UPDATE policy, no UPDATE grant.
+    ['user_roles', 'authenticated', 'select', true],
+    ['user_roles', 'authenticated', 'insert', true],
+    ['user_roles', 'authenticated', 'update', false],
+    ['user_roles', 'authenticated', 'delete', true],
+    // cohorts: org-wide read, staff write. All four verbs are policied.
+    ['cohorts', 'authenticated', 'select', true],
+    ['cohorts', 'authenticated', 'insert', true],
+    ['cohorts', 'authenticated', 'update', true],
+    ['cohorts', 'authenticated', 'delete', true],
+    // cohort_members: own membership + staff. No UPDATE policy.
+    ['cohort_members', 'authenticated', 'select', true],
+    ['cohort_members', 'authenticated', 'insert', true],
+    ['cohort_members', 'authenticated', 'update', false],
+    ['cohort_members', 'authenticated', 'delete', true],
+    // service_role bypasses RLS but still needs the grant. The worker and every
+    // SECURITY INVOKER service path depend on these.
+    ['orgs', 'service_role', 'select', true],
+    ['profiles', 'service_role', 'select', true],
+    ['profiles', 'service_role', 'update', true],
+    ['user_roles', 'service_role', 'select', true],
+    ['user_roles', 'service_role', 'insert', true],
+    ['cohorts', 'service_role', 'select', true],
+    ['cohort_members', 'service_role', 'select', true],
+    // exam_seb_configs (0014) is unreachable from a session and read directly by
+    // the service client on every SEB-gated request. A missing grant there is
+    // SILENT: the read ignores its error and SEB reads as "no key configured".
+    ['exam_seb_configs', 'authenticated', 'select', false],
+    ['exam_seb_configs', 'service_role', 'select', true],
+  ];
+
+  it('every core table carries exactly the grants its policies need', () => {
+    const probes = MATRIX.map(
+      ([table, role, priv]) =>
+        `select '${table}|${role}|${priv}|' || ` +
+        `has_table_privilege('${role}', 'public.${table}', '${priv}')::text`,
+    ).join(' union all ');
+
+    const actual = new Map(
+      querySql(`${probes};`).map((row) => {
+        const cell = row[0] ?? '';
+        const at = cell.lastIndexOf('|');
+        return [cell.slice(0, at), cell.slice(at + 1) === 'true'] as const;
+      }),
+    );
+
+    const wrong = MATRIX.filter(
+      ([table, role, priv, want]) => actual.get(`${table}|${role}|${priv}`) !== want,
+    ).map(([table, role, priv, want]) => `${role} ${want ? 'needs' : 'must not have'} ${priv} on ${table}`);
+
+    expect(wrong, 'see migration 0019 and scripts/sql/restore-core-grants.sql').toEqual([]);
+  });
+
+  it('profiles UPDATE is two columns, not a table', () => {
+    const [row] = querySql(`
+      select
+        has_column_privilege('authenticated','public.profiles','full_name','update')::text,
+        has_column_privilege('authenticated','public.profiles','status','update')::text,
+        has_column_privilege('authenticated','public.profiles','org_id','update')::text,
+        has_column_privilege('authenticated','public.profiles','id','update')::text;
+    `);
+    // A candidate edits their display name and nothing else. `org_id` is the
+    // authorisation root for every policy in the schema.
+    expect(row).toEqual(['true', 'true', 'false', 'false']);
+  });
+});

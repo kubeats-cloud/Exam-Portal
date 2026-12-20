@@ -438,6 +438,19 @@ create policy audit_log_select_org_admin on public.audit_log
 
 -- -----------------------------------------------------------------------------
 -- 6. Grants — least privilege on top of RLS
+--
+-- Every grant here is EXPLICIT and per-table. The first draft of this migration
+-- issued revokes only and relied on Supabase's `alter default privileges … grant
+-- all on tables to anon, authenticated, service_role` to supply the positive
+-- half. That works under `supabase db reset`, and it is the reason these six
+-- tables — and ONLY these six, because 0002 onward grant explicitly — came up
+-- with no DML grant at all on a project whose migrations were applied by hand
+-- in the hosted SQL Editor, where the default-privilege configuration did not
+-- apply to the role running the statements. `select … from profiles` as
+-- `authenticated` then fails with 42501 BEFORE RLS is consulted, which the
+-- application reports as "Signed in but no profile row exists".
+--
+-- An implicit grant is not a grant you can read. Declare them.
 -- -----------------------------------------------------------------------------
 revoke all on public.orgs           from anon;
 revoke all on public.profiles       from anon;
@@ -447,20 +460,55 @@ revoke all on public.cohorts        from anon;
 revoke all on public.cohort_members from anon;
 revoke all on public.audit_log      from anon;
 
--- Nobody writes reference data at runtime.
-revoke insert, update, delete on public.roles from authenticated, service_role;
+-- orgs: read your own org (orgs_select_own_org), renamed by an org admin
+-- (orgs_update_by_admin). Provisioned out-of-band (seed / admin RPC), so no
+-- session INSERTs or DELETEs one.
+grant  select, update                 on public.orgs to authenticated;
+grant  select, insert, update, delete on public.orgs to service_role;
+revoke insert, delete                 on public.orgs from authenticated;
 
--- Profiles are created by the auth trigger, never by a client.
-revoke insert, delete on public.profiles from authenticated;
--- A user may only ever change these columns on their own row.
-revoke update on public.profiles from authenticated;
-grant  update (full_name, status) on public.profiles to authenticated;
+-- profiles: read your own (profiles_select_own) or your org's as an admin
+-- (profiles_select_org_admin). A row is created by the SECURITY DEFINER auth
+-- trigger in §4, never by a client. UPDATE is COLUMN-level — the policies say
+-- which ROWS, the grant says which COLUMNS, and nobody moves themselves into
+-- another org.
+grant  select                         on public.profiles to authenticated;
+grant  select, insert, update, delete on public.profiles to service_role;
+revoke insert, delete                 on public.profiles from authenticated;
+revoke update                         on public.profiles from authenticated;
+grant  update (full_name, status)     on public.profiles to authenticated;
 
--- orgs are provisioned out-of-band (seed / admin RPC).
-revoke insert, delete on public.orgs from authenticated;
+-- roles: reference data, readable by anyone signed in
+-- (roles_select_authenticated). Nobody writes it at runtime, service_role
+-- included.
+grant  select                         on public.roles to authenticated, service_role;
+revoke insert, update, delete         on public.roles from authenticated, service_role;
 
--- Append-only, belt and braces (the triggers in §4 are the braces).
-revoke update, delete, truncate on public.audit_log from authenticated, service_role;
+-- user_roles: your own grants, plus org-admin management of your org's
+-- (user_roles_select_own / _select_org_admin / _insert_org_admin /
+-- _delete_org_admin). No UPDATE policy exists and therefore no UPDATE grant: a
+-- role change is a delete plus an insert, which is what grant_user_role() and
+-- revoke_user_role() do in 0014.
+grant  select, insert, delete         on public.user_roles to authenticated;
+grant  select, insert, update, delete on public.user_roles to service_role;
+revoke update                         on public.user_roles from authenticated;
+
+-- cohorts: org-wide read, staff write. All four verbs carry a policy.
+grant  select, insert, update, delete on public.cohorts to authenticated, service_role;
+
+-- cohort_members: your own membership, plus staff (cohort_members_select_own /
+-- _select_staff / _insert_staff / _delete_staff). As with user_roles there is
+-- no UPDATE policy — a membership is added or removed, never edited.
+grant  select, insert, delete         on public.cohort_members to authenticated;
+grant  select, insert, update, delete on public.cohort_members to service_role;
+revoke update                         on public.cohort_members from authenticated;
+
+-- audit_log: append-only. SELECT is intended — a user reads their own trail
+-- (audit_log_select_own) and an org admin the org's (audit_log_select_org_admin).
+-- Append-only means no UPDATE and no DELETE; it does not mean no SELECT.
+-- Belt and braces (the triggers in §4 are the braces).
+grant  select, insert                 on public.audit_log to authenticated, service_role;
+revoke update, delete, truncate       on public.audit_log from authenticated, service_role;
 
 -- -----------------------------------------------------------------------------
 -- 7. record_audit_event — the only sanctioned way for the app to append
