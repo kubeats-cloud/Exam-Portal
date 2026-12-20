@@ -1,4 +1,5 @@
 import type { Result } from './result';
+import type { QtiExportFragment } from './qti/types';
 
 /**
  * Engine-facing types. Deliberately structural: the engine knows nothing about
@@ -19,7 +20,11 @@ export type QuestionTypeKey =
   /** Pass 8: a file the candidate uploads, marked by a human. */
   | 'file_upload'
   /** Pass 8 (BUILD-SPEC §15.2): one or more photographs of written work. */
-  | 'photo_upload';
+  | 'photo_upload'
+  /** Pass 12: source code, executed against test cases by an isolated service. */
+  | 'coding'
+  /** Pass 15: a stem with ordered blanks, each matched against accepted text. */
+  | 'fill_in_blank';
 
 export const QUESTION_TYPE_KEYS: readonly QuestionTypeKey[] = [
   'mcq_single',
@@ -31,6 +36,8 @@ export const QUESTION_TYPE_KEYS: readonly QuestionTypeKey[] = [
   'essay',
   'file_upload',
   'photo_upload',
+  'coding',
+  'fill_in_blank',
 ];
 
 /**
@@ -212,6 +219,84 @@ export interface NumericPayload extends MediaBearingPayload {
 }
 
 /* ---------------------------------------------------------------------------
+ * Pass 15 — fill in the blank
+ * ------------------------------------------------------------------------- */
+
+/**
+ * How a blank's accepted answers are compared with what the candidate typed.
+ *
+ * This lives in the PAYLOAD, not the answer key, and that is deliberate: "case
+ * does not matter here" is guidance a candidate is entitled to before they
+ * answer, not a secret. The accepted answers themselves are in the answer key,
+ * which `authenticated` has no SELECT grant on (Pass 1).
+ *
+ * All three are explicit booleans rather than optional flags, because a
+ * normalisation rule that is absent reads as "off" and the kindest default
+ * (trim and ignore case) is not the one an absent field would give.
+ */
+export interface BlankNormalization {
+  /** Strip leading and trailing whitespace before comparing. */
+  trim: boolean;
+  /** When false, "Paris" and "paris" are the same answer. */
+  caseSensitive: boolean;
+  /** Collapse internal runs of whitespace to a single space. */
+  collapseSpaces: boolean;
+}
+
+/** One blank, as the candidate meets it. Carries no accepted answer. */
+export interface BlankSpec {
+  id: string;
+  /**
+   * Optional hint rendered as the input's accessible label, e.g. "the city".
+   * Without one the input is labelled "Blank 1 of 3", which is the minimum a
+   * screen-reader user needs to know where they are in the sentence.
+   */
+  label?: string;
+  /**
+   * This blank's share of the item, relative to the other blanks. Default 1,
+   * so the ordinary item is "fraction of blanks correct"; a weight exists for
+   * the paper where one blank is the hard half of a two-mark question.
+   */
+  weight: number;
+  normalization: BlankNormalization;
+}
+
+/**
+ * fill_in_blank — the stem carries `[[1]]`, `[[2]]` … markers and this lists
+ * the blanks they stand for, in reading order.
+ */
+export interface FillInBlankPayload extends MediaBearingPayload {
+  blanks: BlankSpec[];
+}
+
+/** The accepted answers for one blank. Lives only in `answer_key_jsonb`. */
+export interface BlankAnswer {
+  id: string;
+  /** Any one of these, compared after normalisation, is correct. */
+  accepted: string[];
+  /**
+   * An optional regular expression accepted as an ALTERNATIVE to the list.
+   *
+   * Anchored and screened by `screenBlankPattern()` before it is ever compiled
+   * — see the handler for what is refused and why.
+   */
+  pattern?: string;
+}
+
+export interface FillInBlankKey {
+  blanks: BlankAnswer[];
+}
+
+/**
+ * What the candidate typed, keyed by blank id.
+ *
+ * A blank left empty is simply absent (or an empty string); the handler
+ * normalises both to "unanswered" and an item with nothing in any blank scores
+ * 0 rather than a penalty.
+ */
+export type FillInBlankValue = { blanks: Record<string, string> } | null;
+
+/* ---------------------------------------------------------------------------
  * Pass 7 — matching and ordering
  * ------------------------------------------------------------------------- */
 
@@ -332,6 +417,153 @@ export interface PhotoUploadPayload extends MediaBearingPayload {
  * a special case.
  */
 export type NoAnswerKey = Record<string, never>;
+
+/* ---------------------------------------------------------------------------
+ * coding (Pass 12, BUILD-SPEC §14)
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Language keys this platform understands.
+ *
+ * STABLE keys, not Judge0 language ids. An id identifies "Python (3.8.1)" in one
+ * Judge0 build and something else in the next, so storing one in a frozen
+ * `question_versions` row would mean a paper quietly changing language between
+ * exam seasons. The service maps key -> id, and that map is deployment
+ * configuration (see lib/services/coding/languages.ts).
+ */
+export type CodeLanguageKey =
+  | 'python3'
+  | 'javascript'
+  | 'typescript'
+  | 'java'
+  | 'c'
+  | 'cpp'
+  | 'csharp'
+  | 'go'
+  | 'rust'
+  | 'ruby'
+  | 'php'
+  | 'kotlin';
+
+export const CODE_LANGUAGE_KEYS: readonly CodeLanguageKey[] = [
+  'python3',
+  'javascript',
+  'typescript',
+  'java',
+  'c',
+  'cpp',
+  'csharp',
+  'go',
+  'rust',
+  'ruby',
+  'php',
+  'kotlin',
+];
+
+/**
+ * One test case: stdin in, expected stdout out.
+ *
+ * Deliberately the simplest contract an execution service can honour — a program
+ * reads its input and prints its answer. Richer shapes (a unit-test harness, a
+ * function signature to call) are a later pass's problem, and would be a change
+ * to this payload rather than to the engine's scoring.
+ */
+export interface CodeTest {
+  /** Stable within the version. Used to join a result back to its test. */
+  id: string;
+  /** Shown to the candidate for a VISIBLE test; never for a hidden one. */
+  name?: string;
+  stdin: string;
+  expectedStdout: string;
+  /**
+   * Weight for scoring. Defaults to 1. A heavier test is worth more of the
+   * item's marks — the engine does the arithmetic and the author does not have
+   * to make the weights sum to anything in particular.
+   */
+  weight?: number;
+}
+
+/** Caps attached to EVERY submission. A hang is a failed test, never a wait. */
+export interface CodeLimits {
+  /** Per test, in seconds. Judge0's `cpu_time_limit`. */
+  timeSec: number;
+  /** Per test, in kilobytes. Judge0's `memory_limit`. */
+  memoryKb: number;
+  /** Per test, in kilobytes. Judge0's `stdout`/`stderr` truncation point. */
+  outputKb: number;
+}
+
+/**
+ * question_versions.payload_jsonb for a coding item — everything a candidate is
+ * allowed to see, plus the limits (which they are TOLD, because a time limit the
+ * candidate cannot see is a trap).
+ */
+export interface CodingPayload extends MediaBearingPayload {
+  /** The problem statement is the stem; this is the machine-readable rest. */
+  languages: CodeLanguageKey[];
+  /** Pre-filled editor contents, per language. */
+  starterCode?: Partial<Record<CodeLanguageKey, string>>;
+  limits: CodeLimits;
+  /** The examples a candidate may run during the exam. */
+  visibleTests: CodeTest[];
+}
+
+/**
+ * question_versions.answer_key_jsonb for a coding item: the HIDDEN tests and an
+ * optional reference solution.
+ *
+ * Behind the Pass 1 answer-key machinery, which is the whole point — `authenticated`
+ * has no SELECT grant on that column, so the hidden tests are unreachable from a
+ * session by construction rather than by a careful query. `toCandidatePayload`
+ * cannot leak them because it is never handed them.
+ */
+export interface CodingKey {
+  hiddenTests: CodeTest[];
+  /** For a human to check the tests against. Never executed by this system. */
+  referenceSolution?: { language: CodeLanguageKey; source: string };
+}
+
+/** Why one test did not pass. `passed` is the only verdict scoring reads. */
+export type CodeTestStatus =
+  | 'passed'
+  | 'wrong_output'
+  | 'timeout'
+  | 'runtime_error'
+  | 'compile_error'
+  | 'output_limit'
+  | 'internal_error';
+
+/**
+ * One test's outcome, as the EXECUTION SERVICE reported it.
+ *
+ * The engine does not execute code — it has no I/O and never will. It is handed
+ * these and does arithmetic, which is what makes the scoring of a coding question
+ * unit-testable without a container.
+ */
+export interface CodeTestResult {
+  testId: string;
+  hidden: boolean;
+  passed: boolean;
+  status: CodeTestStatus;
+  timeMs?: number;
+  memoryKb?: number;
+}
+
+/**
+ * responses.value_jsonb for a coding item.
+ *
+ * `testResults` is SERVER-SUPPLIED and never sent by a candidate — exactly like
+ * Pass 8's `artifactIds`. `save_response()` refuses the key outright, so there is
+ * no request in which a candidate reports their own test results; the grading
+ * worker attaches them from `code_test_results`, which only it can write.
+ */
+export type CodingValue =
+  | {
+      language: CodeLanguageKey;
+      source: string;
+      testResults?: CodeTestResult[];
+    }
+  | null;
 
 /** ordering — a set of items the candidate puts into sequence. */
 export interface OrderingPayload extends MediaBearingPayload {
@@ -481,6 +713,22 @@ export interface QuestionTypeHandler<
    * to upload.
    */
   grade(value: Value, answerKey: Key, policy: ScoringPolicy, payload?: Payload): Score;
+
+  /**
+   * QTI 2.1 export (Pass 13). OPTIONAL, and the optionality is the design.
+   *
+   * A type that QTI 2.1 cannot express does not implement this, and the export
+   * service reports it as unexportable with the handler's own reason
+   * (`QTI_UNEXPORTABLE`) rather than writing an approximation. `coding` is the
+   * case: there is no interaction for "run this source against hidden tests",
+   * and inventing one would either lose the tests or publish them.
+   *
+   * It returns a FRAGMENT — the interaction, the correct response and what the
+   * format cannot carry — never XML. The serialiser in lib/engine/qti owns the
+   * angle brackets, so a handler cannot produce a malformed document and every
+   * item in a package is written by one piece of code.
+   */
+  toQtiExport?(version: QuestionVersionLike<Payload, Key>): Result<QtiExportFragment>;
 }
 
 export type AnyQuestionTypeHandler = QuestionTypeHandler<never, never, never, never>;

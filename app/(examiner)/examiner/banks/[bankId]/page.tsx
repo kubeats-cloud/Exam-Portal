@@ -6,7 +6,7 @@ import { createClient } from '@/lib/db/server';
 import { Uuid } from '@/lib/contracts';
 import { RevealAnswerKey } from './reveal-answer-key';
 
-export const metadata = { title: 'Bank · Exam Portal' };
+export const metadata = { title: 'Bank · KU Exam360' };
 export const dynamic = 'force-dynamic';
 
 export default async function BankPage({
@@ -56,7 +56,25 @@ export default async function BankPage({
         </Link>{' '}
         <Link className="btn btn-secondary" href="/examiner/import">
           Import from a file
-        </Link>
+        </Link>{' '}
+        {/*
+          Pass 13. A plain link, because the response IS the file: the route
+          authorises (a package contains the mark scheme), reads every answer key
+          through get_answer_key() — which audits each one — and streams a zip.
+          A fetch-and-blob would add a spinner and lose the browser's own
+          download handling.
+        */}
+        <a className="btn btn-secondary" href={`/api/v1/banks/${bankId}/qti-export`}>
+          Export as QTI 2.1
+        </a>
+      </p>
+
+      <p className="muted">
+        A QTI 2.1 export is a zip of standard <code>&lt;assessmentItem&gt;</code> XML plus an IMS
+        manifest, readable by any QTI 2.1 system, and re-importable here. It contains the{' '}
+        <strong>answer keys</strong>, so treat the file as you would a question paper. Coding
+        questions are not included — QTI 2.1 has no interaction for them — and the package&rsquo;s
+        README lists everything else the format cannot carry.
       </p>
 
       <section className="card">

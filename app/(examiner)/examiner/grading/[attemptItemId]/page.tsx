@@ -6,7 +6,7 @@ import { Uuid } from '@/lib/contracts';
 import { loadGradingItem } from '@/lib/services/grading';
 import { MarkingScreen } from './marking-screen';
 
-export const metadata = { title: 'Mark · Exam Portal' };
+export const metadata = { title: 'Mark · KU Exam360' };
 export const dynamic = 'force-dynamic';
 
 /**

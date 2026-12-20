@@ -4,7 +4,7 @@ import { ConsoleShell } from '@/app/_components/console-shell';
 import { createClient } from '@/lib/db/server';
 import { CreateBankForm } from './create-bank-form';
 
-export const metadata = { title: 'Question banks · Exam Portal' };
+export const metadata = { title: 'Question banks · KU Exam360' };
 export const dynamic = 'force-dynamic';
 
 export default async function BanksPage() {

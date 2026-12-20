@@ -22,6 +22,7 @@ import {
   validateQuestionMedia,
   withMedia,
 } from './shared';
+import { matchingQtiExport } from './qti-fragments';
 
 /**
  * matching — pair each prompt with a target.
@@ -366,4 +367,5 @@ export const matchingHandler: QuestionTypeHandler<
     toMatchingCandidatePayload(version, presentation),
   validateResponse: validateMatchingResponse,
   grade: gradeMatching,
+  toQtiExport: (version) => matchingQtiExport(version),
 };

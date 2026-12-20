@@ -5,7 +5,7 @@ import { createClient } from '@/lib/db/server';
 import { Uuid } from '@/lib/contracts';
 import { QuestionComposer } from './question-composer';
 
-export const metadata = { title: 'New question · Exam Portal' };
+export const metadata = { title: 'New question · KU Exam360' };
 export const dynamic = 'force-dynamic';
 
 /**

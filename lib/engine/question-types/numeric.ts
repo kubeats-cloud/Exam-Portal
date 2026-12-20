@@ -11,6 +11,7 @@ import type {
   ToleranceMode,
 } from '../types';
 import { fullMarks, isFiniteNumber, penalty, validatePolicy } from './shared';
+import { numericQtiExport } from './qti-fragments';
 
 /**
  * numeric — a free-entry number judged against a tolerance.
@@ -235,4 +236,5 @@ export const numericHandler: QuestionTypeHandler<
   // payload this falls back to an exact match, which never over-awards.
   grade: (value, answerKey, policy, payload) =>
     gradeNumeric(value, answerKey, policy, payload?.tolerance),
+  toQtiExport: (version) => numericQtiExport(version),
 };

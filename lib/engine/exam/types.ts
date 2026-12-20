@@ -2,6 +2,8 @@ import type { PartialCreditPolicy } from '../types';
 import type { IntegritySettings } from '../integrity/types';
 import type { ProctoringSettings } from '../proctoring/types';
 import type { DoubleMarkingPolicy } from '../grading/rubric';
+import type { ResolvedExamMode } from '../exam-mode/types';
+import type { SebSettings } from '../seb/types';
 
 /**
  * The exam blueprint: everything the engine needs to validate an exam version
@@ -104,6 +106,25 @@ export interface ExamSettings {
    * snake_case to match `integrity`; `lib/contracts` accepts camelCase on input.
    */
   proctoring?: Loose<ProctoringSettings> | undefined;
+  /**
+   * Safe Exam Browser policy (Pass 11, BUILD-SPEC §14).
+   *
+   * OPTIONAL and PARTIAL for the reasons `integrity`, `grading` and `proctoring`
+   * are: every version published before this pass is frozen without it, and
+   * `resolveSebSettings()` turns absence into "SEB is not required" — the only
+   * safe reading of silence, and what those exams actually ran as.
+   *
+   * The KEYS are deliberately not here. They live in `exam_seb_configs`, a table
+   * with no `authenticated` grant, because a candidate who can read the Config
+   * Key can compute a valid request hash from any browser. This block is policy;
+   * that table is secret.
+   *
+   * snake_case to match its neighbours; `lib/contracts` accepts camelCase on
+   * input. Declared here AND in `ExamSettingsInput` in the same commit, because
+   * Pass 9 learned twice that a key missing from the Zod schema is a feature
+   * silently stripped on the way to the database.
+   */
+  seb?: Loose<SebSettings> | undefined;
 }
 
 /** sections.scoring_policy_jsonb */
@@ -197,6 +218,25 @@ export interface ComposedPaper {
   sections: ComposedSection[];
   totalItems: number;
   totalMarks: number;
+  /**
+   * Pass 10. The navigation and timing strategy this paper is delivered under.
+   *
+   * Carried on the paper so that it stays SELF-DESCRIBING: reproducing a
+   * disputed sitting months later means composing from the seed and knowing how
+   * the candidate was allowed to move through it, and reading that back out of
+   * `settings_jsonb` requires the exam version, which a candidate cannot read and
+   * a dispute may outlive. It is derived from the blueprint's settings, so it
+   * adds no randomness and the paper is still reconstructible from the seed.
+   *
+   * It is NOT the delivery authority. `get_attempt_sections()` resolves the mode
+   * from the frozen settings on every call, because an attempt pre-created
+   * before this pass has no `mode` key at all and must still deliver correctly —
+   * the Pass 9 lesson that a plausible-looking fallback hides a broken read.
+   *
+   * Optional for exactly that reason: every paper composed in Passes 3 to 9 is
+   * already in `attempts.paper_jsonb` without it.
+   */
+  mode?: ResolvedExamMode;
 }
 
 /* ---------------------------------------------------------------------------

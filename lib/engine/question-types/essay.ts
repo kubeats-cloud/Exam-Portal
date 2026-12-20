@@ -13,6 +13,7 @@ import type {
 } from '../types';
 import { mediaTargetIds, validateQuestionMedia, withMedia } from './shared';
 import { validateManualDefinition } from './manual';
+import { manualQtiExport } from './qti-fragments';
 
 /**
  * essay — a written answer, marked by a human against a rubric (Pass 8).
@@ -193,4 +194,5 @@ export const essayHandler: QuestionTypeHandler<EssayPayload, EssayValue, NoAnswe
     toCandidatePayload: (version, presentation) => toEssayCandidatePayload(version, presentation),
     validateResponse: validateEssayResponse,
     grade: gradeEssay,
+    toQtiExport: (version) => manualQtiExport(version as never, 'essay'),
   };

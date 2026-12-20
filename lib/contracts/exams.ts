@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { normaliseReleasePolicy } from '@/lib/engine';
+import {
+  normaliseNavigationMode,
+  normaliseReleasePolicy,
+  normaliseTimingMode,
+} from '@/lib/engine';
 import { Uuid } from './primitives';
 import { PartialCredit, QuestionType } from './questions';
 import { IntegritySettingsInput } from './integrity';
@@ -21,6 +25,34 @@ export type NavigationMode = z.infer<typeof NavigationMode>;
 
 export const TimingMode = z.enum(['exam', 'section']);
 export type TimingMode = z.infer<typeof TimingMode>;
+
+/**
+ * Pass 10. The modes are STORED as Pass 2 spelled them and ACCEPTED in both
+ * vocabularies.
+ *
+ * BUILD-SPEC §14 and the Pass 10 brief call the timing modes `global` and
+ * `per_section`; `exam_versions.settings_jsonb` has carried `exam` and `section`
+ * since Pass 2 and those versions are frozen. So the edge accepts either and
+ * normalises, exactly as `ReleasePolicyInput` accepts `hold_until_close` for
+ * `after_close` — cheap at the boundary, whereas storing two vocabularies would
+ * make every reader learn both for ever.
+ *
+ * The normalisers are the ENGINE's, so what the API accepts and what
+ * `resolveExamMode()` understands when reading a frozen version cannot drift.
+ */
+export const TimingModeInput = z.preprocess(
+  (value) =>
+    typeof value === 'string' ? (normaliseTimingMode(value) ?? value.trim().toLowerCase()) : value,
+  TimingMode,
+);
+
+export const NavigationModeInput = z.preprocess(
+  (value) =>
+    typeof value === 'string'
+      ? (normaliseNavigationMode(value) ?? value.trim().toLowerCase())
+      : value,
+  NavigationMode,
+);
 
 /**
  * When a graded result becomes visible (docs/BUILD-SPEC.md §11).
@@ -53,11 +85,11 @@ const DurationSec = z.number().int().positive().max(86_400);
 export const ExamSettingsInput = z.object({
   timing: z.object({
     totalDurationSec: DurationSec.nullable().default(null),
-    mode: TimingMode.default('exam'),
+    mode: TimingModeInput.default('exam'),
     graceSec: z.number().int().min(0).max(3600).default(60),
   }),
   navigation: z.object({
-    mode: NavigationMode.default('free'),
+    mode: NavigationModeInput.default('free'),
     allowBackward: z.boolean().default(true),
     allowSectionReentry: z.boolean().default(false),
   }),
@@ -125,6 +157,29 @@ export const ExamSettingsInput = z.object({
    * step, an identity check with no alternative, an interval short enough to be
    * continuous recording.
    */
+  /**
+   * Pass 11's Safe Exam Browser block (`settings_jsonb.seb`, BUILD-SPEC §14).
+   *
+   * Added to this schema in the SAME COMMIT as the engine's `ExamSettings`,
+   * which is the Pass 9 rule: a plain `z.object()` strips unknown keys, so a
+   * block declared in one place and not the other is a feature silently
+   * discarded on the way to the database. That defect shipped twice (Pass 8's
+   * `grading`, Pass 9's `proctoring`) before it was noticed.
+   *
+   * The KEYS are not here and never will be: they go to `exam_seb_configs`
+   * through their own endpoint, because `settings_jsonb` is frozen with the
+   * version and read by several resolvers, and a Config Key must be rotatable
+   * and unreadable rather than immutable and widely read.
+   */
+  seb: z
+    .object({
+      require_seb: z.boolean().optional(),
+      accept_keys: z.array(z.enum(['config_key', 'browser_exam_key'])).max(2).optional(),
+      allow_js_api: z.boolean().optional(),
+      download_note: z.string().max(1000).optional(),
+      quit_password_set: z.boolean().optional(),
+    })
+    .optional(),
   proctoring: z
     .object({
       identity_check: z.boolean().optional(),

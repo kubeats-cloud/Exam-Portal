@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { Uuid } from './primitives';
 import { ExamSessionId, type IntegrityView } from './integrity';
 import type { ArtifactView } from './artifacts';
-import type { ProctoringStateView } from '@/lib/engine';
+import type { ExamModeStateView, ProctoringStateView } from '@/lib/engine';
 
 /**
  * Delivery contracts (docs/BUILD-SPEC.md §6, §12).
@@ -69,6 +69,37 @@ export const ResponseValue = z
     /** Pass 8 — essay. */
     z.object({ text: z.string().max(50_000) }).strict(),
     /**
+     * Pass 15 — fill in the blank: what was typed, keyed by blank id.
+     *
+     * A gap the candidate typed into and then cleared arrives as an empty
+     * STRING rather than being dropped, for the Pass 7 reason — the save path
+     * carries "this gap was deliberately emptied" and the engine normalises it
+     * away. An all-empty map is read as unanswered, which is what keeps
+     * "unanswered scores 0, never a penalty" true of the gesture a candidate
+     * actually makes.
+     *
+     * Both dimensions are bounded, because this is the one response shape whose
+     * SIZE a candidate chooses: at most 20 gaps (the engine's `MAX_BLANKS`) and
+     * at most 200 characters each (`MAX_BLANK_RESPONSE`). The length cap is
+     * also half of what makes an author's regular expression safe to run — the
+     * other half is the pattern screen in the engine.
+     *
+     * Unknown keys are not an error here: the engine scores the blanks the
+     * PAYLOAD declares and ignores anything else, so a stale id left behind by
+     * a re-authored question costs nothing. What a candidate cannot do is make
+     * the map unbounded.
+     */
+    z
+      .object({
+        blanks: z
+          .record(z.string().trim().min(1).max(64), z.string().max(200))
+          .refine(
+            (blanks) => Object.keys(blanks).length <= 20,
+            'a question may have at most 20 blanks',
+          ),
+      })
+      .strict(),
+    /**
      * Pass 8 — file and photo answers.
      *
      * Accepted on this union so the engine's own validator has a shape to check
@@ -79,6 +110,36 @@ export const ResponseValue = z
      * exactly that reason.
      */
     z.object({ artifactIds: z.array(Uuid).max(10) }).strict(),
+    /**
+     * Pass 12 — a coding answer: the language and the source, and NOTHING else.
+     *
+     * `testResults` is deliberately absent from this schema. The results are the
+     * MARK on a coding item, so a client able to send them could award itself
+     * full marks; they are written by `complete_code_submission()`, which only
+     * the system may call, and the grading worker attaches them from
+     * `code_test_results`. `save_response()` refuses the key outright as well,
+     * exactly as it refuses `artifactIds` — two layers, because this one is
+     * worth more than a file list.
+     */
+    z
+      .object({
+        language: z.enum([
+          'python3',
+          'javascript',
+          'typescript',
+          'java',
+          'c',
+          'cpp',
+          'csharp',
+          'go',
+          'rust',
+          'ruby',
+          'php',
+          'kotlin',
+        ]),
+        source: z.string().max(100_000),
+      })
+      .strict(),
   ])
   .nullable();
 export type ResponseValue = z.infer<typeof ResponseValue>;
@@ -228,6 +289,24 @@ export interface AttemptStateView {
    * the runner needs rather than an absence it has to interpret.
    */
   proctoring: ProctoringStateView | null;
+  /**
+   * Pass 10. The exam's navigation and timing MODE, and the server's record of
+   * each section: when the candidate entered it, when its own clock runs out,
+   * and whether it is locked.
+   *
+   * Carried in the attempt state rather than fetched separately so that one call
+   * still restores everything after a refresh — the Pass 3 rule — and so that a
+   * candidate who reloads sees the sections the SERVER says are locked rather
+   * than a fresh, open-looking paper.
+   *
+   * Loaded for a PRECREATED attempt too, for the Pass 5/9 reason: the ready
+   * screen states "you cannot go back" and "each section is timed separately"
+   * BEFORE the declaration is signed, and it cannot do that without the mode.
+   * Null only when the attempt could not be read; a free, exam-timed paper
+   * reports the default mode and an empty section list, which is a fact rather
+   * than an absence to interpret.
+   */
+  sections: ExamModeStateView | null;
 }
 
 /** One row of GET /me/exams. */

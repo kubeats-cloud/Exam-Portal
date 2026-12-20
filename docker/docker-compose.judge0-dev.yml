@@ -1,0 +1,20 @@
+# ---------------------------------------------------------------------------
+# DEVELOPMENT ONLY — publishes Judge0 on the loopback interface.
+#
+#   docker compose -f docker/docker-compose.yml \
+#                  -f docker/docker-compose.judge0-dev.yml \
+#                  --profile judge0 up -d
+#
+# The production-shaped stack in docker-compose.yml gives Judge0 NO published
+# port: the app and the worker reach it over the `judge0` network and nothing
+# else can. That is the isolation this pass is about, and it is why this file is
+# separate rather than a flag — you have to ask for the exposure, in writing.
+#
+# The test suites need it because they run on the host rather than inside the
+# compose network. Bound to 127.0.0.1 so it is not reachable from the LAN even
+# here, and never used in a deployment: §14 puts Judge0 on a separate host or VPC.
+# ---------------------------------------------------------------------------
+services:
+  judge0:
+    ports:
+      - '127.0.0.1:2358:2358'

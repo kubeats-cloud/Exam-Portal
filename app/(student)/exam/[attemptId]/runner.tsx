@@ -2,18 +2,33 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { AttemptStateView, IntegrityView, ResponseValue } from '@/lib/contracts';
-import type { ProctoringStateView } from '@/lib/engine';
+import type {
+  ExamModeStateView,
+  PaletteState,
+  ProctoringStateView,
+  SectionRuntime,
+} from '@/lib/engine';
+import { describeExamMode, nextOpenSection } from '@/lib/engine';
+import { ExamBrandBar } from '@/app/_components/brand';
 import { useExamSession } from './use-exam-session';
 import { useIntegrity } from './use-integrity';
 import { useProctoring } from './use-proctoring';
 import { IdentityCheck } from './identity-check';
+import {
+  ExamModeNotice,
+  LeaveSectionModal,
+  LockedSectionNotice,
+  SectionBar,
+} from './section-nav';
 import {
   ExamTimer,
   Palette,
   QuestionView,
   Receipt,
   SaveChip,
+  PreExamSteps,
   SummaryModal,
+  ZoomControl,
 } from './components';
 import {
   IntegrityChip,
@@ -29,6 +44,12 @@ import {
  * Screens: system check + declaration → (identity check) → the exam → summary →
  * receipt. The identity step appears only on a proctored exam, and only until
  * it is satisfied or waived (§15.1).
+ *
+ * Pass 10 adds the section bar: tabs, the per-section timer, and the
+ * confirmation before leaving a section that will lock. Every rule it appears to
+ * apply — which tab is reachable, whether the cursor may move back, how long
+ * this section has left — is decided by `lib/engine` from state the SERVER
+ * holds, and arrives here through `useExamSession`.
  *
  * Everything the candidate relies on is server-authoritative: the paper comes
  * from the server, the clock is `deadline_at − server_now`, and the submission is
@@ -57,6 +78,16 @@ export function ExamRunner({
    */
   const [declared, setDeclared] = useState(false);
   const [startingExam, setStartingExam] = useState(false);
+  /**
+   * Pass 10. The section the candidate has asked to leave, under sectional
+   * navigation.
+   *
+   * Held here rather than inside the section bar because leaving is confirmed by
+   * a modal that covers the paper, and because the confirmation needs the
+   * unanswered count — which comes from the engine's palette maths on the
+   * session, not from the bar.
+   */
+  const [leavingSection, setLeavingSection] = useState<string | null>(null);
 
   /**
    * T1 integrity (Pass 5).
@@ -202,6 +233,14 @@ export function ExamRunner({
         integrity={session.integrity}
         proctoring={proctoring}
         identityStep={identityStep}
+        /*
+          Pass 10. The navigation and timing rules are stated BEFORE the
+          declaration is signed, for the Pass 5 reason: agreeing to a rule you
+          have not been shown is not agreeing to anything, and "you cannot go
+          back" is a poor thing to discover on question four. The sentences are
+          the ENGINE's.
+        */
+        modeLines={describeExamMode(session.mode, session.sections?.sections.length ?? 0)}
         onStart={async () => {
           /**
            * On a proctored exam this button does NOT start the clock — it moves
@@ -266,9 +305,15 @@ export function ExamRunner({
       <header className="exam-header">
         <div>
           <h1>{session.state.schedule?.name || 'Examination'}</h1>
-          <p className="muted">{candidateName}</p>
+          <p className="muted">
+            {candidateName}
+            {session.currentSection ? ` · ${session.currentSection.title}` : ''}
+          </p>
         </div>
         <div className="exam-header-right">
+          {/* §10: A− / A / A+. Presentation only — it rescales the page and
+              touches nothing the server knows about. */}
+          <ZoomControl />
           {/*
             Pass 9. A candidate on a proctored exam can see that the camera is
             doing what the consent screen said it would, and how many stills have
@@ -317,9 +362,65 @@ export function ExamRunner({
         </p>
       ) : null}
 
+      {/*
+        Pass 10. The section bar appears only on a paper that HAS sections as a
+        unit — sectional navigation or a clock per section. A free, exam-timed
+        paper (every exam published before this pass) renders exactly what it did
+        in Pass 3.
+      */}
+      {session.sectionedExam && session.sections ? (
+        <SectionBar
+          state={session.sections}
+          currentSectionId={session.currentSection?.sectionId ?? null}
+          sectionRemaining={session.sectionRemaining}
+          busy={session.sectionBusy}
+          onOpen={(sectionId) => {
+            /*
+              Opening a DIFFERENT section under sectional navigation means
+              leaving this one, which locks it — so it is confirmed first. Any
+              other case (free navigation, or re-entry the author allowed) is
+              just a move.
+            */
+            const leaving =
+              session.sections?.mode.navigation === 'sectional' &&
+              !session.sections.mode.allowSectionReentry &&
+              session.currentSection !== null &&
+              session.currentSection.sectionId !== sectionId &&
+              session.currentSection.status === 'active';
+
+            if (leaving && session.currentSection) {
+              setLeavingSection(session.currentSection.sectionId);
+              return;
+            }
+            void session.enterSection(sectionId);
+          }}
+          onFinish={(sectionId) => setLeavingSection(sectionId)}
+        />
+      ) : null}
+
+      {session.navRefusal ? (
+        <p className="alert" role="alert" data-testid="nav-refusal">
+          {session.navRefusal}
+        </p>
+      ) : null}
+
       <div className="exam-body">
         <main className="exam-main">
-          {current ? (
+          {session.currentSectionClosed && session.currentSection ? (
+            <LockedSectionNotice
+              section={session.currentSection}
+              nextTitle={nextSectionTitle(session.sections, session.sectionRuntimes)}
+              busy={session.sectionBusy}
+              onContinue={
+                nextSectionId(session.sectionRuntimes) === null
+                  ? null
+                  : () => {
+                      const next = nextSectionId(session.sectionRuntimes);
+                      if (next) void session.enterSection(next);
+                    }
+              }
+            />
+          ) : current ? (
             <>
               <QuestionView
                 question={current}
@@ -347,13 +448,33 @@ export function ExamRunner({
                   items: session.artifacts[current.attemptItemId] ?? [],
                   refresh: () => session.refreshArtifacts(current.attemptItemId),
                 }}
+                /**
+                 * Pass 12. A coding item runs its example tests through the
+                 * SERVER — the browser never holds the execution service's
+                 * address, and Judge0 has no published port to reach even if it
+                 * did. The callback saves the code first, so a candidate who
+                 * runs and then loses the network does not lose the program.
+                 */
+                code={{
+                  run: (language, source) =>
+                    session.runCode(current.attemptItemId, language, source),
+                }}
               />
 
               <nav className="exam-actions" aria-label="Question navigation">
+                {/*
+                  Pass 10. Previous is disabled when the MODE refuses the move,
+                  not merely at position 1. Under linear navigation that is any
+                  answered question left behind; under sectional it is anything
+                  outside the open section. The engine decides; this renders.
+                */}
                 <button
                   className="btn btn-secondary"
                   type="button"
-                  disabled={session.position <= 1}
+                  disabled={
+                    session.position <= 1 ||
+                    !session.navigateDecision(session.position - 1).allowed
+                  }
                   onClick={() => session.setPosition(session.position - 1)}
                   data-testid="prev"
                 >
@@ -384,7 +505,10 @@ export function ExamRunner({
                 <button
                   className="btn"
                   type="button"
-                  disabled={session.position >= session.items.length}
+                  disabled={
+                    session.position >= session.items.length ||
+                    !session.navigateDecision(session.position + 1).allowed
+                  }
                   onClick={() => session.setPosition(session.position + 1)}
                   data-testid="next"
                 >
@@ -413,6 +537,12 @@ export function ExamRunner({
           states={session.paletteByPosition}
           counts={session.counts}
           position={session.position}
+          /*
+            Pass 10. A question in a locked section, or closed by linear
+            navigation, is rendered as unreachable rather than as a destination.
+            Still SHOWN: hiding it would hide how long the paper is.
+          */
+          reachable={session.reachableByPosition}
           onJump={(next) => session.setPosition(next)}
         />
       </div>
@@ -426,6 +556,32 @@ export function ExamRunner({
           fullscreenRequired={session.integrity?.fullscreenRequired ?? false}
           willSuspend={session.integrity?.onExceed === 'suspend_and_submit'}
         />
+      ) : null}
+
+      {leavingSection && session.sections ? (
+        (() => {
+          const section =
+            session.sections.sections.find((s) => s.sectionId === leavingSection) ?? null;
+          if (!section) return null;
+          return (
+            <LeaveSectionModal
+              section={section}
+              /*
+                The unanswered count is for THIS section, from the same palette
+                maths the summary modal uses — a candidate deciding whether to
+                lock a section needs to know what they are locking away.
+              */
+              unanswered={unansweredIn(section.positions, session.paletteByPosition)}
+              nextTitle={nextSectionTitle(session.sections, session.sectionRuntimes, section.ord)}
+              busy={session.sectionBusy}
+              onCancel={() => setLeavingSection(null)}
+              onConfirm={async () => {
+                const done = await session.finishSection(section.sectionId);
+                if (done) setLeavingSection(null);
+              }}
+            />
+          );
+        })()
       ) : null}
 
       {showSummary ? (
@@ -464,6 +620,7 @@ function ReadyScreen({
   integrity,
   proctoring,
   identityStep,
+  modeLines,
   onStart,
 }: {
   state: AttemptStateView;
@@ -473,6 +630,8 @@ function ReadyScreen({
   proctoring: ProctoringStateView | null;
   /** True when the next screen is the identity check rather than the paper. */
   identityStep: boolean;
+  /** Pass 10: the mode's rules, as sentences the engine wrote. */
+  modeLines: string[];
   onStart: () => Promise<void>;
 }) {
   const [declared, setDeclared] = useState(false);
@@ -493,13 +652,17 @@ function ReadyScreen({
   const minutes = Math.round((state.durationSec * state.timeMultiplier) / 60);
 
   return (
-    <main className="shell" style={{ maxWidth: '44rem' }} data-testid="ready-screen">
+    <main className="shell" style={{ maxWidth: '46rem' }} data-testid="ready-screen">
+      <ExamBrandBar />
+
       <div className="topbar">
         <div>
           <h1>{state.schedule?.name || 'Examination'}</h1>
           <p className="muted">{candidateName}</p>
         </div>
       </div>
+
+      <PreExamSteps current="ready" identityStep={identityStep} />
 
       <section className="card">
         <h2>System check</h2>
@@ -542,6 +705,8 @@ function ReadyScreen({
           <li>Use the palette on the right to move between questions and mark any for review.</li>
         </ul>
       </section>
+
+      <ExamModeNotice lines={modeLines} />
 
       {/*
         The integrity rules are stated BEFORE the declaration is signed.
@@ -681,6 +846,40 @@ function ReadyScreen({
       </section>
     </main>
   );
+}
+
+/**
+ * The next section the candidate can be sent to, from the server's state.
+ *
+ * `nextOpenSection()` is the engine's; these two wrappers exist only because the
+ * runner needs the TITLE in one place and the ID in another, and a component
+ * should not be indexing arrays to find either.
+ */
+function nextSectionId(runtimes: SectionRuntime[], afterOrd?: number): string | null {
+  const candidates =
+    afterOrd === undefined ? runtimes : runtimes.filter((section) => section.ord > afterOrd);
+  // Grace and "now" do not matter here: a locked or expired section is excluded
+  // by the state the server sent, which is the only state this list holds.
+  const next = nextOpenSection(candidates, 0, Date.now());
+  return next?.sectionId ?? null;
+}
+
+function nextSectionTitle(
+  state: ExamModeStateView | null,
+  runtimes: SectionRuntime[],
+  afterOrd?: number,
+): string | null {
+  const id = nextSectionId(runtimes, afterOrd);
+  if (!id || !state) return null;
+  return state.sections.find((section) => section.sectionId === id)?.title ?? null;
+}
+
+/** How many of this section's questions are still unanswered. */
+function unansweredIn(positions: number[], palette: PaletteState[]): number {
+  return positions.filter((position) => {
+    const state = palette[position - 1];
+    return state !== 'answered' && state !== 'answered_marked';
+  }).length;
 }
 
 /** Mirrors attemptReference() on the server, for the optimistic receipt. */

@@ -33,6 +33,29 @@ export interface E2EFixtures {
   };
   /** Pass 9: a second proctored exam, for the decline path. */
   proctorDecline: { scheduleId: string; examId: string; bankId: string };
+  /** Pass 10: a forward-only paper. */
+  linear: { scheduleId: string; examId: string; bankId: string };
+  /** Pass 10: three sections, locked on leaving. */
+  sectional: { scheduleId: string; examId: string; bankId: string; sectionIds: string[] };
+  /** Pass 10: a paper whose first section runs out of time during the spec. */
+  sectionTime: {
+    scheduleId: string;
+    examId: string;
+    bankId: string;
+    sectionIds: string[];
+    firstSectionDurationSec: number;
+    graceSec: number;
+  };
+  /** Pass 11: an exam that can only be sat inside Safe Exam Browser. */
+  sebLocked: {
+    scheduleId: string;
+    examId: string;
+    bankId: string;
+    examVersionId: string;
+    configKey: string;
+  };
+  /** Pass 12: an exam with a coding question, released immediately. */
+  coding: { scheduleId: string; examId: string; bankId: string };
   /** Where the worker's local email catcher writes result emails. */
   mailboxDir: string;
 }

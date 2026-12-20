@@ -36,6 +36,11 @@ services:
       NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-http://host.docker.internal:54321}
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
       REDIS_URL: redis://redis:6379
+      # Pass 12: reachable on the judge0 network only. Never sent to a browser.
+      JUDGE0_URL: ${JUDGE0_URL:-http://judge0:2358}
+    networks:
+      - default
+      - judge0
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     depends_on:
@@ -52,6 +57,11 @@ services:
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?set it in .env.local}
       REDIS_URL: redis://redis:6379
       WORKER_CONCURRENCY: '8'
+      # Pass 12: the grading run happens here, against the isolated service.
+      JUDGE0_URL: ${JUDGE0_URL:-http://judge0:2358}
+    networks:
+      - default
+      - judge0
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     depends_on:
@@ -59,5 +69,98 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # -------------------------------------------------------------------------
+  # Judge0 — the ISOLATED code-execution service (Pass 12, BUILD-SPEC §14).
+  #
+  # Three containers that are not part of the application: the API, its own
+  # Postgres and its own Redis. Started with the `judge0` profile so an exam
+  # deployment that sets no coding questions never runs them:
+  #
+  #   docker compose -f docker/docker-compose.yml --profile judge0 up -d
+  #
+  # ## The isolation, concretely
+  #
+  #   * Its own NETWORK (`judge0`). The app and the worker join that network so
+  #     they can reach `http://judge0:2358`; nothing else on it can reach them.
+  #   * NO published ports. `judge0` is reachable from inside the compose network
+  #     and from nowhere else — not from the host, and certainly not from a
+  #     candidate's browser. The one way in is the server, which is the entire
+  #     point: a candidate who could reach Judge0 directly could run anything they
+  #     liked on it, with none of this application's limits or accounting.
+  #   * `privileged: true`, which Judge0's isolate sandbox requires to set up
+  #     cgroups — and which is exactly why it must not share a host or a network
+  #     with anything else. At deploy it is a separate host or VPC (§14).
+  #   * UNMODIFIED. The image is the published one, configured only through
+  #     environment variables. Judge0 is GPL-3.0; running it unmodified alongside
+  #     this application keeps the two separate works, and the licence review
+  #     belongs to the deployment step.
+  # -------------------------------------------------------------------------
+  judge0:
+    image: judge0/judge0:1.13.1
+    profiles: ['judge0']
+    privileged: true
+    volumes:
+      - ./judge0.conf:/judge0.conf:ro
+    networks:
+      - judge0
+    depends_on:
+      judge0-db:
+        condition: service_healthy
+      judge0-redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  judge0-workers:
+    image: judge0/judge0:1.13.1
+    profiles: ['judge0']
+    command: ['./scripts/workers']
+    privileged: true
+    volumes:
+      - ./judge0.conf:/judge0.conf:ro
+    networks:
+      - judge0
+    depends_on:
+      judge0-db:
+        condition: service_healthy
+      judge0-redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  judge0-db:
+    image: postgres:16-alpine
+    profiles: ['judge0']
+    environment:
+      POSTGRES_USER: judge0
+      POSTGRES_PASSWORD: judge0
+      POSTGRES_DB: judge0
+    volumes:
+      - judge0-db:/var/lib/postgresql/data
+    networks:
+      - judge0
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U judge0']
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  judge0-redis:
+    image: redis:7-alpine
+    profiles: ['judge0']
+    command: ['redis-server', '--appendonly', 'no']
+    networks:
+      - judge0
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+networks:
+  judge0:
+    name: exam-portal-judge0
+
 volumes:
   redis-data:
+  judge0-db:

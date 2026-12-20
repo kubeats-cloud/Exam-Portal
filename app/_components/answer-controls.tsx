@@ -101,6 +101,149 @@ export function EssayAnswer({
 }
 
 /* ---------------------------------------------------------------------------
+ * fill in the blank (Pass 15)
+ * ------------------------------------------------------------------------- */
+
+/**
+ * The sentence, with an input where each gap is.
+ *
+ * ## It renders the STEM
+ *
+ * Every other control in this file renders BELOW the stem. This one renders the
+ * stem itself, because a fill-in-the-blank question is a sentence with holes in
+ * it and separating the two — a paragraph, then a list of boxes — is a
+ * different, worse question. `question-view.tsx` therefore hands it the stem
+ * and the copy guards, and does not render its own stem paragraph for this
+ * type.
+ *
+ * ## Accessibility
+ *
+ * Each input carries an accessible name: the author's label when there is one
+ * ("the city"), otherwise "Blank 2 of 3". A screen-reader user tabbing through
+ * the sentence is told which gap they are in either way, which is the minimum
+ * for a question whose whole structure is positional.
+ *
+ * `autoComplete="off"`, `autoCorrect="off"`, `autoCapitalize="off"` and
+ * `spellCheck={false}`: a browser that corrects "recieve" to "receive", or
+ * capitalises the first word of a gap, would be answering the question. The
+ * engine's normalisation decides what counts as the same answer; the browser
+ * must not get a vote.
+ *
+ * ## What it sends
+ *
+ * Always EVERY blank, including the empty ones. A gap the candidate typed into
+ * and then cleared is a saved act, not an absence (the Pass 7 rule), so the
+ * cleared string is sent and the engine normalises it away. The engine reads an
+ * all-empty set as unanswered, which is what makes "unanswered scores 0, never
+ * a penalty" hold for the gesture a candidate actually makes.
+ */
+export function FillInBlankAnswer({
+  stem,
+  blanks,
+  value,
+  disabled,
+  onAnswer,
+  splitStem,
+  copyGuards,
+}: {
+  stem: string;
+  blanks: ReadonlyArray<{
+    id: string;
+    label?: string | undefined;
+    normalization: { trim: boolean; caseSensitive: boolean; collapseSpaces: boolean };
+  }>;
+  value: ResponseValue;
+  disabled: boolean;
+  onAnswer: (value: ResponseValue) => void;
+  /** The engine's `splitStemByBlanks`, injected so this file stays impure-free. */
+  splitStem: (stem: string) => Array<{ kind: 'text'; text: string } | { kind: 'blank'; index: number }>;
+  /** The Pass 5 copy guards, applied to the prose exactly as to any other stem. */
+  copyGuards: React.HTMLAttributes<HTMLElement>;
+}) {
+  const typed =
+    value && typeof value === 'object' && 'blanks' in value && value.blanks !== null
+      ? (value.blanks as Record<string, string>)
+      : {};
+
+  const segments = splitStem(stem);
+
+  function change(id: string, next: string) {
+    // Every blank, every time — see the note above about a cleared gap.
+    const all: Record<string, string> = {};
+    for (const blank of blanks) all[blank.id] = typed[blank.id] ?? '';
+    all[id] = next;
+    onAnswer({ blanks: all });
+  }
+
+  /**
+   * Whether any gap in this sentence ignores capitalisation or spacing.
+   *
+   * Said once, under the sentence, rather than on every input: it is the same
+   * sentence for all of them in the overwhelming majority of items, and a hint
+   * repeated beside four boxes is noise a candidate learns to skip.
+   */
+  const anyLoose = blanks.some(
+    (blank) => !blank.normalization.caseSensitive || blank.normalization.collapseSpaces,
+  );
+  const anyStrict = blanks.some((blank) => blank.normalization.caseSensitive);
+
+  return (
+    <div className="fill-in-blank" data-testid="fill-in-blank">
+      <p className="question-stem no-copy fib-stem" data-testid="question-stem" {...copyGuards}>
+        {segments.map((segment, index) => {
+          if (segment.kind === 'text') {
+            return <span key={`t${index}`}>{segment.text}</span>;
+          }
+
+          const blank = blanks[segment.index - 1];
+          if (blank === undefined) return null;
+
+          const name =
+            blank.label !== undefined && blank.label !== ''
+              ? blank.label
+              : `Blank ${segment.index} of ${blanks.length}`;
+
+          return (
+            <input
+              key={blank.id}
+              type="text"
+              className="blank-input"
+              aria-label={name}
+              title={name}
+              value={typed[blank.id] ?? ''}
+              disabled={disabled}
+              maxLength={200}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              data-testid={`blank-${segment.index}`}
+              data-blank-id={blank.id}
+              onChange={(event) => change(blank.id, event.target.value)}
+              /*
+                The stem suppresses paste to stop a question walking out of the
+                building; the INPUT must not, or a candidate cannot paste their
+                own working into their own answer. The guard is on the prose.
+              */
+              onPaste={(event) => event.stopPropagation()}
+              onCopy={(event) => event.stopPropagation()}
+              onCut={(event) => event.stopPropagation()}
+              onContextMenu={(event) => event.stopPropagation()}
+            />
+          );
+        })}
+      </p>
+
+      <p className="muted" data-testid="blank-hint">
+        {blanks.length === 1 ? 'Type your answer in the gap.' : `Type an answer in each of the ${blanks.length} gaps.`}
+        {anyLoose ? ' Extra spaces are ignored.' : ''}
+        {anyStrict ? ' Capitalisation matters here.' : anyLoose ? ' Capitalisation does not matter.' : ''}
+      </p>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------------
  * The shared artifact list
  * ------------------------------------------------------------------------- */
 

@@ -16,6 +16,7 @@ import {
   validateChoicePayload,
   validatePolicy,
 } from './shared';
+import { choiceQtiExport } from './qti-fragments';
 
 /**
  * mcq_single — exactly one correct option.
@@ -149,4 +150,5 @@ export const mcqSingleHandler: QuestionTypeHandler<
     toSingleChoiceCandidatePayload(version, presentation?.optionOrder),
   validateResponse: validateSingleChoiceResponse,
   grade: gradeSingleChoice,
+  toQtiExport: (version) => choiceQtiExport(version),
 };

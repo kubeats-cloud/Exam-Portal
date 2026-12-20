@@ -5,7 +5,7 @@ import { createClient } from '@/lib/db/server';
 import { listMyResults } from '@/lib/services/results';
 import { formatMarks, inZone } from '@/app/_components/result-format';
 
-export const metadata = { title: 'My results · Exam Portal' };
+export const metadata = { title: 'My results · KU Exam360' };
 export const dynamic = 'force-dynamic';
 
 /**
@@ -53,22 +53,30 @@ export default async function MyResultsPage() {
 
           {results.map((result) => (
             <section className="card" key={result.attemptId} data-testid={`result-${result.attemptId}`}>
-              <h2 style={{ marginBottom: '0.25rem' }}>{result.examTitle}</h2>
-              <p className="muted" style={{ marginTop: 0 }}>
-                {result.sessionName ? `${result.sessionName} · ` : ''}
-                submitted {inZone(result.submittedAt, result.timezone)} ({result.timezone})
-              </p>
+              <div className="result-card-head">
+                <div>
+                  <h2 className="result-card-title">{result.examTitle}</h2>
+                  <p className="muted" style={{ marginTop: 0 }}>
+                    {result.sessionName ? `${result.sessionName} · ` : ''}
+                    submitted {inZone(result.submittedAt, result.timezone)} ({result.timezone})
+                  </p>
+                </div>
+                {/*
+                  Every row on this page is released — `get_my_results()` cannot
+                  return one that is not — so the badge states a fact rather
+                  than distinguishing these rows from held ones.
+                */}
+                <span className="badge" data-tone="ok">
+                  Result released
+                </span>
+              </div>
 
               {result.total === null ? (
                 <p className="muted">This exam does not publish a numeric score.</p>
               ) : (
-                <p
-                  style={{ fontSize: '1.6rem', fontWeight: 700, margin: '0.5rem 0' }}
-                  data-testid="result-total"
-                  data-total={result.total}
-                >
+                <p className="score-figure" data-testid="result-total" data-total={result.total}>
                   {formatMarks(result.total)}
-                  <span style={{ fontSize: '1rem', fontWeight: 400, color: 'var(--muted)' }}>
+                  <span className="score-figure-of">
                     {' '}
                     / {formatMarks(result.maxTotal)}
                     {result.percent === null ? '' : ` · ${result.percent}%`}
@@ -76,7 +84,7 @@ export default async function MyResultsPage() {
                 </p>
               )}
 
-              <p>
+              <p style={{ marginBottom: 0 }}>
                 <Link href={`/student/results/${result.attemptId}`}>
                   Full breakdown{result.canReviewAnswers ? ' and answer review' : ''} →
                 </Link>

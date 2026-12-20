@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Karnavati University campus">
+  <title>Karnavati University campus</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9DC2E8"/><stop offset="1" stop-color="#E7F0F8"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFC72C" stop-opacity=".30"/>
+      <stop offset=".5" stop-color="#EF4B29" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#B8232F" stop-opacity=".26"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="520" fill="url(#sky)"/>
+  <circle cx="975" cy="112" r="56" fill="#FFC72C" opacity=".55"/>
+  <path d="M0 404h1200v116H0z" fill="#2F6B45"/>
+  <path d="M0 396c150-26 270 14 420 4s250-40 400-30 250 36 380 22v128H0Z" fill="#3C8355" opacity=".85"/>
+  <g fill="#F2F5F8">
+    <path d="M120 206h250v200H120z"/><path d="M400 250h210v156H400z"/><path d="M640 170h300v236H640z"/><path d="M970 262h150v144H970z"/>
+  </g>
+  <g fill="#24425F" opacity=".92">
+    <path d="M96 196h298v18H96zM376 240h258v16H376zM616 160h348v18H616zM946 252h198v16H946z"/>
+  </g>
+  <g fill="#B8CEE2">
+    <path d="M146 232h40v40h-40zM206 232h40v40h-40zM266 232h40v40h-40zM146 296h40v40h-40zM206 296h40v40h-40zM266 296h40v40h-40zM146 356h40v34h-40zM266 356h40v34h-40z"/>
+    <path d="M424 276h36v34h-36zM478 276h36v34h-36zM532 276h36v34h-36zM424 332h36v34h-36zM532 332h36v34h-36z"/>
+    <path d="M668 198h44v40h-44zM732 198h44v40h-44zM796 198h44v40h-44zM860 198h44v40h-44zM668 262h44v40h-44zM732 262h44v40h-44zM796 262h44v40h-44zM860 262h44v40h-44zM668 326h44v40h-44zM860 326h44v40h-44z"/>
+    <path d="M996 288h40v36h-40zM1052 288h40v36h-40zM996 344h40v36h-40zM1052 344h40v36h-40z"/>
+  </g>
+  <path d="M768 306h44v100h-44z" fill="#24425F"/>
+  <g fill="#1F5C3C"><circle cx="66" cy="376" r="40"/><circle cx="1158" cy="368" r="46"/><circle cx="596" cy="384" r="32"/></g>
+  <rect width="1200" height="520" fill="url(#glow)"/>
+</svg>

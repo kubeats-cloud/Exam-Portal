@@ -15,6 +15,7 @@ import {
   validateSingleChoiceDefinition,
   validateSingleChoiceResponse,
 } from './mcq-single';
+import { choiceQtiExport } from './qti-fragments';
 
 /**
  * true_false — an mcq_single variant constrained to exactly two options
@@ -83,4 +84,5 @@ export const trueFalseHandler: QuestionTypeHandler<
     toTrueFalseCandidatePayload(version, presentation?.optionOrder),
   validateResponse: validateSingleChoiceResponse,
   grade: gradeTrueFalse,
+  toQtiExport: (version) => choiceQtiExport(version),
 };

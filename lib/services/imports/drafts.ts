@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   CommitDraftInput,
   CreateImportDraftInput,
+  DocumentSourceKind,
   DraftQuestionRow,
   ImportDraftNotes,
   MAX_DRAFT_ROWS,
@@ -19,7 +20,6 @@ import {
   fingerprintOf,
   mapCellRows,
   resolveSheetMedia,
-  TEMPLATE_HEADERS,
   toBatchRow,
 } from './index';
 import type { MediaLookup } from './row-mapper';
@@ -30,24 +30,25 @@ type Client = SupabaseClient<Database>;
 type Fail = { error: string; status: number; details?: unknown };
 
 /**
- * PDF-assisted import, the request side (docs/BUILD-SPEC.md §8 path 2 — Pass 6).
+ * Reviewed import, the request side (docs/BUILD-SPEC.md §8 path 2 — Pass 6,
+ * extended to QTI 2.1 content packages in Pass 13).
  *
  * Division of labour:
  *
  *   this module   accepts an upload, reads drafts back, validates a reviewer's
  *                 edits, and commits them
- *   the WORKER    parses. Nothing in a request ever opens a PDF.
+ *   the WORKER    parses. Nothing in a request ever opens a PDF or a zip.
  *   lib/engine    decides whether a question is valid, through the same three
  *                 validation layers the XLSX path uses
  *   Postgres      enforces who may do any of it, and makes the commit atomic
  *
  * ## The one claim this module exists to make true
  *
- * **A PDF import and an XLSX import are the same import.** Not similar: the
- * same. A reviewed draft row is turned into template CELLS and pushed through
- * `mapCellRows()` — the identical header mapping, the identical `mapRow()`, the
- * identical Zod and engine validation — and the result is handed to the
- * identical `import_questions_batch()` RPC. The only thing Pass 6 adds before
+ * **A PDF import, a QTI import and an XLSX import are the same import.** Not
+ * similar: the same. A reviewed draft row is turned into template CELLS and
+ * pushed through `mapCellRows()` — the identical header mapping, the identical
+ * `mapRow()`, the identical Zod and engine validation — and the result is handed
+ * to the identical `import_questions_batch()` RPC. All each source adds before
  * that point is a different way of filling the cells in.
  */
 
@@ -206,7 +207,10 @@ export async function loadImportDraft(
       rows,
       notes,
       rowIssues: validated.issuesByOrdinal,
-      committable: row.status === 'ready' && rows.length > 0 && validated.allClean,
+      committable:
+        row.status === 'ready' &&
+        rows.some((draft) => !draft.excluded) &&
+        validated.allClean,
     },
   };
 }
@@ -217,7 +221,10 @@ function toSummary(row: DraftRowShape, bankName: string | null): ImportDraftSumm
     bankId: row.bank_id,
     bankName,
     sourceFilename: row.source_filename,
-    sourceKind: row.source_kind === 'text' ? 'text' : 'pdf',
+    // Parsed, never cast: the column is CHECK-constrained, but a row written
+    // before a kind existed — or after a rollback narrowed the constraint —
+    // should read as the PDF default rather than take the screen down.
+    sourceKind: DocumentSourceKind.safeParse(row.source_kind).data ?? 'pdf',
     sourceBytes: row.source_bytes,
     fingerprint: row.fingerprint,
     status: row.status as ImportDraftSummary['status'],
@@ -258,13 +265,55 @@ function parseNotes(raw: unknown): ImportDraftNotes {
  * at all. Everything that decides whether the result is a valid question happens
  * afterwards, in the code the spreadsheet import has used since Pass 1.
  */
+/**
+ * The header row the draft path feeds into the shared pipeline.
+ *
+ * The XLSX template's own columns, plus option letters E–H. The spreadsheet
+ * template stays at four because that is what an author types into; a QTI item
+ * routinely has five or six choices, and the header mapper has accepted A–H
+ * since Pass 1 — so the draft path simply uses the columns that already exist
+ * rather than inventing a parallel format.
+ */
+export const DRAFT_CELL_HEADERS = [
+  'type',
+  'stem',
+  'optionA',
+  'optionB',
+  'optionC',
+  'optionD',
+  'optionE',
+  'optionF',
+  'optionG',
+  'optionH',
+  'correct',
+  'marks',
+  'negative',
+  'tolerance',
+  'toleranceMode',
+  'unit',
+  'prompts',
+  'stemImage',
+  'section',
+  'tags',
+  'difficulty',
+  'externalRef',
+] as const;
+
+/**
+ * Turns one reviewed draft question into a row of the import template.
+ *
+ * This is the join between the import paths, and it is deliberately dumb: it
+ * places text in the columns the template defines and does no interpretation at
+ * all. Everything that decides whether the result is a valid question happens
+ * afterwards, in the code the spreadsheet import has used since Pass 1.
+ */
 export function draftRowToCells(row: DraftQuestionRow): (string | number)[] {
   const options = row.options.slice(0, 8);
   const cell = (index: number) => options[index] ?? '';
 
-  // Order matches TEMPLATE_HEADERS exactly. Matched by HEADER downstream, never
-  // by position — but writing them in the template's own order keeps a human
-  // reading both files able to line them up.
+  // Order matches DRAFT_CELL_HEADERS exactly. Downstream every cell is matched
+  // by HEADER rather than by position — but writing them in the same order
+  // keeps a human reading both able to line them up.
   return [
     row.type,
     row.stem,
@@ -272,15 +321,19 @@ export function draftRowToCells(row: DraftQuestionRow): (string | number)[] {
     cell(1),
     cell(2),
     cell(3),
+    cell(4),
+    cell(5),
+    cell(6),
+    cell(7),
     row.correct,
     row.marks,
     row.negative,
-    '', // tolerance   — numeric-only, and the parser never infers one
-    '', // toleranceMode
-    '', // unit
-    row.prompts,    // Pass 7 — matching's prompts, typed by the reviewer
-    row.stemImage,  // Pass 7 — an already-uploaded figure, attached by the reviewer
-    '', // section
+    row.tolerance,
+    row.toleranceMode,
+    row.unit,
+    row.prompts,
+    row.stemImage,
+    '', // section — not a per-question property of any source we read
     row.tags,
     row.difficulty,
     row.externalRef,
@@ -318,10 +371,29 @@ export function validateDraftRows(
     return { issuesByOrdinal, allClean: false, batchRows: [] };
   }
 
-  const ordered = [...rows].sort((a, b) => a.ordinal - b.ordinal);
+  /**
+   * A row the reviewer excluded is not validated and not imported.
+   *
+   * It is still SHOWN — struck through, with its reason — because the record of
+   * what a package contained should not change depending on what was taken from
+   * it. What it must not do is block the other forty-nine questions, which is
+   * what an all-or-nothing commit would otherwise make it do.
+   */
+  const ordered = [...rows]
+    .filter((row) => !row.excluded)
+    .sort((a, b) => a.ordinal - b.ordinal);
+
+  if (ordered.length === 0) {
+    return {
+      issuesByOrdinal: {},
+      allClean: false,
+      batchRows: [],
+    };
+  }
+
   const cells = ordered.map(draftRowToCells);
 
-  const mappedRows = mapCellRows([...TEMPLATE_HEADERS], cells, {
+  const mappedRows = mapCellRows([...DRAFT_CELL_HEADERS], cells, {
     // "Row 3" means "the third question", not "the third line of a spreadsheet".
     firstRowNumber: 1,
     emptyMessage: 'this import has no questions',
@@ -458,14 +530,23 @@ export async function commitImportDraft(
     };
   }
 
+  const incoming = parsed.data.rows.filter((row) => !row.excluded);
+
+  if (incoming.length === 0) {
+    return {
+      error: 'Every question in this import is excluded, so there is nothing to import',
+      status: 400,
+    };
+  }
+
   const validated = validateDraftRows(
     parsed.data.rows,
-    await resolveSheetMedia(supabase, parsed.data.rows.map((r) => r.stemImage)),
+    await resolveSheetMedia(supabase, incoming.map((r) => r.stemImage)),
   );
   if (!validated.allClean) {
     const broken = Object.keys(validated.issuesByOrdinal).length;
     return {
-      error: `${broken} of ${parsed.data.rows.length} questions still need attention; nothing was imported`,
+      error: `${broken} of ${incoming.length} questions still need attention; nothing was imported`,
       status: 400,
       details: validated.issuesByOrdinal,
     };

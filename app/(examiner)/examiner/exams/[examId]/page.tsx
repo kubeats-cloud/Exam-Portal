@@ -7,7 +7,7 @@ import { Uuid } from '@/lib/contracts';
 import { validateDraft } from '@/lib/services/exams';
 import { ExamBuilder } from './exam-builder';
 
-export const metadata = { title: 'Exam builder · Exam Portal' };
+export const metadata = { title: 'Exam builder · KU Exam360' };
 export const dynamic = 'force-dynamic';
 
 export default async function ExamPage({ params }: { params: Promise<{ examId: string }> }) {

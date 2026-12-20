@@ -22,6 +22,8 @@ export const QUEUE_NAMES = [
   'artifact.scan',
   /** Destroy one attempt's proctoring captures on request (Pass 9, §15.1). */
   'proctor.purge',
+  /** Lock one attempt's section when its own clock runs out (Pass 10). */
+  'attempt.section.lock',
 ] as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[number];

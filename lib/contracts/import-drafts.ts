@@ -46,10 +46,26 @@ export const ACCEPTED_DOCUMENT_MIME = [
   'application/x-pdf',
   'text/plain',
   'application/octet-stream',
+  // Pass 13 — a QTI 2.1 content package. As with the PDF, the claimed type is a
+  // filter and never the check: the real test is the PK magic number, applied
+  // in the service before anything is unzipped.
+  'application/zip',
+  'application/x-zip-compressed',
+  'text/xml',
+  'application/xml',
   '',
 ] as const;
 
-export const DocumentSourceKind = z.enum(['pdf', 'text']);
+/**
+ * Pass 13 adds 'qti': a QTI 2.1 content package (a zip of XML), or a single
+ * assessmentItem XML file.
+ *
+ * It is a third SOURCE on the same staging table and the same review screen,
+ * not a third import path — which is the whole claim of this pass, and is made
+ * true by the rows it produces going through `mapCellRows()` exactly as the
+ * spreadsheet's and the PDF's do.
+ */
+export const DocumentSourceKind = z.enum(['pdf', 'text', 'qti']);
 export type DocumentSourceKind = z.infer<typeof DocumentSourceKind>;
 
 /* ---------------------------------------------------------------------------
@@ -107,6 +123,21 @@ export const DraftFlag = z.enum([
   'multiple_answers',
   /** A line was long enough that the stem and an option may have merged. */
   'possible_merged_lines',
+  /* --- Pass 13: QTI. See lib/engine/qti/types.ts, which must stay in step. --- */
+  /** The item uses a QTI interaction this platform cannot represent. */
+  'qti_unsupported_interaction',
+  /** One item body asked several questions; a portal question holds one answer. */
+  'qti_multiple_interactions',
+  /** The item has nothing for a candidate to answer. */
+  'qti_no_interaction',
+  /** Tables, emphasis or lists were flattened into plain text. */
+  'qti_markup_simplified',
+  /** The item referenced a picture or formula, which the package does not carry here. */
+  'qti_media_dropped',
+  /** Some of the item's own scoring rules could not be carried across. */
+  'qti_scoring_simplified',
+  /** The stem is longer than a portal stem may be. */
+  'qti_stem_long',
 ]);
 export type DraftFlag = z.infer<typeof DraftFlag>;
 
@@ -124,6 +155,14 @@ export const DRAFT_FLAG_LABELS: Record<DraftFlag, string> = {
   answer_not_in_options: 'The answer names an option that is not listed',
   multiple_answers: 'More than one answer was found for a single-answer question',
   possible_merged_lines: 'Two lines may have run together — check the text',
+  qti_unsupported_interaction:
+    'This QTI item is a kind of question this platform cannot represent — rewrite it or exclude it',
+  qti_multiple_interactions: 'This QTI item asks more than one question; only the first is mapped',
+  qti_no_interaction: 'This QTI item has nothing for a candidate to answer',
+  qti_markup_simplified: 'Tables or formatting in the original were flattened to plain text',
+  qti_media_dropped: 'The original carries a picture or formula — attach it by hand',
+  qti_scoring_simplified: 'Part of the original scoring could not be imported — check the marks',
+  qti_stem_long: 'The question text is longer than a question stem may be',
 };
 
 /* ---------------------------------------------------------------------------
@@ -170,6 +209,17 @@ export const DraftQuestionRow = z.object({
    * it. A reviewer who sees that note uploads the figure and references it here.
    */
   stemImage: z.string().trim().max(120).default(''),
+  /**
+   * Pass 13 — numeric tolerance, as the template's own columns spell it.
+   *
+   * The PDF parser never fills these in (a tolerance is not something a
+   * document states in a form worth guessing at); a QTI item declares one
+   * explicitly in its response processing, and dropping it on the way through
+   * would quietly make every imported numeric question exact-match.
+   */
+  tolerance: z.string().trim().max(32).default(''),
+  toleranceMode: z.string().trim().max(32).default(''),
+  unit: z.string().trim().max(32).default(''),
   marks: z.string().trim().max(32).default(''),
   negative: z.string().trim().max(32).default(''),
   tags: z.string().trim().max(500).default(''),
@@ -184,6 +234,27 @@ export const DraftQuestionRow = z.object({
   confidence: z.number().int().min(0).max(100).default(0),
   /** True once a human has looked at this row in the review screen. */
   reviewed: z.boolean().default(false),
+  /**
+   * Pass 13 — what the importer wants to tell the reviewer about THIS row, in
+   * sentences rather than in flags.
+   *
+   * A flag is a category ("unsupported interaction"); a note is the fact ("this
+   * is a hotspot question — the candidate clicks a region of an image"). The
+   * flag sorts the reviewer's attention and the note is what they act on, and a
+   * category alone would leave them guessing at what the original asked.
+   */
+  notes: z.array(z.string().trim().max(1_000)).max(12).default([]),
+  /**
+   * Pass 13 — the reviewer has decided this question is not coming in.
+   *
+   * An import is all-or-nothing by design (§8), which left no answer at all for
+   * "forty-nine of these are fine and the fiftieth is a hotspot question we
+   * cannot represent". Excluding is that answer, and it is deliberately an
+   * explicit act by a human rather than something the importer does quietly:
+   * the row stays on screen, struck through, and the draft records that it was
+   * excluded.
+   */
+  excluded: z.boolean().default(false),
 });
 export type DraftQuestionRow = z.infer<typeof DraftQuestionRow>;
 
@@ -201,6 +272,24 @@ export const ImportDraftNotes = z.object({
   answerKeySource: z.enum(['inline', 'key_section', 'mixed', 'none']).default('none'),
   /** Document-level problems, in the same shape the XLSX preview uses. */
   issues: z.array(ImportIssue).default([]),
+  /**
+   * Pass 13 — what a QTI package turned out to contain.
+   *
+   * Optional because every draft written before this pass has no such block,
+   * and a frozen row must keep meaning what it meant.
+   */
+  qti: z
+    .object({
+      itemFiles: z.number().int().nonnegative().default(0),
+      mapped: z.number().int().nonnegative().default(0),
+      manifestFound: z.boolean().default(false),
+      testFound: z.boolean().default(false),
+      skipped: z
+        .array(z.object({ file: z.string().max(300), reason: z.string().max(500) }))
+        .max(50)
+        .default([]),
+    })
+    .optional(),
 });
 export type ImportDraftNotes = z.infer<typeof ImportDraftNotes>;
 

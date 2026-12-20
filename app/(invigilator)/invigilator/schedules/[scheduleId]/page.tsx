@@ -8,7 +8,7 @@ import { ConsoleShell } from '@/app/_components/console-shell';
 import { LiveBoard } from './live-board';
 
 export const metadata = {
-  title: 'Live session · Exam Portal',
+  title: 'Live session · KU Exam360',
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';

@@ -147,6 +147,21 @@ describe('the Pass 3 current_user trap stays closed', () => {
       'public.purge_expired_captures',
       'public.claim_storage_purge',
       'public.complete_storage_purge',
+      // Pass 10 (BUILD-SPEC §14): a section locking on time is a server
+      // decision, exactly as a Pass 5 suspension is.
+      'public.lock_due_sections',
+      /**
+       * Pass 11 (BUILD-SPEC §14). The SSO functions run DURING a login, when
+       * there is no session to authorise against — so they cannot be
+       * ownership-checked and must instead be unreachable from a session. A
+       * Safe Exam Browser verdict is the server's for the same reason a Pass 5
+       * suspension is: a session that could write one could write itself an
+       * acceptance.
+       */
+      'public.record_seb_decision',
+      'public.sso_user_for_subject',
+      'public.provision_sso_identity',
+      'public.sso_role_mappings_for',
     ];
 
     for (const name of systemOnly) {
@@ -224,6 +239,14 @@ describe('the Pass 3 grant trap stays closed', () => {
       'public.purge_expired_captures',
       'public.claim_storage_purge',
       'public.complete_storage_purge',
+      // Pass 10: the per-section expiry path.
+      'public.due_sections',
+      'public.lock_due_sections',
+      // Pass 11: the SSO identity layer and the SEB verdict.
+      'public.record_seb_decision',
+      'public.sso_user_for_subject',
+      'public.provision_sso_identity',
+      'public.sso_role_mappings_for',
     ];
 
     for (const name of workerOnly) {

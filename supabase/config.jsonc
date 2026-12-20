@@ -354,9 +354,13 @@
       "max_enrolled_factors": 10,
 
       // Control MFA via App Authenticator (TOTP)
+      // Security-hardening pass (F-04): staff multi-factor. Enrolment AND
+      // verification are on so an account CAN hold a second factor; whether it
+      // MUST is decided by the application (lib/auth/mfa.ts) and by
+      // STAFF_MFA_REQUIRED, which is a hard pre-deploy requirement.
       "totp": {
-        "enroll_enabled": false,
-        "verify_enabled": false
+        "enroll_enabled": true,
+        "verify_enabled": true
       },
 
       // Configure MFA via Phone Messaging
@@ -466,7 +470,7 @@
   },
 
   "analytics": {
-    "enabled": true,
+    "enabled": false,
     "port": 54327,
     // Configure one of the supported backends: `postgres`, `bigquery`.
     "backend": "postgres"

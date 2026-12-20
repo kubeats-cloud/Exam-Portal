@@ -4,7 +4,7 @@ import { ConsoleShell } from '@/app/_components/console-shell';
 import { createClient } from '@/lib/db/server';
 import { ScheduleManager } from './schedule-manager';
 
-export const metadata = { title: 'Schedules · Exam Portal' };
+export const metadata = { title: 'Schedules · KU Exam360' };
 export const dynamic = 'force-dynamic';
 
 /** Renders a UTC instant in the schedule's own zone, which is the point of storing one. */

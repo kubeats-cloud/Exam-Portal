@@ -69,3 +69,15 @@ yarn-error.log*
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# --- local scratch and backups -----------------------------------------------
+# `.audit/` is a scratchpad for an in-progress audit's running notes; the
+# finished findings live in docs/SECURITY-VERIFICATION.md, which IS tracked.
+.audit/
+
+# Timestamped backups taken before editing a config by hand. The config itself
+# is tracked, so the copy beside it is noise at best and a stale second source
+# of truth at worst (supabase/config.jsonc.bak-20261218 was exactly that).
+*.bak
+*.bak-*
+*.orig

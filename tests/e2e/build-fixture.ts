@@ -55,6 +55,8 @@ export interface BuiltFixture {
   closesAt: string;
   /** Pass 7. The image the authored matching question carries, when one was asked for. */
   assetId: string | null;
+  /** Pass 10. Every section of the paper, in authored order. */
+  sectionIds: string[];
 }
 
 /**
@@ -114,6 +116,12 @@ export async function buildFixtureOverHttp(options: {
    */
   withPass8Questions?: boolean;
   /**
+   * Pass 12. Adds a coding question — two allowed languages, starter code, two
+   * worked examples and two hidden tests — so the runner spec has a code editor
+   * to type into and example tests to run.
+   */
+  withPass12Questions?: boolean;
+  /**
    * Pass 9. `settings_jsonb.proctoring` (BUILD-SPEC §15.1).
    *
    * Absent means absent, so every other spec keeps exercising the "a frozen
@@ -128,6 +136,38 @@ export async function buildFixtureOverHttp(options: {
     require_id_card?: boolean;
     require_face?: boolean;
   };
+  /**
+   * Pass 10. The ExamMode (BUILD-SPEC §14).
+   *
+   * Absent means the Pass 3 shape — free navigation on one exam clock — so every
+   * earlier spec keeps exercising the paper that has no section state at all.
+   */
+  navigation?: {
+    mode: 'free' | 'linear' | 'sectional';
+    allowBackward?: boolean;
+    allowSectionReentry?: boolean;
+  };
+  timingMode?: 'exam' | 'section' | 'global' | 'per_section';
+  /**
+   * Pass 10. Several sections, each with its own clock and its own slice of the
+   * imported questions, dealt out in order.
+   */
+  sections?: Array<{ title: string; durationSec?: number | null; questionCount: number }>;
+  /**
+   * Pass 11. `settings_jsonb.seb` and the exam's keys (BUILD-SPEC §14).
+   *
+   * The policy is frozen with the version, so it is set before publish; the KEYS
+   * must be in place by then too, because `sebPublishReadiness()` refuses to
+   * publish an exam that requires Safe Exam Browser and holds no key — such an
+   * exam would refuse every candidate, including a correctly configured client.
+   */
+  seb?: {
+    require_seb?: boolean;
+    allow_js_api?: boolean;
+    download_note?: string;
+    accept_keys?: Array<'config_key' | 'browser_exam_key'>;
+  };
+  sebKeys?: { configKey?: string; browserExamKeys?: string[] };
   /** Pass 8. `settings_jsonb.grading`. Absent means single, blind marking. */
   grading?: {
     doubleMarking?: {
@@ -140,6 +180,8 @@ export async function buildFixtureOverHttp(options: {
   };
 }): Promise<BuiltFixture> {
   const run = `${options.label}-${Date.now().toString(36)}`;
+  /** Pass 10. Both spellings reach the same stored mode (see `TimingModeInput`). */
+  const sectionTimed = options.timingMode === 'section' || options.timingMode === 'per_section';
 
   // --- sign in as the examiner --------------------------------------------
   const login = await fetch(`${options.baseUrl}/api/v1/auth/login`, {
@@ -331,6 +373,63 @@ export async function buildFixtureOverHttp(options: {
     });
   }
 
+  if (options.withPass12Questions) {
+    await api('POST', `/api/v1/banks/${bankId}/questions`, {
+      definition: {
+        type: 'coding',
+        stemRich: 'Read one line of integers separated by spaces and print their sum.',
+        payload: {
+          languages: ['python3', 'javascript'],
+          starterCode: {
+            python3: '# read the line, print the sum\n',
+            javascript: '// read the line, print the sum\n',
+          },
+          limits: { timeSec: 2, memoryKb: 131072, outputKb: 256 },
+          visibleTests: [
+            { id: 'example-1', name: 'Two numbers', stdin: '2 3\n', expectedStdout: '5\n' },
+            { id: 'example-2', name: 'Negatives', stdin: '-4 9\n', expectedStdout: '5\n' },
+          ],
+        },
+        /**
+         * The hidden tests travel to `answer_key_jsonb`, which no session can
+         * select — and the spec asserts they are nowhere in what the browser
+         * received.
+         */
+        answerKey: {
+          /**
+           * Distinctive numbers, deliberately.
+           *
+           * The spec searches every response the browser received for these, so
+           * a hidden test's input and expected output have to be strings that
+           * could only have come from the answer key — `600` matched a font
+           * weight in the stylesheet, which is a check passing or failing for
+           * reasons that have nothing to do with the claim.
+           */
+          hiddenTests: [
+            { id: 'hidden-1', stdin: '424242 100000 7\n', expectedStdout: '524249\n' },
+            { id: 'hidden-2', stdin: '999777 1\n', expectedStdout: '999778\n' },
+          ],
+          referenceSolution: {
+            language: 'python3',
+            /**
+             * Deliberately NOT the program a candidate would write.
+             *
+             * The spec searches every response the browser received for this
+             * marker, so the reference solution has to be distinguishable from a
+             * correct answer — otherwise the candidate's own code, echoed back by
+             * the save path, would satisfy the search and the check would pass
+             * for the wrong reason.
+             */
+            source: '# REFERENCE-SOLUTION-E2E-MARKER\nimport sys\nprint(sum(map(int, sys.stdin.read().split())))\n',
+          },
+        },
+        defaultMarks: 10,
+        negativeMarks: 0,
+      },
+      meta: { tags: ['e2e'], difficulty: 3, section: null, externalRef: `${run}-coding` },
+    });
+  }
+
   const questions = (await api('GET', `/api/v1/banks/${bankId}/questions`)) as {
     questions: Array<{ current_version_id: string | null }>;
   };
@@ -343,8 +442,22 @@ export async function buildFixtureOverHttp(options: {
     title: `E2E ${run} exam`,
     description: 'playwright fixture',
     settings: {
-      timing: { totalDurationSec: options.durationSec, mode: 'exam', graceSec: options.graceSec },
-      navigation: { mode: 'free', allowBackward: true, allowSectionReentry: false },
+      timing: {
+        /**
+         * Pass 10. A section-timed paper carries NO total: the attempt's
+         * duration is the sum of its section clocks, and publish validation
+         * refuses an exam-timed paper with no total.
+         */
+        totalDurationSec: sectionTimed ? null : options.durationSec,
+        mode: options.timingMode ?? 'exam',
+        graceSec: options.graceSec,
+      },
+      navigation: {
+        mode: options.navigation?.mode ?? 'free',
+        allowBackward:
+          options.navigation?.allowBackward ?? (options.navigation?.mode === 'linear' ? false : true),
+        allowSectionReentry: options.navigation?.allowSectionReentry ?? false,
+      },
       feedback: {
         releasePolicy: options.releasePolicy ?? 'after_close',
         showScore: true,
@@ -358,6 +471,8 @@ export async function buildFixtureOverHttp(options: {
       ...(options.grading ? { grading: options.grading } : {}),
       // Pass 9. Absent means "capture nothing".
       ...(options.proctoring ? { proctoring: options.proctoring } : {}),
+      // Pass 11. Absent means "Safe Exam Browser is not required".
+      ...(options.seb ? { seb: options.seb } : {}),
       integrityTier: options.integrityTier ?? 'T0',
       integrity: {
         fullscreen_required: options.fullscreenRequired ?? false,
@@ -367,20 +482,62 @@ export async function buildFixtureOverHttp(options: {
     },
   })) as { examId: string; examVersionId: string };
 
-  const section = (await api('POST', `/api/v1/exam-versions/${exam.examVersionId}/sections`, {
-    title: 'Part A',
-    durationSec: null,
-    scoringPolicy: {
-      partialCredit: 'none',
-      negativeMarking: { enabled: true, override: null },
-      marksOverride: null,
+  /**
+   * Pass 10. One section by default — the Pass 3 shape — or as many as the spec
+   * asked for, with the imported questions dealt out across them in order.
+   */
+  const sectionSpecs = options.sections ?? [
+    {
+      title: 'Part A',
+      durationSec: sectionTimed ? options.durationSec : null,
+      questionCount: versionIds.length,
     },
-  })) as { sectionId: string };
+  ];
 
-  await api('POST', `/api/v1/sections/${section.sectionId}/rules`, {
-    questionVersionIds: versionIds,
-    marksOverride: null,
-  });
+  const sectionIds: string[] = [];
+  let cursor = 0;
+
+  for (const spec of sectionSpecs) {
+    const created = (await api('POST', `/api/v1/exam-versions/${exam.examVersionId}/sections`, {
+      title: spec.title,
+      durationSec:
+        spec.durationSec !== undefined ? spec.durationSec : sectionTimed ? options.durationSec : null,
+      scoringPolicy: {
+        partialCredit: 'none',
+        negativeMarking: { enabled: true, override: null },
+        marksOverride: null,
+      },
+    })) as { sectionId: string };
+
+    const slice = versionIds.slice(cursor, cursor + spec.questionCount);
+    cursor += spec.questionCount;
+    if (slice.length !== spec.questionCount) {
+      throw new Error(
+        `section(${spec.title}) wanted ${spec.questionCount} questions but ${slice.length} were left`,
+      );
+    }
+
+    await api('POST', `/api/v1/sections/${created.sectionId}/rules`, {
+      questionVersionIds: slice,
+      marksOverride: null,
+    });
+
+    sectionIds.push(created.sectionId);
+  }
+
+  /**
+   * Pass 11. The keys go in before publish, through the audited staff endpoint —
+   * the same path an examiner uses, so the fixture exercises it rather than
+   * reaching past it into the table.
+   */
+  if (options.sebKeys) {
+    await api('PUT', `/api/v1/exam-versions/${exam.examVersionId}/seb-config`, {
+      ...(options.sebKeys.configKey ? { configKey: options.sebKeys.configKey } : {}),
+      browserExamKeys: options.sebKeys.browserExamKeys ?? [],
+      startUrl: `${options.baseUrl}/student`,
+      regenerateConfig: true,
+    });
+  }
 
   await api('POST', `/api/v1/exam-versions/${exam.examVersionId}/publish`);
 
@@ -417,6 +574,7 @@ export async function buildFixtureOverHttp(options: {
     examVersionId: exam.examVersionId,
     closesAt,
     assetId,
+    sectionIds,
   };
 }
 

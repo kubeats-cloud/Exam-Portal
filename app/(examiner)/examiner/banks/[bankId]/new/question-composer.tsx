@@ -12,6 +12,7 @@ import {
   type QuestionType as QuestionTypeKey,
   type RubricCriterion,
 } from '@/lib/contracts';
+import { blankMarkersIn, normaliseBlankText, screenBlankPattern } from '@/lib/engine';
 import { QuestionView } from '@/app/_components/question-view';
 import { ImageField as ImageFieldFor } from './image-field';
 
@@ -107,6 +108,9 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
   const [toleranceMode, setToleranceMode] = useState<'absolute' | 'relative'>('absolute');
   const [unit, setUnit] = useState('');
 
+  // Pass 15 — fill in the blank.
+  const [fibBlanks, setFibBlanks] = useState<BlankDraft[]>([newBlankDraft(0)]);
+
   const [stemImage, setStemImage] = useState<MediaRef | null>(null);
   const [partImages, setPartImages] = useState<Record<string, MediaRef>>({});
   const [imageTarget, setImageTarget] = useState<string>('');
@@ -190,6 +194,31 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
           },
           answerKey: {},
           negativeMarks: 0,
+        };
+      case 'fill_in_blank':
+        return {
+          ...base,
+          type,
+          payload: {
+            blanks: fibBlanks.map((blank) => ({
+              id: blank.id,
+              ...(blank.label.trim() === '' ? {} : { label: blank.label.trim() }),
+              weight: Number(blank.weight),
+              normalization: {
+                trim: blank.trim,
+                caseSensitive: blank.caseSensitive,
+                collapseSpaces: blank.collapseSpaces,
+              },
+            })),
+            ...mediaField,
+          },
+          answerKey: {
+            blanks: fibBlanks.map((blank) => ({
+              id: blank.id,
+              accepted: acceptedList(blank.accepted),
+              ...(blank.pattern.trim() === '' ? {} : { pattern: blank.pattern.trim() }),
+            })),
+          },
         };
       case 'numeric':
         return {
@@ -318,6 +347,20 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
     } finally {
       setBusy(false);
     }
+  }
+
+  /**
+   * Adds a gap and writes its marker into the stem.
+   *
+   * Appended at the end, because the textarea's caret position is not something
+   * a controlled component tracks and guessing it wrong would drop `[[2]]` into
+   * the middle of a word. An author moves it; the inline check below tells them
+   * if they forget.
+   */
+  function insertBlank() {
+    const next = fibBlanks.length + 1;
+    setFibBlanks([...fibBlanks, newBlankDraft(fibBlanks.length)]);
+    setStem((current) => `${current.trimEnd()} [[${next}]]`.trim());
   }
 
   function setEntry(list: Entry[], setList: (next: Entry[]) => void, id: string, text: string) {
@@ -731,6 +774,13 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
               </label>
             </div>
           </>
+        ) : type === 'fill_in_blank' ? (
+          <FillInBlankFields
+            stem={stem}
+            blanks={fibBlanks}
+            onInsert={insertBlank}
+            onChange={setFibBlanks}
+          />
         ) : (
           <>
             {type === 'matching' ? (
@@ -1072,5 +1122,318 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
         <Link href={`/examiner/banks/${bankId}`}>← Back to the bank</Link>
       </p>
     </>
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * Fill in the blank (Pass 15)
+ * ------------------------------------------------------------------------- */
+
+/** One blank as the authoring form holds it: everything about one gap, flat. */
+export interface BlankDraft {
+  id: string;
+  label: string;
+  weight: string;
+  /** One accepted answer per line — the shape an author types fastest. */
+  accepted: string;
+  pattern: string;
+  trim: boolean;
+  caseSensitive: boolean;
+  collapseSpaces: boolean;
+}
+
+export function newBlankDraft(index: number): BlankDraft {
+  return {
+    id: `B${index + 1}`,
+    label: '',
+    weight: '1',
+    accepted: '',
+    pattern: '',
+    // The engine's DEFAULT_NORMALIZATION, restated here because this is a FORM
+    // default rather than a grading rule — and because a form that starts
+    // case-sensitive would cost a cohort marks before anyone noticed.
+    trim: true,
+    caseSensitive: false,
+    collapseSpaces: true,
+  };
+}
+
+/** Accepted answers, one per line, trimmed and emptied-out. */
+export function acceptedList(raw: string): string[] {
+  return raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+}
+
+/**
+ * The gap editor.
+ *
+ * ## Why the stem is edited above this, not here
+ *
+ * The stem textarea is shared by every type and the markers are plain text in
+ * it, so an author can type `[[1]]` by hand, paste a sentence that already has
+ * them, or press "Insert a gap". A bespoke rich editor for this one type would
+ * be a second way to write a stem, and the first one already works.
+ *
+ * ## Inline validation
+ *
+ * Everything shown here is derived from the ENGINE's own `blankMarkersIn()`, so
+ * the form's idea of how many gaps a sentence has cannot drift from the
+ * validator's. The messages are advisory and the Save button is not blocked by
+ * them: the three real layers (Zod, the engine, the database) still run on
+ * save, and a form that refuses to submit on its own reading of a rule is a
+ * fourth place for that rule to be subtly different.
+ */
+export function FillInBlankFields({
+  stem,
+  blanks,
+  onInsert,
+  onChange,
+}: {
+  stem: string;
+  blanks: BlankDraft[];
+  onInsert: () => void;
+  onChange: (next: BlankDraft[]) => void;
+}) {
+  const markers = blankMarkersIn(stem);
+  const counts = new Map<number, number>();
+  for (const marker of markers) counts.set(marker, (counts.get(marker) ?? 0) + 1);
+
+  const missing: number[] = [];
+  for (let index = 1; index <= blanks.length; index += 1) {
+    if (!counts.has(index)) missing.push(index);
+  }
+  const extra = [...counts.keys()].filter((marker) => marker > blanks.length || marker < 1);
+  const repeated = [...counts.entries()].filter(([, count]) => count > 1).map(([marker]) => marker);
+
+  function patch(index: number, change: Partial<BlankDraft>) {
+    onChange(blanks.map((blank, position) => (position === index ? { ...blank, ...change } : blank)));
+  }
+
+  /**
+   * Removing a gap RENUMBERS the rest and rewrites the sentence's markers,
+   * because the marker index is the gap's position and leaving `[[3]]` behind
+   * after deleting the second gap is a question that cannot validate and whose
+   * author cannot see why.
+   */
+  function remove(index: number) {
+    const next = blanks
+      .filter((_blank, position) => position !== index)
+      .map((blank, position) => ({ ...blank, id: `B${position + 1}` }));
+    onChange(next);
+  }
+
+  return (
+    <fieldset
+      style={{ border: 0, padding: 0, margin: '0 0 1rem' }}
+      data-testid="fib-fields"
+    >
+      <legend>
+        <strong>Gaps</strong> — write <code>[[1]]</code>, <code>[[2]]</code> … in the stem where
+        each answer goes
+      </legend>
+
+      <div className="btn-row" style={{ marginBottom: '0.75rem' }}>
+        <button
+          className="btn btn-secondary btn-small"
+          type="button"
+          onClick={onInsert}
+          data-testid="add-blank"
+        >
+          Insert a gap
+        </button>
+        <span className="muted">
+          {blanks.length} gap{blanks.length === 1 ? '' : 's'} · {markers.length} marker
+          {markers.length === 1 ? '' : 's'} in the stem
+        </span>
+      </div>
+
+      {missing.length > 0 ? (
+        <p className="alert alert-warn" role="status" data-testid="fib-missing-marker">
+          The stem does not contain {missing.map((index) => `[[${index}]]`).join(', ')}. Add the
+          marker where that answer belongs, or remove the gap below.
+        </p>
+      ) : null}
+
+      {extra.length > 0 ? (
+        <p className="alert alert-warn" role="status" data-testid="fib-extra-marker">
+          The stem contains {extra.map((index) => `[[${index}]]`).join(', ')}, which this question
+          has no gap for. Add a gap, or delete the marker.
+        </p>
+      ) : null}
+
+      {repeated.length > 0 ? (
+        <p className="alert alert-warn" role="status" data-testid="fib-repeated-marker">
+          {repeated.map((index) => `[[${index}]]`).join(', ')} appears more than once. Each gap may
+          appear in the sentence exactly once.
+        </p>
+      ) : null}
+
+      {blanks.map((blank, index) => {
+        const accepted = acceptedList(blank.accepted);
+        const screened = blank.pattern.trim() === '' ? null : screenBlankPattern(blank.pattern.trim());
+
+        return (
+          <div className="rubric-row" key={blank.id} data-testid={`blank-row-${index + 1}`}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'baseline',
+                justifyContent: 'space-between',
+                gap: '0.75rem',
+              }}
+            >
+              <strong>
+                Gap <code>[[{index + 1}]]</code>
+              </strong>
+              {blanks.length > 1 ? (
+                <button
+                  className="btn btn-secondary btn-small"
+                  type="button"
+                  onClick={() => remove(index)}
+                  data-testid={`remove-blank-${index + 1}`}
+                >
+                  Remove
+                </button>
+              ) : null}
+            </div>
+
+            <label className="field" htmlFor={`accepted-${index}`}>
+              <span>Accepted answers — one per line</span>
+              <textarea
+                id={`accepted-${index}`}
+                rows={3}
+                value={blank.accepted}
+                data-testid={`accepted-${index + 1}`}
+                onChange={(event) => patch(index, { accepted: event.target.value })}
+                style={{ width: '100%', font: 'inherit', padding: '0.5rem' }}
+              />
+              <span className="field-hint">
+                {accepted.length === 0
+                  ? 'Give at least one answer, or a pattern below.'
+                  : `${accepted.length} accepted answer${accepted.length === 1 ? '' : 's'}.`}
+              </span>
+            </label>
+
+            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <label className="field" htmlFor={`label-${index}`} style={{ flex: '1 1 12rem' }}>
+                <span>Label for screen readers</span>
+                <input
+                  id={`label-${index}`}
+                  type="text"
+                  value={blank.label}
+                  maxLength={120}
+                  placeholder={`Blank ${index + 1} of ${blanks.length}`}
+                  data-testid={`blank-label-${index + 1}`}
+                  onChange={(event) => patch(index, { label: event.target.value })}
+                />
+                <span className="field-hint">
+                  Optional. Without one the gap is announced as its position.
+                </span>
+              </label>
+
+              <label className="field" htmlFor={`weight-${index}`} style={{ flex: '0 1 8rem' }}>
+                <span>Weight</span>
+                <input
+                  id={`weight-${index}`}
+                  type="text"
+                  inputMode="decimal"
+                  value={blank.weight}
+                  data-testid={`blank-weight-${index + 1}`}
+                  onChange={(event) => patch(index, { weight: event.target.value })}
+                />
+                <span className="field-hint">Share of the marks. 1 means equal.</span>
+              </label>
+            </div>
+
+            <label className="field" htmlFor={`pattern-${index}`}>
+              <span>Pattern alternative</span>
+              <input
+                id={`pattern-${index}`}
+                type="text"
+                value={blank.pattern}
+                maxLength={200}
+                placeholder="colou?r"
+                data-testid={`blank-pattern-${index + 1}`}
+                onChange={(event) => patch(index, { pattern: event.target.value })}
+              />
+              <span className="field-hint">
+                Optional regular expression, accepted as well as the list above. It must match the
+                whole answer.
+              </span>
+            </label>
+
+            {screened !== null && !screened.ok ? (
+              <p className="alert" role="alert" data-testid={`blank-pattern-error-${index + 1}`}>
+                {screened.errors[0]?.message}
+              </p>
+            ) : null}
+
+            <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <input
+                  type="checkbox"
+                  checked={blank.caseSensitive}
+                  data-testid={`blank-case-${index + 1}`}
+                  onChange={(event) => patch(index, { caseSensitive: event.target.checked })}
+                  style={{ width: 'auto', minHeight: 'auto' }}
+                />
+                Capitalisation must match
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <input
+                  type="checkbox"
+                  checked={blank.trim}
+                  data-testid={`blank-trim-${index + 1}`}
+                  onChange={(event) => patch(index, { trim: event.target.checked })}
+                  style={{ width: 'auto', minHeight: 'auto' }}
+                />
+                Ignore spaces at the start and end
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                <input
+                  type="checkbox"
+                  checked={blank.collapseSpaces}
+                  data-testid={`blank-spaces-${index + 1}`}
+                  onChange={(event) => patch(index, { collapseSpaces: event.target.checked })}
+                  style={{ width: 'auto', minHeight: 'auto' }}
+                />
+                Ignore repeated spaces inside
+              </label>
+            </div>
+
+            {/*
+              The author's own answers, shown as a candidate's would be judged.
+              Two entries that normalise to the same thing are not a grading
+              error, but they do mean the author believed this gap was
+              case-sensitive when it is not — so it is said here, where it can
+              still be fixed, as well as being refused on save.
+            */}
+            {(() => {
+              const rules = {
+                trim: blank.trim,
+                caseSensitive: blank.caseSensitive,
+                collapseSpaces: blank.collapseSpaces,
+              };
+              const seen = new Set<string>();
+              const clashes: string[] = [];
+              for (const answer of accepted) {
+                const form = normaliseBlankText(answer, rules);
+                if (seen.has(form)) clashes.push(answer);
+                seen.add(form);
+              }
+              return clashes.length > 0 ? (
+                <p className="alert alert-warn" role="status" data-testid={`blank-clash-${index + 1}`}>
+                  With these settings, {clashes.map((value) => `"${value}"`).join(', ')} already
+                  matches another answer above. Remove the duplicate, or turn on “capitalisation
+                  must match”.
+                </p>
+              ) : null;
+            })()}
+          </div>
+        );
+      })}
+    </fieldset>
   );
 }

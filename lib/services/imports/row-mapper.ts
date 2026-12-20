@@ -7,7 +7,7 @@ import {
   type QuestionMetaInput as QuestionMeta,
   type QuestionType,
 } from '@/lib/contracts';
-import { trueFalsePayload, validateDefinition } from '@/lib/engine';
+import { blankMarkersIn, trueFalsePayload, validateDefinition } from '@/lib/engine';
 import { cellText, type ColumnMap } from './header-map';
 
 /**
@@ -69,6 +69,15 @@ const TYPE_ALIASES: Record<string, QuestionType> = {
   number: 'numeric',
   numericentry: 'numeric',
   integer: 'numeric',
+  fillintheblank: 'fill_in_blank',
+  fillinblank: 'fill_in_blank',
+  fillblank: 'fill_in_blank',
+  fillblanks: 'fill_in_blank',
+  fib: 'fill_in_blank',
+  blanks: 'fill_in_blank',
+  blank: 'fill_in_blank',
+  gapfill: 'fill_in_blank',
+  cloze: 'fill_in_blank',
   matching: 'matching',
   match: 'matching',
   matchthefollowing: 'matching',
@@ -79,11 +88,61 @@ const TYPE_ALIASES: Record<string, QuestionType> = {
   sequencing: 'ordering',
   arrange: 'ordering',
   sort: 'ordering',
+  /*
+   * Pass 13 — the manually marked types.
+   *
+   * Added for the QTI source (extendedTextInteraction and uploadInteraction map
+   * straight onto them), and therefore available to the spreadsheet too, because
+   * there is ONE mapper. That is the right outcome rather than a side effect: a
+   * cell can carry an essay question faithfully — a stem, a mark, and no key —
+   * which is exactly why `coding` is refused below and these are not.
+   */
+  essay: 'essay',
+  descriptive: 'essay',
+  longanswer: 'essay',
+  subjective: 'essay',
+  written: 'essay',
+  fileupload: 'file_upload',
+  file: 'file_upload',
+  upload: 'file_upload',
+  document: 'file_upload',
+  photoupload: 'photo_upload',
+  photo: 'photo_upload',
+  photoanswer: 'photo_upload',
+  handwritten: 'photo_upload',
 };
 
+/** The types a human marks: no options, no answer key, no penalty. */
+const MANUAL_TYPES: readonly QuestionType[] = ['essay', 'file_upload', 'photo_upload'];
+
+/**
+ * Pass 12. Types a spreadsheet NAMES but cannot carry.
+ *
+ * Deliberately not in `TYPE_ALIASES`: these do not resolve to a question, they
+ * resolve to an instruction. A coding item's tests are multi-line stdin and
+ * expected stdout, often with trailing newlines that decide whether a correct
+ * program passes — which is exactly what a spreadsheet cell mangles. An author
+ * who writes `coding` in the type column has made a reasonable mistake and is
+ * told where to go instead, rather than reading "unknown type" about a type this
+ * system plainly has.
+ */
+const REFUSED_TYPES: Record<string, string> = {
+  coding:
+    'a coding question cannot be imported from a spreadsheet — its test cases are multi-line ' +
+    'input and output, which a cell cannot hold faithfully. Author it in the question bank ' +
+    'console instead.',
+};
+REFUSED_TYPES.code = REFUSED_TYPES.coding as string;
+REFUSED_TYPES.program = REFUSED_TYPES.coding as string;
+REFUSED_TYPES.programming = REFUSED_TYPES.coding as string;
+
+/** The same normalisation `resolveType` uses, so an alias and a refusal agree. */
+function typeKey(raw: string): string {
+  return raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
 function resolveType(raw: string): QuestionType | null {
-  const key = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return TYPE_ALIASES[key] ?? null;
+  return TYPE_ALIASES[typeKey(raw)] ?? null;
 }
 
 /** Parses a decimal, rejecting blanks and anything non-numeric. */
@@ -141,6 +200,38 @@ function parsePromptList(raw: string): string[] {
     .filter((prompt) => prompt.length > 0);
 }
 
+/**
+ * Splits a per-blank settings cell.
+ *
+ * Returns one entry per blank. A cell holding a SINGLE value applies it to
+ * every blank — the common case is one rule for the whole sentence, and making
+ * an author write "no | no | no" to say so is how a template stops being used.
+ * An empty cell yields the fallback for every blank.
+ */
+function perBlank(raw: string, count: number, fallback: string): string[] {
+  const parts = raw
+    .split(/[|\r\n]/)
+    .map((part) => part.trim());
+
+  const meaningful = parts.filter((part) => part.length > 0);
+  if (meaningful.length === 0) return Array.from({ length: count }, () => fallback);
+  if (parts.length === 1) return Array.from({ length: count }, () => meaningful[0] as string);
+
+  // Keep empties: "yes || no" means the middle blank takes the fallback.
+  return Array.from({ length: count }, (_unused, index) => {
+    const value = parts[index];
+    return value === undefined || value === '' ? fallback : value;
+  });
+}
+
+/** Reads a spreadsheet yes/no cell. Returns null when it is neither. */
+function parseFlag(raw: string): boolean | null {
+  const cleaned = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (['yes', 'y', 'true', 't', '1', 'on'].includes(cleaned)) return true;
+  if (['no', 'n', 'false', 'f', '0', 'off'].includes(cleaned)) return false;
+  return null;
+}
+
 export function mapRow(
   rowNumber: number,
   row: readonly unknown[],
@@ -160,12 +251,14 @@ export function mapRow(
   const correctRaw = get('correct');
 
   const type = resolveType(typeRaw);
+  const refusal = REFUSED_TYPES[typeKey(typeRaw)];
   if (typeRaw === '') push('type', 'type is required');
+  else if (refusal !== undefined) push('type', refusal);
   else if (type === null) {
     push(
       'type',
       `unknown type "${typeRaw}"; use mcq_single, mcq_multi, true_false, numeric, ` +
-        'matching or ordering',
+        'fill_in_blank, matching, ordering, essay, file_upload or photo_upload',
     );
   }
 
@@ -295,6 +388,159 @@ export function mapRow(
     if (options.length > 0) {
       push(null, 'numeric questions must not have option columns filled in');
     }
+  } else if (type !== null && MANUAL_TYPES.includes(type)) {
+    /**
+     * essay, file_upload, photo_upload — marked by a person (Pass 8, Pass 13).
+     *
+     * The payload's fields (word limit, accepted extensions, how many images)
+     * are presentation hints with sensible engine defaults, and the import
+     * template has no columns for them: an author who needs them writes the
+     * question in the authoring form. What the import must get right is the
+     * three things that are STRUCTURAL — no options, no answer key, and no
+     * negative marking — because each of them is refused further down the
+     * pipeline anyway and a silent default here would turn a clear refusal into
+     * a confusing one.
+     */
+    if (options.length > 0) {
+      push('optionA', `a ${type} question is marked by a person and has no options`);
+    }
+    if (correctRaw !== '') {
+      push(
+        'correct',
+        `a ${type} question is marked by a person, so it has no answer key — leave this empty`,
+      );
+    }
+    if ((negative ?? 0) > 0) {
+      push(
+        'negative',
+        'a question marked by a person has no wrong-answer event for a penalty to attach to; ' +
+          'negative must be 0',
+      );
+    }
+
+    payload = { ...(stemMedia ? { media: stemMedia } : {}) };
+    answerKey = {};
+    answerSummary = 'marked by a person';
+  } else if (type === 'fill_in_blank') {
+    /**
+     * Pass 15 — fill in the blank.
+     *
+     * The STEM carries the `[[1]]`, `[[2]]` … markers, so the number of blanks
+     * is read from the sentence rather than from a count column: the author
+     * cannot then write a sentence with three gaps and a count of two. The
+     * `correct` cell carries one GROUP per blank, groups separated by `|` and
+     * alternatives within a group by `;`.
+     *
+     *     stem     The capital of France is [[1]] and its currency is the [[2]].
+     *     correct  Paris | euro; EUR
+     */
+    const markers = blankMarkersIn(stem);
+    const count = markers.length;
+
+    if (count === 0) {
+      push(
+        'stem',
+        'a fill-in-the-blank stem needs at least one gap: write [[1]] where the answer goes',
+      );
+    }
+
+    if (options.length > 0) {
+      push('optionA', 'a fill-in-the-blank question has no options — put the answers in "correct"');
+    }
+    if (get('prompts') !== '') {
+      push('prompts', 'a fill-in-the-blank question uses the stem markers, not prompts');
+    }
+
+    /*
+      Groups are split WITHOUT dropping empties, so "Paris || euro" is reported
+      as a blank with no answer rather than silently shifting "euro" onto the
+      second gap — which would mark a whole cohort against the wrong key.
+    */
+    const groups =
+      correctRaw === ''
+        ? []
+        : correctRaw.split(/[|\r\n]/).map((group) => group.trim());
+
+    if (correctRaw === '') {
+      push('correct', 'correct is required: the accepted answers for each gap, separated by |');
+    } else if (count > 0 && groups.length !== count) {
+      push(
+        'correct',
+        `correct has ${groups.length} group${groups.length === 1 ? '' : 's'} for ${count} ` +
+          `gap${count === 1 ? '' : 's'}; separate each gap's answers with | in gap order`,
+      );
+    }
+
+    const labels = perBlank(get('blankLabels'), count, '');
+    const weights = perBlank(get('blankWeights'), count, '1');
+    const caseFlags = perBlank(get('blankCase'), count, 'no');
+    const trimFlags = perBlank(get('blankTrim'), count, 'yes');
+    const spaceFlags = perBlank(get('blankSpaces'), count, 'yes');
+    const patterns = perBlank(get('blankPatterns'), count, '');
+
+    const blanks: Array<{
+      id: string;
+      label?: string;
+      weight: number;
+      normalization: { trim: boolean; caseSensitive: boolean; collapseSpaces: boolean };
+    }> = [];
+    const keyBlanks: Array<{ id: string; accepted: string[]; pattern?: string }> = [];
+
+    for (let index = 0; index < count; index += 1) {
+      const id = `B${index + 1}`;
+
+      const weight = parseNumber(weights[index] ?? '1');
+      if (weight === null || weight <= 0) {
+        push('blankWeights', `gap ${index + 1}: weight must be a number greater than 0`);
+      }
+
+      const caseSensitive = parseFlag(caseFlags[index] ?? 'no');
+      if (caseSensitive === null) {
+        push('blankCase', `gap ${index + 1}: write yes or no`);
+      }
+      const trim = parseFlag(trimFlags[index] ?? 'yes');
+      if (trim === null) push('blankTrim', `gap ${index + 1}: write yes or no`);
+      const collapseSpaces = parseFlag(spaceFlags[index] ?? 'yes');
+      if (collapseSpaces === null) push('blankSpaces', `gap ${index + 1}: write yes or no`);
+
+      const label = (labels[index] ?? '').trim();
+
+      blanks.push({
+        id,
+        ...(label === '' ? {} : { label }),
+        weight: weight ?? 1,
+        normalization: {
+          trim: trim ?? true,
+          caseSensitive: caseSensitive ?? false,
+          collapseSpaces: collapseSpaces ?? true,
+        },
+      });
+
+      const accepted = (groups[index] ?? '')
+        .split(';')
+        .map((answer) => answer.trim())
+        .filter((answer) => answer.length > 0);
+
+      const pattern = (patterns[index] ?? '').trim();
+
+      keyBlanks.push({
+        id,
+        accepted,
+        ...(pattern === '' ? {} : { pattern }),
+      });
+    }
+
+    payload = { blanks, ...(stemMedia ? { media: stemMedia } : {}) };
+    answerKey = { blanks: keyBlanks };
+    answerSummary = keyBlanks
+      .map((entry, index) => {
+        const shown = entry.accepted.join(' / ');
+        const withPattern = entry.pattern === undefined ? shown : `${shown || '—'} ~ /${entry.pattern}/`;
+        return `${index + 1}: ${withPattern || '—'}`;
+      })
+      .join(' · ');
+
+    for (const entry of blanks) optionIds[entry.id] = entry.id;
   } else if (type === 'matching') {
     /**
      * matching. The option columns carry the TARGETS — they are already the
@@ -526,6 +772,13 @@ function enginePathToColumn(path: string, _type: QuestionType): string | null {
   if (path.startsWith('payload.unit')) return 'unit';
   if (path.startsWith('payload.media')) return 'stemImage';
   if (path.startsWith('payload.prompts')) return 'prompts';
+  // Pass 15. A blank's own settings point at the column that set them; the
+  // accepted answers and the markers point at `correct` and `stem`.
+  if (path.startsWith('payload.blanks') && path.endsWith('.weight')) return 'blankWeights';
+  if (path.startsWith('payload.blanks') && path.includes('.normalization')) return 'blankCase';
+  if (path.startsWith('payload.blanks') && path.endsWith('.label')) return 'blankLabels';
+  if (path.startsWith('payload.blanks')) return 'stem';
+  if (path.startsWith('answerKey.blanks') && path.endsWith('.pattern')) return 'blankPatterns';
   // A matching item's targets and an ordering item's items both live in the
   // option columns, so an engine complaint about either points back there.
   if (

@@ -320,3 +320,53 @@ describe('composePaper · confidentiality', () => {
     expect(JSON.stringify(result.value)).not.toContain('stem');
   });
 });
+
+describe('composePaper - the ExamMode on the paper (Pass 10)', () => {
+  it('snapshots the navigation and timing strategy', () => {
+    const blueprint = mixedBlueprint();
+    blueprint.settings = {
+      ...blueprint.settings,
+      navigation: { mode: 'sectional', allowBackward: true, allowSectionReentry: true },
+      timing: { ...blueprint.settings.timing, mode: 'section' },
+    };
+
+    const result = composePaper(blueprint, 'seed');
+    if (!result.ok) throw new Error('expected ok');
+
+    expect(result.value.mode).toEqual({
+      navigation: 'sectional',
+      allowBackward: true,
+      allowSectionReentry: true,
+      timing: 'section',
+    });
+  });
+
+  it('keeps each section durationSec, so the paper describes its own clocks', () => {
+    const result = composePaper(mixedBlueprint(), 'seed');
+    if (!result.ok) throw new Error('expected ok');
+
+    for (const section of result.value.sections) {
+      expect(section).toHaveProperty('durationSec');
+    }
+  });
+
+  it('adds NO randomness: the same seed still produces the same paper', () => {
+    const blueprint = mixedBlueprint();
+    blueprint.settings = {
+      ...blueprint.settings,
+      navigation: { mode: 'linear', allowBackward: false, allowSectionReentry: false },
+    };
+
+    const a = composePaper(blueprint, 'seed-42');
+    const b = composePaper(blueprint, 'seed-42');
+    if (!a.ok || !b.ok) throw new Error('expected ok');
+
+    // Item for item, position for position: the mode is derived from settings,
+    // never drawn, so a paper stays reconstructible from the seed alone.
+    expect(JSON.stringify(a.value)).toBe(JSON.stringify(b.value));
+
+    const withoutMode = composePaper(mixedBlueprint(), 'seed-42');
+    if (!withoutMode.ok) throw new Error('expected ok');
+    expect(withoutMode.value.sections).toEqual(a.value.sections);
+  });
+});

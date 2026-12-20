@@ -195,6 +195,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"attempt_sections": {
+                  Row: {
+                    "attempt_id": string,"created_at": string,"deadline_at": string | null,"duration_sec": number | null,"entered_count": number,"id": string,"lock_reason": string | null,"locked_at": string | null,"ord": number,"section_id": string | null,"started_at": string | null,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_id": string,"created_at"?: string,"deadline_at"?: string | null,"duration_sec"?: number | null,"entered_count"?: number,"id"?: string,"lock_reason"?: string | null,"locked_at"?: string | null,"ord": number,"section_id"?: string | null,"started_at"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "attempt_id"?: string,"created_at"?: string,"deadline_at"?: string | null,"duration_sec"?: number | null,"entered_count"?: number,"id"?: string,"lock_reason"?: string | null,"locked_at"?: string | null,"ord"?: number,"section_id"?: string | null,"started_at"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "attempt_sections_attempt_id_fkey"
+      columns: ["attempt_id"]
+isOneToOne: false
+      referencedRelation: "attempts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "attempt_sections_section_id_fkey"
+      columns: ["section_id"]
+isOneToOne: false
+      referencedRelation: "sections"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"attempts": {
                   Row: {
                     "active_session_id": string | null,"created_at": string,"deadline_at": string | null,"duration_sec": number,"exam_version_id": string,"grace_sec": number,"id": string,"last_seen_at": string | null,"org_id": string,"paper_jsonb": Json | null,"paused_at": string | null,"paused_total_sec": number,"reopened_count": number,"schedule_id": string,"seed": number,"session_claimed_at": string | null,"started_at": string | null,"status": string,"submit_reason": string | null,"submitted_at": string | null,"time_multiplier": number,"total_items": number,"total_marks": number,"updated_at": string,"user_id": string
@@ -285,6 +311,52 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"code_submissions": {
+                  Row: {
+                    "attempt_id": string,"attempt_item_id": string,"completed_at": string | null,"created_at": string,"error": string | null,"id": string,"kind": string,"language_key": string,"limits_jsonb": NonNullable<Json>,"source": string,"source_sha256": string,"status": string,"tests_passed": number,"tests_total": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt_id": string,"attempt_item_id": string,"completed_at"?: string | null,"created_at"?: string,"error"?: string | null,"id"?: string,"kind": string,"language_key": string,"limits_jsonb"?: NonNullable<Json>,"source"?: string,"source_sha256": string,"status"?: string,"tests_passed"?: number,"tests_total"?: number
+                  }
+                  Update: {
+                    "attempt_id"?: string,"attempt_item_id"?: string,"completed_at"?: string | null,"created_at"?: string,"error"?: string | null,"id"?: string,"kind"?: string,"language_key"?: string,"limits_jsonb"?: NonNullable<Json>,"source"?: string,"source_sha256"?: string,"status"?: string,"tests_passed"?: number,"tests_total"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "code_submissions_attempt_id_fkey"
+      columns: ["attempt_id"]
+isOneToOne: false
+      referencedRelation: "attempts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "code_submissions_attempt_item_id_fkey"
+      columns: ["attempt_item_id"]
+isOneToOne: false
+      referencedRelation: "attempt_items"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"code_test_results": {
+                  Row: {
+                    "compile_output": string | null,"created_at": string,"hidden": boolean,"id": number,"memory_kb": number | null,"passed": boolean,"status": string,"stderr_excerpt": string | null,"stdout_excerpt": string | null,"submission_id": string,"test_id": string,"time_ms": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "compile_output"?: string | null,"created_at"?: string,"hidden": boolean,"id"?: never,"memory_kb"?: number | null,"passed": boolean,"status": string,"stderr_excerpt"?: string | null,"stdout_excerpt"?: string | null,"submission_id": string,"test_id": string,"time_ms"?: number | null
+                  }
+                  Update: {
+                    "compile_output"?: string | null,"created_at"?: string,"hidden"?: boolean,"id"?: never,"memory_kb"?: number | null,"passed"?: boolean,"status"?: string,"stderr_excerpt"?: string | null,"stdout_excerpt"?: string | null,"submission_id"?: string,"test_id"?: string,"time_ms"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "code_test_results_submission_id_fkey"
+      columns: ["submission_id"]
+isOneToOne: false
+      referencedRelation: "code_submissions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"cohort_members": {
                   Row: {
                     "added_by": string | null,"cohort_id": string,"created_at": string,"user_id": string
@@ -340,6 +412,32 @@ isOneToOne: false
       columns: ["org_id"]
 isOneToOne: false
       referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"exam_seb_configs": {
+                  Row: {
+                    "browser_exam_keys": (string)[],"config_key": string | null,"config_xml": string | null,"created_at": string,"created_by": string | null,"exam_version_id": string,"quit_password_hash": string | null,"start_url": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "browser_exam_keys"?: (string)[],"config_key"?: string | null,"config_xml"?: string | null,"created_at"?: string,"created_by"?: string | null,"exam_version_id": string,"quit_password_hash"?: string | null,"start_url"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "browser_exam_keys"?: (string)[],"config_key"?: string | null,"config_xml"?: string | null,"created_at"?: string,"created_by"?: string | null,"exam_version_id"?: string,"quit_password_hash"?: string | null,"start_url"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "exam_seb_configs_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "exam_seb_configs_exam_version_id_fkey"
+      columns: ["exam_version_id"]
+isOneToOne: true
+      referencedRelation: "exam_versions"
       referencedColumns: ["id"]
     }
                   ]
@@ -1047,6 +1145,64 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"sso_identities": {
+                  Row: {
+                    "claims_jsonb": NonNullable<Json>,"email": string | null,"id": string,"last_login_at": string | null,"linked_at": string,"login_count": number,"org_id": string | null,"provider": string,"subject": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "claims_jsonb"?: NonNullable<Json>,"email"?: string | null,"id"?: string,"last_login_at"?: string | null,"linked_at"?: string,"login_count"?: number,"org_id"?: string | null,"provider": string,"subject": string,"user_id": string
+                  }
+                  Update: {
+                    "claims_jsonb"?: NonNullable<Json>,"email"?: string | null,"id"?: string,"last_login_at"?: string | null,"linked_at"?: string,"login_count"?: number,"org_id"?: string | null,"provider"?: string,"subject"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sso_identities_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "sso_identities_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"sso_role_mappings": {
+                  Row: {
+                    "claim": string,"claim_value": string,"created_at": string,"created_by": string | null,"id": string,"org_id": string,"provider": string,"role_key": string,"scope_id": string | null,"scope_type": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "claim"?: string,"claim_value": string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"org_id": string,"provider": string,"role_key": string,"scope_id"?: string | null,"scope_type"?: string
+                  }
+                  Update: {
+                    "claim"?: string,"claim_value"?: string,"created_at"?: string,"created_by"?: string | null,"id"?: string,"org_id"?: string,"provider"?: string,"role_key"?: string,"scope_id"?: string | null,"scope_type"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sso_role_mappings_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "sso_role_mappings_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "orgs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "sso_role_mappings_role_key_fkey"
+      columns: ["role_key"]
+isOneToOne: false
+      referencedRelation: "roles"
+      referencedColumns: ["key"]
+    }
+                  ]
                 },"storage_purge_queue": {
                   Row: {
                     "attempt_id": string | null,"attempts": number,"bucket": string,"claimed_at": string | null,"id": number,"kind": string,"last_error": string | null,"purged_at": string | null,"queued_at": string,"reason": string,"storage_key": string
@@ -1121,6 +1277,9 @@ isOneToOne: false
               "alt_text": string,"mime": string,"storage_key": string
             }[]
                            },
+"attempt_seb_requirement":
+{ Args: { "p_attempt_id": string }; Returns: Json
+                           },
 "attempts_ready_for_result":
 { Args: { "p_limit"?: number }; Returns: {
               "attempt_id": string,"schedule_id": string
@@ -1152,6 +1311,9 @@ isOneToOne: false
 "commit_import_draft":
 { Args: { "p_draft_id": string,"p_rows": Json }; Returns: Json
                            },
+"complete_code_submission":
+{ Args: { "p_error"?: string,"p_results"?: Json,"p_status": string,"p_submission_id": string }; Returns: Json
+                           },
 "complete_import_draft":
 { Args: { "p_draft_id": string,"p_error"?: string,"p_notes"?: Json,"p_rows"?: Json,"p_status": string }; Returns: Json
                            },
@@ -1177,11 +1339,22 @@ isOneToOne: false
               "closes_at": string,"held": number,"schedule_id": string
             }[]
                            },
+"due_sections":
+{ Args: { "p_attempt_id"?: string,"p_limit"?: number }; Returns: {
+              "attempt_id": string,"deadline_at": string,"grace_sec": number,"section_id": string
+            }[]
+                           },
+"enter_attempt_section":
+{ Args: { "p_attempt_id": string,"p_section_id": string,"p_session_id"?: string }; Returns: Json
+                           },
 "extend_attempt":
 { Args: { "p_attempt_id": string,"p_extra_sec": number,"p_reason"?: string }; Returns: Json
                            },
 "finalize_attempt":
 { Args: { "p_attempt_id": string,"p_reason"?: string }; Returns: Json
+                           },
+"finish_attempt_section":
+{ Args: { "p_attempt_id": string,"p_section_id": string,"p_session_id"?: string }; Returns: Json
                            },
 "get_answer_key":
 { Args: { "p_question_version_id": string }; Returns: Json
@@ -1210,6 +1383,15 @@ isOneToOne: false
               "answer_key": Json,"attempt_item_id": string,"attempt_seed": string,"item_position": number,"max_marks": number,"option_order": (number)[],"payload_jsonb": Json,"question_version_id": string,"response_value": Json,"rubric_jsonb": Json,"score": number,"section_id": string,"section_title": string,"shuffle_presentation": boolean,"stem_rich": string,"type": string
             }[]
                            },
+"get_attempt_sections":
+{ Args: { "p_attempt_id": string }; Returns: Json
+                           },
+"get_code_run_results":
+{ Args: { "p_submission_id": string }; Returns: Json
+                           },
+"get_exam_seb_status":
+{ Args: { "p_exam_version_id": string }; Returns: Json
+                           },
 "get_grading_item":
 { Args: { "p_attempt_item_id": string }; Returns: Json
                            },
@@ -1226,11 +1408,17 @@ isOneToOne: false
 "get_question_rubric":
 { Args: { "p_question_version_id": string }; Returns: Json
                            },
+"grant_user_role":
+{ Args: { "p_reason"?: string,"p_role_key": string,"p_scope_id"?: string,"p_scope_type"?: string,"p_user_id": string }; Returns: Json
+                           },
 "import_questions_batch":
 { Args: { "p_bank_id": string,"p_file_name"?: string,"p_fingerprint"?: string,"p_rows": Json,"p_source"?: string }; Returns: Json
                            },
 "issue_capture_token":
 { Args: { "p_attempt_item_id": string,"p_max_uses"?: number,"p_token_hash": string,"p_ttl_sec"?: number }; Returns: Json
+                           },
+"lock_due_sections":
+{ Args: { "p_attempt_id"?: string,"p_limit"?: number }; Returns: Json
                            },
 "login_throttle_fail":
 { Args: { "p_account_key": string,"p_ip_key": string,"p_lock_sec"?: number,"p_reset_count"?: boolean }; Returns: Json
@@ -1243,6 +1431,9 @@ isOneToOne: false
                            },
 "mark_result_email":
 { Args: { "p_attempt_id": string,"p_error"?: string,"p_message_id"?: string,"p_provider"?: string,"p_status": string }; Returns: undefined
+                           },
+"open_code_submission":
+{ Args: { "p_attempt_item_id": string,"p_kind": string,"p_language_key": string,"p_limits"?: Json,"p_max_runs"?: number,"p_min_interval_sec"?: number,"p_session_id"?: string,"p_source": string,"p_source_sha256": string,"p_window_sec"?: number }; Returns: Json
                            },
 "pause_attempt":
 { Args: { "p_attempt_id": string,"p_reason"?: string }; Returns: Json
@@ -1261,6 +1452,9 @@ isOneToOne: false
 { Args: { "p_limit"?: number }; Returns: {
               "attempt_id": string,"released_at": string,"schedule_id": string,"user_id": string
             }[]
+                           },
+"provision_sso_identity":
+{ Args: { "p_claims"?: Json,"p_email"?: string,"p_grants"?: Json,"p_org_id"?: string,"p_provider": string,"p_subject": string,"p_user_id": string }; Returns: Json
                            },
 "publish_exam_version":
 { Args: { "p_exam_version_id": string,"p_summary"?: Json }; Returns: Json
@@ -1298,6 +1492,9 @@ isOneToOne: false
 "record_proctor_snapshot":
 { Args: { "p_alt_text": string,"p_attempt_id": string,"p_bytes": number,"p_cap": number,"p_client_ts"?: string,"p_flags"?: Json,"p_mime": string,"p_min_gap_sec": number,"p_sha256": string,"p_storage_key": string }; Returns: Json
                            },
+"record_seb_decision":
+{ Args: { "p_accepted": boolean,"p_attempt_id": string,"p_coalesce_sec"?: number,"p_detail"?: Json,"p_reason"?: string }; Returns: Json
+                           },
 "release_failed_result_email":
 { Args: { "p_attempt_id": string }; Returns: boolean
                            },
@@ -1318,6 +1515,9 @@ isOneToOne: false
 "resume_attempt":
 { Args: { "p_attempt_id": string,"p_reason"?: string }; Returns: Json
                            },
+"revoke_user_role":
+{ Args: { "p_reason"?: string,"p_role_key": string,"p_scope_id"?: string,"p_scope_type"?: string,"p_user_id": string }; Returns: Json
+                           },
 "save_import_draft_rows":
 { Args: { "p_draft_id": string,"p_rows": Json }; Returns: Json
                            },
@@ -1337,6 +1537,20 @@ isOneToOne: false
 { Args: { "p_schedule_id": string }; Returns: {
               "answered": number,"attempt_id": string,"counted_events": number,"deadline_at": string,"email": string,"flagged": number,"full_name": string,"has_session": boolean,"last_event_at": string,"last_event_type": string,"last_seen_at": string,"paused": boolean,"paused_total_sec": number,"reopened_count": number,"started_at": string,"status": string,"submit_reason": string,"submitted_at": string,"total_items": number,"user_id": string
             }[]
+                           },
+"set_exam_seb_config":
+{ Args: { "p_browser_exam_keys"?: (string)[],"p_clear_quit_password"?: boolean,"p_config_key"?: string,"p_config_xml"?: string,"p_exam_version_id": string,"p_quit_password_hash"?: string,"p_start_url"?: string }; Returns: Json
+                           },
+"set_sso_role_mapping":
+{ Args: { "p_claim": string,"p_claim_value": string,"p_org_id": string,"p_provider": string,"p_remove"?: boolean,"p_role_key": string,"p_scope_id"?: string,"p_scope_type"?: string }; Returns: Json
+                           },
+"sso_role_mappings_for":
+{ Args: { "p_org_id": string,"p_provider": string }; Returns: {
+              "claim": string,"claim_value": string,"role_key": string,"scope_id": string,"scope_type": string
+            }[]
+                           },
+"sso_user_for_subject":
+{ Args: { "p_provider": string,"p_subject": string }; Returns: Json
                            },
 "start_attempt":
 { Args: { "p_allowance_sec": number,"p_attempt_id": string }; Returns: Json

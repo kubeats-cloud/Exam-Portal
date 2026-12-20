@@ -9,7 +9,7 @@ import { HeldResult, ReleasedResult } from '@/app/_components/result-view';
 import { inZone } from '@/app/_components/result-format';
 import { AnswerReview } from './answer-review';
 
-export const metadata = { title: 'Result · Exam Portal' };
+export const metadata = { title: 'Result · KU Exam360' };
 export const dynamic = 'force-dynamic';
 
 /**

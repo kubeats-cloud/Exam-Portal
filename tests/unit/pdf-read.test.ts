@@ -55,7 +55,10 @@ describe('sniffing and upload validation', () => {
 
   it('rejects a file that is neither named nor shaped like a document we read', () => {
     const issues = validateDocumentUpload({ name: 'bank.xlsx', bytes: notAPdf() });
-    expect(issues[0]?.message).toMatch(/not a \.pdf or \.txt file/);
+    // Pass 13 widened this uploader to QTI packages, so the sentence now lists
+    // .zip and .xml too — and a spreadsheet is still refused here by name,
+    // because it has its own importer with its own row-by-row preview.
+    expect(issues[0]?.message).toMatch(/not a \.pdf, \.txt, \.zip \(QTI package\) or \.xml file/);
   });
 });
 

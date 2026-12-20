@@ -3,6 +3,8 @@
 import { useRef, useState } from 'react';
 import type { ProctoringStateView } from '@/lib/engine';
 import { CameraCapture } from '@/app/_components/camera-capture';
+import { ExamBrandBar } from '@/app/_components/brand';
+import { PreExamSteps } from './components';
 
 /**
  * The start-of-exam identity check (docs/BUILD-SPEC.md §15.1 — Pass 9).
@@ -96,12 +98,16 @@ export function IdentityCheck({
   if (proctoring.consent === 'declined') {
     return (
       <main className="shell" style={{ maxWidth: '44rem' }} data-testid="identity-declined">
+        <ExamBrandBar />
+
         <div className="topbar">
           <div>
             <h1>{scheduleName || 'Examination'}</h1>
             <p className="muted">{candidateName}</p>
           </div>
         </div>
+
+        <PreExamSteps current="identity" identityStep />
 
         <section className="card">
           <h2>You have declined the camera check</h2>
@@ -125,12 +131,16 @@ export function IdentityCheck({
   if (proctoring.consent === null) {
     return (
       <main className="shell" style={{ maxWidth: '44rem' }} data-testid="identity-consent">
+        <ExamBrandBar />
+
         <div className="topbar">
           <div>
             <h1>{scheduleName || 'Examination'}</h1>
             <p className="muted">{candidateName}</p>
           </div>
         </div>
+
+        <PreExamSteps current="identity" identityStep />
 
         <section className="card">
           <h2>Before you begin: identity check</h2>
@@ -244,12 +254,16 @@ export function IdentityCheck({
 
   return (
     <main className="shell" style={{ maxWidth: '44rem' }} data-testid="identity-capture">
+      <ExamBrandBar />
+
       <div className="topbar">
         <div>
           <h1>{scheduleName || 'Examination'}</h1>
           <p className="muted">{candidateName}</p>
         </div>
       </div>
+
+      <PreExamSteps current="identity" identityStep />
 
       {proctoring.verdict === 'rejected' ? (
         <p className="alert" role="alert" data-testid="identity-rejected">

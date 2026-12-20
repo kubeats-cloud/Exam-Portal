@@ -3,15 +3,18 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   acceptResponseWrite,
+  acceptSectionWrite,
   autoSubmitAtMs,
   canStart,
   computeAllowanceSec,
   isOk,
+  needsSectionState,
   integrityStateView,
   resolveHandler,
   resolveIntegrity,
   type AttemptStatus,
   type ComposedPaper,
+  type SectionRuntime,
 } from '@/lib/engine';
 import {
   SaveResponseInput,
@@ -27,9 +30,11 @@ import type { Database } from '@/lib/db/types';
 import { enqueueAutoSubmit, enqueueGrading } from '@/lib/queue';
 import { cachePaper, dropCachedPaper, readCachedPaper } from './cache';
 import { buildAttempt, loadScheduleContext } from './build';
+import { armSectionLocks, loadSectionState } from './sections';
 
 export * from './build';
 export * from './cache';
+export * from './sections';
 
 type Client = SupabaseClient<Database>;
 type Fail = { error: string; status: number; details?: unknown };
@@ -240,6 +245,21 @@ export async function loadAttemptState(
   if (!('error' in proctoringState)) proctoring = proctoringState.view;
 
   /**
+   * Pass 10. The exam's navigation and timing MODE and this attempt's section
+   * state, on the same trip as everything else.
+   *
+   * Loaded for a PRECREATED attempt for the Pass 5/9 reason: the ready screen
+   * states "this paper is answered in order" and "each section is timed
+   * separately" BEFORE the declaration is signed, and it cannot do that without
+   * the mode. An exam with neither reports the default mode and an empty section
+   * list after one indexed read, which is what a cohort sitting plain MCQ pays
+   * for this feature.
+   */
+  let sections = null;
+  const sectionState = await loadSectionState(supabase, attemptId, attempt.grace_sec);
+  if (!('error' in sectionState)) sections = sectionState.state.view;
+
+  /**
    * Pass 8. The files attached to any artifact-answer item on this paper.
    *
    * One query for the whole attempt rather than one per item, and only when the
@@ -325,6 +345,7 @@ export async function loadAttemptState(
       })),
       integrity,
       proctoring,
+      sections,
       artifacts,
     },
   };
@@ -350,6 +371,13 @@ export interface StartResult {
   integrity: AttemptStateView['integrity'];
   /** Pass 9: the proctoring policy and the identity gate, likewise. */
   proctoring: AttemptStateView['proctoring'];
+  /**
+   * Pass 10: the mode and the section clocks, including the FIRST section's
+   * deadline — `start_attempt()` opens it from the same `now()` the attempt
+   * started at, so the runner can show the section timer on its first paint
+   * rather than after a round trip.
+   */
+  sections: AttemptStateView['sections'];
 }
 
 /**
@@ -478,6 +506,24 @@ export async function startAttempt(
   const state = await loadAttemptState(supabase, attemptId);
   if ('error' in state) return state;
 
+  /**
+   * Pass 10. Arm the delayed lock job for whatever section clock has just
+   * started.
+   *
+   * `start_attempt()` opens the first section from the same `now()` the attempt
+   * started at — the server, not the browser, starts that clock — so by the time
+   * this runs there is a deadline to arm against. Fail-soft like every other
+   * queue call: the sweeper reads `due_sections()`, and the write gate refuses on
+   * TIME rather than on the lock row, so a missed job costs a record rather than
+   * the guarantee.
+   */
+  if (!started.resumed) {
+    const sectionState = await loadSectionState(supabase, attemptId, attempt.grace_sec);
+    if (!('error' in sectionState)) {
+      await armSectionLocks(sectionState.state, attemptId);
+    }
+  }
+
   return {
     result: {
       attemptId,
@@ -492,6 +538,7 @@ export async function startAttempt(
       responses: state.state.responses,
       integrity: state.state.integrity,
       proctoring: state.state.proctoring,
+      sections: state.state.sections,
     },
   };
 }
@@ -572,7 +619,9 @@ export async function saveResponse(
 
   const { data: attempt, error } = await supabase
     .from('attempts')
-    .select('id, status, paused_at, active_session_id')
+    // `grace_sec` for Pass 10's section gate: a save that left the browser just
+    // before a section deadline must still land, exactly as at the exam's.
+    .select('id, status, paused_at, active_session_id, grace_sec')
     .eq('id', params.attemptId)
     .maybeSingle();
 
@@ -581,7 +630,7 @@ export async function saveResponse(
 
   const { data: item } = await supabase
     .from('attempt_items')
-    .select('id')
+    .select('id, position, section_id')
     .eq('id', params.attemptItemId)
     .eq('attempt_id', params.attemptId)
     .maybeSingle();
@@ -625,6 +674,63 @@ export async function saveResponse(
     // superseded session — so the runner can tell "already saved" from "stop".
     const locked = isFinalised || attempt.paused_at !== null || !sessionValid;
     return { error: message, status: locked ? 423 : 409 };
+  }
+
+  /**
+   * Pass 10. The SECTION gate: a locked or time-expired section.
+   *
+   * ONE indexed read, and it returns nothing at all for a paper with no section
+   * state — which is every exam published before this pass. That matters: this
+   * is the hottest path in the system, and the first draft asked
+   * `get_attempt_sections()` here, adding an RPC round trip to every save of
+   * every exam to answer a question most exams do not have.
+   *
+   * The LINEAR half of the rule is enforced in `save_response()` and nowhere
+   * else on this path. Deciding it needs the exam's navigation mode — a frozen
+   * settings blob no candidate may read — and the set of positions currently
+   * holding an answer, which is a second round trip to produce the sentence the
+   * database already returns verbatim. `acceptItemWrite()` in lib/engine is
+   * where the whole rule is written down, and the SQL is its mirror.
+   *
+   * `Date.now()` is the SERVER's clock here: this code runs on the server, and
+   * the engine still takes the instant as an argument.
+   */
+  if (item.section_id !== null) {
+    const { data: sectionRows } = await supabase
+      .from('attempt_sections')
+      .select('section_id, ord, title, duration_sec, started_at, deadline_at, locked_at, lock_reason')
+      .eq('attempt_id', params.attemptId);
+
+    if (sectionRows && sectionRows.length > 0) {
+      const runtimes: SectionRuntime[] = sectionRows
+        .filter((row): row is typeof row & { section_id: string } => row.section_id !== null)
+        .map((row) => ({
+          sectionId: row.section_id,
+          ord: row.ord,
+          title: row.title,
+          durationSec: row.duration_sec,
+          startedAtMs: row.started_at === null ? null : new Date(row.started_at).getTime(),
+          deadlineAtMs: row.deadline_at === null ? null : new Date(row.deadline_at).getTime(),
+          lockedAtMs: row.locked_at === null ? null : new Date(row.locked_at).getTime(),
+          lockReason: (row.lock_reason as SectionRuntime['lockReason']) ?? null,
+          // Only this item's section matters here, so the position list can be
+          // the one position being written.
+          positions: row.section_id === item.section_id ? [item.position] : [],
+        }));
+
+      const sectionVerdict = acceptSectionWrite({
+        position: item.position,
+        sections: runtimes,
+        graceSec: attempt.grace_sec,
+        nowMs: Date.now(),
+      });
+
+      if (!sectionVerdict.ok) {
+        // 423: "this write will never be accepted as sent" is what the outbox
+        // needs to know, and it is what every other hard refusal returns.
+        return { error: sectionVerdict.errors.map((e) => e.message).join('; '), status: 423 };
+      }
+    }
   }
 
   // Optional RPC args are omitted rather than passed as undefined
@@ -697,6 +803,17 @@ export interface HeartbeatResult {
   sessionValid: boolean;
   /** Pass 5: the server's warning count and the exam's allowance. */
   integrity: IntegrityView | null;
+  /**
+   * Pass 10: the section clocks and which of them are locked.
+   *
+   * This is how a section expiry reaches a candidate who is doing nothing — the
+   * same channel through which an invigilator's extension reaches their clock.
+   * A candidate sitting idle on a question whose section has just run out is
+   * told by the next beat rather than by their next save being refused.
+   *
+   * Null for an exam with neither sectional navigation nor section timing.
+   */
+  sections: AttemptStateView['sections'];
 }
 
 /**
@@ -746,6 +863,23 @@ export async function heartbeat(
   const deadlineMs = ms(row.deadlineAt ?? null);
   const resolved = resolveIntegrity(row.integrityTier, row.integrity);
 
+  /**
+   * Pass 10. One extra indexed read per beat, and only on an exam that has
+   * section state.
+   *
+   * `get_attempt_sections()` also LOCKS anything whose clock has run out, so a
+   * heartbeat is a moment the server notices an expiry — which matters for a
+   * candidate whose browser is the only thing still running and whose delayed
+   * job was lost with a Redis restart. For a 600-seat sitting at one beat per
+   * 30s that is ~20 reads a second, which is the price of a section locking
+   * visibly rather than at the next save.
+   */
+  let sections: AttemptStateView['sections'] = null;
+  const sectionState = await loadSectionState(supabase, attemptId);
+  if (!('error' in sectionState) && needsSectionState(sectionState.state.mode)) {
+    sections = sectionState.state.view;
+  }
+
   return {
     result: {
       attemptId,
@@ -763,6 +897,7 @@ export async function heartbeat(
         sessionValid: row.sessionValid ?? true,
         paused: row.paused ?? false,
       },
+      sections,
     },
   };
 }

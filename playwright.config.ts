@@ -17,6 +17,20 @@ loadEnv({ path: ['.env.local', '.env'], quiet: true });
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
+/** Pass 11: the mock identity provider's fixed address. See webServer.env. */
+const MOCK_IDP_PORT = Number(process.env.MOCK_IDP_PORT ?? 3199);
+const MOCK_IDP_URL = `http://127.0.0.1:${MOCK_IDP_PORT}`;
+
+/**
+ * Pass 12: the code execution service's fixed address.
+ *
+ * Fixed for the same reason the issuer is: `JUDGE0_URL` goes into the
+ * application's environment before anything is running, which is how a
+ * deployment names the isolated service it does not itself start.
+ */
+const MOCK_JUDGE0_PORT = Number(process.env.MOCK_JUDGE0_PORT ?? 3197);
+const MOCK_JUDGE0_URL = `http://127.0.0.1:${MOCK_JUDGE0_PORT}`;
+
 export default defineConfig({
   testDir: './tests/e2e',
   // The exam flows are stateful and share one seeded candidate.
@@ -74,7 +88,46 @@ export default defineConfig({
      * request would be unreachable — which is exactly what a deployment sets
      * `APP_BASE_URL` for, and what the QR hand-off needs.
      */
-    env: { APP_BASE_URL: BASE_URL },
+    env: {
+      APP_BASE_URL: BASE_URL,
+      /**
+       * Pass 11. The mock identity provider, named before it is running.
+       *
+       * The application reads its provider registry from the environment at
+       * request time, so the issuer can be written here and the server started by
+       * globalSetup — which is also how a real deployment works: the university's
+       * identity provider is configuration, not a dependency this process starts.
+       *
+       * The port is FIXED because the environment has to name it in advance.
+       */
+      SSO_PROVIDERS: 'mock',
+      SSO_MOCK_ISSUER: MOCK_IDP_URL,
+      SSO_MOCK_CLIENT_ID: 'exam-portal-e2e',
+      SSO_MOCK_CLIENT_SECRET: 'e2e-secret',
+      SSO_MOCK_AUTHORIZATION_ENDPOINT: `${MOCK_IDP_URL}/authorize`,
+      SSO_MOCK_TOKEN_ENDPOINT: `${MOCK_IDP_URL}/token`,
+      SSO_MOCK_JWKS_URI: `${MOCK_IDP_URL}/jwks`,
+      SSO_MOCK_LABEL: 'Mock University',
+      SSO_MOCK_GROUPS_CLAIM: 'groups',
+      /**
+       * The organisation these logins belong to, by SLUG.
+       *
+       * The seeded demo org's UUID is generated at install time, so the config
+       * cannot name it — but the slug is deterministic, which is why a provider
+       * may be configured either way.
+       */
+      SSO_MOCK_ORG_SLUG: process.env.SEED_ORG_SLUG ?? 'demo-institute',
+      /** Claim-based elevation is OFF unless a deployment switches it on. */
+      SSO_CLAIM_ELEVATION: 'true',
+      /**
+       * Pass 12. The execution service, named in the environment and reached
+       * only from the server — nothing in the browser bundle ever learns this
+       * address, which `tests/unit/judge0-containment.test.ts` keeps true.
+       */
+      JUDGE0_URL: MOCK_JUDGE0_URL,
+      JUDGE0_POLL_INTERVAL_MS: '100',
+      JUDGE0_POLL_TIMEOUT_MS: '20000',
+    },
     url: `${BASE_URL}/login`,
     timeout: 180_000,
     reuseExistingServer: !process.env.CI,

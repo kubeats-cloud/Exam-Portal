@@ -25,6 +25,10 @@ loadEnv({ path: ['.env.local', '.env'], quiet: true });
 
 export const FIXTURE_FILE = join(process.cwd(), 'tests', 'e2e', '.fixtures.json');
 export const WORKER_PID_FILE = join(process.cwd(), 'tests', 'e2e', '.worker.pid');
+/** Pass 11: the mock identity provider's process, so teardown can stop it. */
+export const MOCK_IDP_PID_FILE = join(process.cwd(), 'tests', 'e2e', '.mock-idp.pid');
+/** Pass 12: the code execution stand-in's process, likewise. */
+export const MOCK_JUDGE0_PID_FILE = join(process.cwd(), 'tests', 'e2e', '.mock-judge0.pid');
 /** Where the local catcher writes the result emails the pilot spec reads. */
 export const MAILBOX_DIR = join(process.cwd(), 'tests', 'e2e', '.mailbox');
 
@@ -40,6 +44,106 @@ export default async function globalSetup() {
   // assertions.
   rmSync(MAILBOX_DIR, { recursive: true, force: true });
   mkdirSync(MAILBOX_DIR, { recursive: true });
+
+  /**
+   * Pass 11: the mock identity provider.
+   *
+   * Started BEFORE the fixtures and on a fixed port, because
+   * `playwright.config.ts` has already written its issuer into the application's
+   * environment — the provider registry is read from the environment at request
+   * time, exactly as a real university's will be.
+   */
+  const mockIdp = spawn(
+    process.execPath,
+    ['--import', 'tsx', join(process.cwd(), 'tests', 'e2e', 'mock-idp.ts')],
+    {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        MOCK_IDP_PORT: String(process.env.MOCK_IDP_PORT ?? 3199),
+        MOCK_IDP_CONTROL_PORT: String(process.env.MOCK_IDP_CONTROL_PORT ?? 3198),
+        MOCK_IDP_CLIENT_ID: 'exam-portal-e2e',
+        MOCK_IDP_CLIENT_SECRET: 'e2e-secret',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: false,
+    },
+  );
+
+  mockIdp.stdout?.on('data', (chunk: Buffer) => {
+    const text = chunk.toString().trim();
+    if (text) console.log(`[mock-idp] ${text}`);
+  });
+  mockIdp.stderr?.on('data', (chunk: Buffer) => {
+    const text = chunk.toString().trim();
+    if (text) console.error(`[mock-idp] ${text}`);
+  });
+
+  if (mockIdp.pid) writeFileSync(MOCK_IDP_PID_FILE, String(mockIdp.pid), 'utf8');
+
+  // Wait for it to answer, rather than sleeping and hoping.
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      const health = await fetch(
+        `http://127.0.0.1:${process.env.MOCK_IDP_CONTROL_PORT ?? 3198}/_control/health`,
+      );
+      if (health.ok) break;
+    } catch {
+      // Not up yet.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+
+  /**
+   * Pass 12: the code execution service.
+   *
+   * Started before the fixtures and on a fixed port, because
+   * `playwright.config.ts` has already written `JUDGE0_URL` into the
+   * application's environment — which is how a deployment names the isolated
+   * service it does not itself start, and why the application has no code path
+   * that would launch one.
+   *
+   * This stand-in executes nothing. See its header, and §4 of
+   * `docs/PASS-12-VERIFICATION.md`, for why the real container is a manual
+   * deployment-step check.
+   */
+  const mockJudge0 = spawn(
+    process.execPath,
+    ['--import', 'tsx', join(process.cwd(), 'tests', 'e2e', 'mock-judge0.ts')],
+    {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        MOCK_JUDGE0_PORT: String(process.env.MOCK_JUDGE0_PORT ?? 3197),
+        MOCK_JUDGE0_CONTROL_PORT: String(process.env.MOCK_JUDGE0_CONTROL_PORT ?? 3196),
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: false,
+    },
+  );
+
+  mockJudge0.stdout?.on('data', (chunk: Buffer) => {
+    const text = chunk.toString().trim();
+    if (text) console.log(`[mock-judge0] ${text}`);
+  });
+  mockJudge0.stderr?.on('data', (chunk: Buffer) => {
+    const text = chunk.toString().trim();
+    if (text) console.error(`[mock-judge0] ${text}`);
+  });
+
+  if (mockJudge0.pid) writeFileSync(MOCK_JUDGE0_PID_FILE, String(mockJudge0.pid), 'utf8');
+
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      const health = await fetch(
+        `http://127.0.0.1:${process.env.MOCK_JUDGE0_CONTROL_PORT ?? 3196}/_control/health`,
+      );
+      if (health.ok) break;
+    } catch {
+      // Not up yet.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
 
   // --- the worker ----------------------------------------------------------
   // Spawned here rather than as a Playwright webServer: it exposes no port to
@@ -71,6 +175,15 @@ export default async function globalSetup() {
         EMAIL_FROM: 'Exam Portal <exams@e2e.test>',
         APP_BASE_URL: `http://127.0.0.1:${process.env.E2E_PORT ?? 3100}`,
         INSTITUTION_NAME: 'E2E Institute',
+        /**
+         * Pass 12. The WORKER is the process that grades, so it is the process
+         * that talks to the execution service. Without this a coding paper
+         * submits, the grading job refuses to mark (correctly), and the spec
+         * would be waiting for a result that is deliberately never written.
+         */
+        JUDGE0_URL: `http://127.0.0.1:${process.env.MOCK_JUDGE0_PORT ?? 3197}`,
+        JUDGE0_POLL_INTERVAL_MS: '100',
+        JUDGE0_POLL_TIMEOUT_MS: '20000',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: false,
@@ -233,6 +346,86 @@ export default async function globalSetup() {
     },
   });
 
+  /**
+   * Pass 10. Three papers, one per navigation mode that has something to prove.
+   *
+   *   `linear`     four questions, forward-only
+   *   `sectional`  three sections of two, locked on leaving
+   *   `sectionTime` two sections, the FIRST of which runs out during the spec —
+   *                 25 seconds, so the worker locks it on time while the
+   *                 candidate sits there doing nothing
+   */
+  const linear = await buildFixtureOverHttp({
+    ...shared,
+    label: 'linear',
+    durationSec: 1800,
+    graceSec: 30,
+    questionCount: 4,
+    navigation: { mode: 'linear' },
+  });
+
+  const sectional = await buildFixtureOverHttp({
+    ...shared,
+    label: 'sectional',
+    durationSec: 1800,
+    graceSec: 30,
+    questionCount: 6,
+    navigation: { mode: 'sectional' },
+    sections: [
+      { title: 'Part A', durationSec: null, questionCount: 2 },
+      { title: 'Part B', durationSec: null, questionCount: 2 },
+      { title: 'Part C', durationSec: null, questionCount: 2 },
+    ],
+  });
+
+  const sectionTime = await buildFixtureOverHttp({
+    ...shared,
+    label: 'section-time',
+    durationSec: 25,
+    graceSec: 5,
+    questionCount: 4,
+    timingMode: 'per_section',
+    navigation: { mode: 'sectional' },
+    sections: [
+      // Short enough to expire inside the spec, long enough to answer one question.
+      { title: 'Part A', durationSec: 25, questionCount: 2 },
+      { title: 'Part B', durationSec: 900, questionCount: 2 },
+    ],
+  });
+
+  /**
+   * Pass 11. A locked-down exam, with a Config Key the spec knows.
+   *
+   * The key is a fixture constant so the spec can compute the hash a real Safe
+   * Exam Browser client would send — which is the only way to assert that a
+   * VALID hash is accepted without a real SEB client in the loop. The refusal
+   * side needs no key at all.
+   */
+  const SEB_CONFIG_KEY = 'ab12'.repeat(16);
+  const sebLocked = await buildFixtureOverHttp({
+    ...shared,
+    label: 'seb-locked',
+    durationSec: 1800,
+    graceSec: 30,
+    questionCount: 3,
+    seb: { require_seb: true, download_note: 'Open Exam.seb from the desktop.' },
+    sebKeys: { configKey: SEB_CONFIG_KEY },
+  });
+
+  /**
+   * Pass 12. One MCQ plus a coding question, released immediately, so the spec
+   * can watch a mark that came from an EXECUTION appear on the receipt.
+   */
+  const coding = await buildFixtureOverHttp({
+    ...shared,
+    label: 'coding',
+    durationSec: 1800,
+    graceSec: 30,
+    questionCount: 1,
+    withPass12Questions: true,
+    releasePolicy: 'immediate',
+  });
+
   const autoreleaseClosesInMs = 100_000;
   const autorelease = await buildFixtureOverHttp({
     ...shared,
@@ -302,6 +495,37 @@ export default async function globalSetup() {
           scheduleId: proctorDecline.scheduleId,
           examId: proctorDecline.examId,
           bankId: proctorDecline.bankId,
+        },
+        linear: {
+          scheduleId: linear.scheduleId,
+          examId: linear.examId,
+          bankId: linear.bankId,
+        },
+        sectional: {
+          scheduleId: sectional.scheduleId,
+          examId: sectional.examId,
+          bankId: sectional.bankId,
+          sectionIds: sectional.sectionIds,
+        },
+        sectionTime: {
+          scheduleId: sectionTime.scheduleId,
+          examId: sectionTime.examId,
+          bankId: sectionTime.bankId,
+          sectionIds: sectionTime.sectionIds,
+          firstSectionDurationSec: 25,
+          graceSec: 5,
+        },
+        coding: {
+          scheduleId: coding.scheduleId,
+          examId: coding.examId,
+          bankId: coding.bankId,
+        },
+        sebLocked: {
+          scheduleId: sebLocked.scheduleId,
+          examId: sebLocked.examId,
+          bankId: sebLocked.bankId,
+          examVersionId: sebLocked.examVersionId,
+          configKey: SEB_CONFIG_KEY,
         },
         mailboxDir: MAILBOX_DIR,
       },

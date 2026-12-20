@@ -12,9 +12,17 @@ import {
   UpdateSectionInput,
   type PublishResult,
 } from '@/lib/contracts';
-import { composePaper, validateExamVersion, type ComposedPaper, type ExamValidationReport } from '@/lib/engine';
+import {
+  composePaper,
+  resolveSebSettings,
+  sebPublishReadiness,
+  validateExamVersion,
+  type ComposedPaper,
+  type ExamValidationReport,
+} from '@/lib/engine';
 import type { Database } from '@/lib/db/types';
 import { recordAuditEvent } from '../audit';
+import { sebKeyCount } from '../seb';
 import { loadBlueprint } from './blueprint';
 import { resolvePool } from './pool';
 
@@ -405,6 +413,43 @@ export async function publishExamVersion(
 ): Promise<{ result: PublishResult; report: ExamValidationReport } | Fail> {
   const validated = await validateDraft(supabase, examVersionId);
   if ('error' in validated) return validated;
+
+  /**
+   * Pass 11. The one SEB rule the settings cannot state on their own.
+   *
+   * An exam that REQUIRES Safe Exam Browser and holds no key would refuse every
+   * request from every candidate — including a correctly configured client, since
+   * there would be nothing to verify a hash against. The engine owns the rule;
+   * the key COUNT comes from the database, because the keys live in a table the
+   * engine never sees and this service must not read either.
+   *
+   * Checked at publish, which is the last moment it is cheap: afterwards the
+   * version is frozen and a schedule may already have been built on it.
+   */
+  const { data: version } = await supabase
+    .from('exam_versions')
+    .select('settings_jsonb')
+    .eq('id', examVersionId)
+    .maybeSingle();
+
+  const sebSettings = resolveSebSettings(
+    (version?.settings_jsonb as { seb?: unknown } | null)?.seb ?? null,
+  );
+
+  if (sebSettings.require_seb) {
+    const readiness = sebPublishReadiness({
+      settings: sebSettings,
+      keyCount: await sebKeyCount(supabase, examVersionId),
+    });
+
+    if (!readiness.ok) {
+      return {
+        error: readiness.errors.map((e) => e.message).join('; '),
+        status: 409,
+        details: readiness.errors.map((e) => ({ path: e.path, message: e.message })),
+      };
+    }
+  }
 
   const { data, error } = await supabase.rpc('publish_exam_version', {
     p_exam_version_id: examVersionId,

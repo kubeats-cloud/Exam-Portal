@@ -1,6 +1,7 @@
 import { fail, isOk, issue, ok, type EngineIssue, type Result } from '../result';
 import { createRng, deriveSeed } from '../draw/rng';
 import { drawFromPool, optionOrderFor, shuffle } from '../draw/select';
+import { resolveExamMode } from '../exam-mode/policy';
 import { effectiveMarks } from './validate';
 import type {
   ComposedItem,
@@ -154,5 +155,15 @@ export function composePaper(
     sections,
     totalItems,
     totalMarks,
+    /**
+     * Pass 10. The navigation and timing strategy, snapshotted onto the paper.
+     *
+     * Derived from the settings, so it introduces no randomness: the same seed
+     * and the same blueprint still produce the same paper, item for item. It is
+     * here so that a paper produced today can be read in three years without
+     * also having to read a frozen settings blob that a candidate may not be
+     * able to see and a dispute may outlive.
+     */
+    mode: resolveExamMode(blueprint.settings),
   });
 }

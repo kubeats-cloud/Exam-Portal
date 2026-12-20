@@ -4,7 +4,7 @@ import { ConsoleShell } from '@/app/_components/console-shell';
 import { createClient } from '@/lib/db/server';
 import { listAuditEvents } from '@/lib/services/audit';
 
-export const metadata = { title: 'Admin · Exam Portal' };
+export const metadata = { title: 'Admin · KU Exam360' };
 export const dynamic = 'force-dynamic';
 
 export default async function AdminPage({
@@ -31,7 +31,43 @@ export default async function AdminPage({
   const auditRows = 'rows' in audit ? audit.rows : [];
 
   return (
-    <ConsoleShell title="Admin console" profile={profile} denied={denied}>
+    <ConsoleShell
+      title="Admin console"
+      subtitle="Organisation, people and the audit trail."
+      profile={profile}
+      denied={denied}
+    >
+      {/*
+        Pass 14. Tiles over the numbers this page ALREADY reads — the visible
+        profile count, the cohorts and the audit rows. No new query was added to
+        fill a tile: a dashboard figure that costs an extra round trip on every
+        load is a design decision with an operational price, and this pass is
+        not where that is spent.
+      */}
+      <div className="tiles">
+        <div className="tile" data-tone="accent">
+          <span className="tile-icon" aria-hidden="true">
+            👥
+          </span>
+          <span className="tile-value">{memberCount ?? 0}</span>
+          <span className="tile-label">Visible profiles</span>
+        </div>
+        <div className="tile" data-tone="info">
+          <span className="tile-icon" aria-hidden="true">
+            🎓
+          </span>
+          <span className="tile-value">{cohorts?.length ?? 0}</span>
+          <span className="tile-label">Cohorts</span>
+        </div>
+        <div className="tile" data-tone="ok">
+          <span className="tile-icon" aria-hidden="true">
+            🗒
+          </span>
+          <span className="tile-value">{auditRows.length}</span>
+          <span className="tile-label">Recent audit events</span>
+        </div>
+      </div>
+
       <section className="card">
         <h2>Organisation</h2>
         {org ? (

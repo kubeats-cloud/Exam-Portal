@@ -4,7 +4,7 @@ import { ConsoleShell } from '@/app/_components/console-shell';
 import { createClient } from '@/lib/db/server';
 import { listAuditEvents } from '@/lib/services/audit';
 
-export const metadata = { title: 'Audit log · Exam Portal' };
+export const metadata = { title: 'Audit log · KU Exam360' };
 export const dynamic = 'force-dynamic';
 
 /** The append-only trail, as the org admin is permitted to see it. */

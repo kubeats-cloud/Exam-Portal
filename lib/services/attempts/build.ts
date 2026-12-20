@@ -2,7 +2,12 @@ import 'server-only';
 
 import { randomBytes } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { composePaper, type ComposedPaper } from '@/lib/engine';
+import {
+  composePaper,
+  needsSectionState,
+  resolveExamMode,
+  type ComposedPaper,
+} from '@/lib/engine';
 import type { Database } from '@/lib/db/types';
 import { loadBlueprint } from '@/lib/services/exams';
 
@@ -261,6 +266,51 @@ export async function buildAttempt(
     const { error: itemsError } = await service.from('attempt_items').insert(items);
     if (itemsError) {
       return { error: `Attempt created but its items failed: ${itemsError.message}`, status: 400 };
+    }
+  }
+
+  /**
+   * Pass 10. The section rows, for a mode that has section state.
+   *
+   * Written at PRE-CREATE so the start path stays a read: `start_attempt()`
+   * opens the first section and must not also be discovering what the sections
+   * are. `app.ensure_attempt_sections()` rebuilds them if this never ran — the
+   * §6 rule that nothing fails a start because pre-create did not happen — so
+   * this is the fast path rather than the only one.
+   *
+   * The title and duration are SNAPSHOTTED. A candidate cannot read `sections`,
+   * and a sitting's record of how it ran must survive the exam version being
+   * deleted years later.
+   */
+  const mode = paper.mode ?? resolveExamMode(loaded.blueprint.settings);
+
+  if (needsSectionState(mode)) {
+    const sectionRows = paper.sections.map((section) => ({
+      attempt_id: attempt.id,
+      section_id: section.sectionId,
+      ord: section.ord,
+      title: section.title,
+      duration_sec: mode.timing === 'section' ? section.durationSec : null,
+    }));
+
+    if (sectionRows.length > 0) {
+      const { error: sectionsError } = await service
+        .from('attempt_sections')
+        .insert(sectionRows);
+
+      /**
+       * A failure here is logged, not returned.
+       *
+       * The attempt and its items are already committed and the candidate can
+       * sit the paper; `ensure_attempt_sections()` will materialise these on the
+       * first start, enter or read. Failing the build would turn a recoverable
+       * gap into no paper at all.
+       */
+      if (sectionsError) {
+        console.warn(
+          `[attempt.build] section state not written for ${attempt.id}: ${sectionsError.message}`,
+        );
+      }
     }
   }
 

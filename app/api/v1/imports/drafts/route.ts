@@ -11,11 +11,14 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
- * POST /api/v1/imports/drafts — upload a PDF or Q&A document (§8 path 2).
+ * POST /api/v1/imports/drafts — upload a PDF, a Q&A document, or (Pass 13) a
+ * QTI 2.1 content package (§8 path 2).
  *
- * Stores the bytes and queues a parse. It does NOT parse: opening a PDF on a
- * request thread is exactly what the Pass 6 brief forbids, and the handler
- * returns as soon as the staging row exists.
+ * Stores the bytes and queues a parse. It does NOT parse: opening a PDF — or
+ * unzipping an archive and reading XML out of it — on a request thread is
+ * exactly what the Pass 6 brief forbids, and the handler returns as soon as the
+ * staging row exists. Which reader runs is decided from the BYTES, in the
+ * service, and recorded as the draft's `source_kind`.
  *
  * Nothing is written to the question bank here, or by the worker, or by anything
  * short of a human pressing confirm on the review screen.

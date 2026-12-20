@@ -2,6 +2,8 @@ import { fail, issue, ok, type EngineIssue, type Result } from '../result';
 import { PARTIAL_CREDIT_POLICIES } from '../types';
 import { validateIntegritySettings } from '../integrity/policy';
 import { validateProctoringSettings } from '../proctoring/policy';
+import { resolveExamMode, validateExamModeShape } from '../exam-mode/policy';
+import { validateSebSettings } from '../seb/policy';
 import {
   NAVIGATION_MODES,
   RELEASE_POLICIES,
@@ -164,6 +166,18 @@ export function validateSettings(
   if (!proctoring.ok) {
     issues.push(...proctoring.errors);
   }
+
+  /**
+   * Pass 11. The Safe Exam Browser policy block.
+   *
+   * Validated at publish like the Pass 5, 8 and 9 blocks, and for the same
+   * reason: this is the last moment a typo is cheap. The rule that the settings
+   * CANNOT state — "an exam that requires SEB must hold a key" — is
+   * `sebPublishReadiness()`, which the publish service calls with the key count,
+   * because the keys live in a table the engine never sees.
+   */
+  const sebCheck = validateSebSettings(settings.seb, `${path}.seb`);
+  if (!sebCheck.ok) issues.push(...sebCheck.errors);
 
   if (issues.length > 0) return fail(...issues);
   return ok(settings);
@@ -462,6 +476,26 @@ export function validateExamVersion(blueprint: ExamBlueprint): Result<ExamValida
       issue('settings.timing.totalDurationSec', 'required', 'exam timing is enabled, so a total duration is required'),
     );
   }
+
+  /**
+   * Pass 10. The cross-cutting ExamMode rules, which only make sense once the
+   * settings and the sections are both known: sectional navigation over a single
+   * section, and per-section timing with no section clocks.
+   *
+   * The mode is RESOLVED first rather than read, so this judges the exam that
+   * will actually be delivered — `resolveExamMode()` forces `allowBackward` off
+   * under linear and re-entry off outside sectional, and an author must not be
+   * refused for a contradiction the engine would have corrected anyway.
+   */
+  const mode = resolveExamMode(blueprint.settings);
+  const modeCheck = validateExamModeShape({
+    mode,
+    sectionCount: blueprint.sections.length,
+    timedSectionCount: blueprint.sections.filter(
+      (section) => (section.durationSec ?? 0) > 0,
+    ).length,
+  });
+  if (!modeCheck.ok) issues.push(...modeCheck.errors);
 
   if (timing?.mode === 'exam') {
     const sectionTotal = blueprint.sections.reduce((sum, section) => sum + (section.durationSec ?? 0), 0);

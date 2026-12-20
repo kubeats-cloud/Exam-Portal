@@ -30,6 +30,17 @@ const ALLOWED_CODE = new Set(
     // seed question content for them.
     'tests/integration/question-bank-rls.test.ts',
     'tests/integration/reviewer-access.test.ts',
+    // Pass 12. A coding question's HIDDEN TESTS live in this column, so the
+    // suite that proves they never reach a candidate has to try to read it.
+    'tests/integration/coding.test.ts',
+    // Pass 15. Same reason: a fill-in-the-blank item's ACCEPTED ANSWERS live in
+    // this column, and the suite proves an examiner's own session cannot read
+    // them back — the protection is a missing GRANT, not a careful query.
+    'tests/integration/fill-in-blank.test.ts',
+    // Security-hardening pass. The live posture guard asserts the column-level
+    // GRANT itself — that `authenticated` may INSERT it and may not SELECT it —
+    // so it has to name the column to ask about it.
+    'tests/integration/security-posture.test.ts',
     'tests/unit/answer-key-containment.test.ts',
   ].map((p) => p.split('/').join(sep)),
 );

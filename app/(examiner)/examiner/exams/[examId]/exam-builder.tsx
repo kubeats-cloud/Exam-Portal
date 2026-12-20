@@ -83,6 +83,24 @@ export function ExamBuilder({
     }
   }
 
+  /*
+    Pass 14. The build stages, as the reference sheet's rail.
+
+    Informational, NOT a wizard: every stage below is on the page at once and
+    nothing is hidden behind a step. Hiding them would change how the builder is
+    operated — and would put the sections an E2E spec drives out of the DOM —
+    for a presentational gain. The rail says where the version is; the cards
+    stay where they are.
+  */
+  const publishable = validation?.publishable === true;
+  const stages: Array<{ label: string; done: boolean; current: boolean }> = [
+    { label: 'Details', done: true, current: false },
+    { label: 'Sections & questions', done: sections.length > 0, current: !frozen && sections.length === 0 },
+    { label: 'Settings', done: sections.length > 0, current: false },
+    { label: 'Preview', done: frozen, current: !frozen && sections.length > 0 && !publishable },
+    { label: 'Publish', done: frozen, current: !frozen && publishable },
+  ];
+
   return (
     <>
       {error ? (
@@ -90,6 +108,18 @@ export function ExamBuilder({
           {error}
         </p>
       ) : null}
+
+      <ol className="stepper" aria-label="Build stages">
+        {stages.map((stage) => (
+          <li
+            key={stage.label}
+            data-done={stage.done && !stage.current ? 'true' : undefined}
+            aria-current={stage.current ? 'step' : undefined}
+          >
+            {stage.label}
+          </li>
+        ))}
+      </ol>
 
       <section className="card">
         <h2>
@@ -112,6 +142,28 @@ export function ExamBuilder({
         )}
 
         <IntegritySummary settings={version.settings} />
+
+        {/*
+          Pass 13. The exam as a QTI 2.1 assessmentTest, for an institution that
+          wants the paper in a portable form. A plain link: the response is the
+          file, and the route authorises it (the package contains the mark
+          scheme) and audits it.
+        */}
+        <p style={{ marginBottom: 0 }}>
+          <a
+            className="btn btn-secondary btn-small"
+            href={`/api/v1/exam-versions/${version.id}/qti-export`}
+            data-testid="qti-export-exam"
+          >
+            Export this version as QTI 2.1
+          </a>{' '}
+          <span className="muted">
+            A zip holding an <code>&lt;assessmentTest&gt;</code> and every question it can draw on.
+            A draw rule becomes a QTI <code>selection</code> over the pool as it stands today.
+            Timing, navigation and integrity settings are this platform&rsquo;s own and are listed
+            in the package&rsquo;s README rather than written into the file.
+          </span>
+        </p>
       </section>
 
       {sections.map((section) => (

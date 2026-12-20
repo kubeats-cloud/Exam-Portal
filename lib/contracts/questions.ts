@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CodingKeyInput, CodingPayloadInput } from './coding';
 import { NonEmptyText, Uuid } from './primitives';
 import { Rubric } from './rubric';
 
@@ -22,6 +23,24 @@ export const QuestionType = z.enum([
   'essay',
   'file_upload',
   'photo_upload',
+  /**
+   * Pass 12 — executed against test cases by an isolated service.
+   *
+   * Listed here because it is a question type like any other to the registry,
+   * the paper and the grader. It is NOT importable from a spreadsheet: a coding
+   * item's tests are multi-line stdin and expected stdout, which do not fit a
+   * cell, so `mapRow()` refuses it by name with that explanation rather than
+   * failing on a missing column. Coding questions are authored in the console.
+   */
+  'coding',
+  /**
+   * Pass 15 — a stem with ordered gaps the candidate types into.
+   *
+   * Auto-marked: each blank's accepted answers live in `answer_key_jsonb` and
+   * are compared after the blank's own normalisation. Importable from a
+   * spreadsheet and from a QTI `textEntryInteraction`, unlike `coding`.
+   */
+  'fill_in_blank',
 ]);
 export type QuestionType = z.infer<typeof QuestionType>;
 
@@ -40,6 +59,8 @@ export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
   essay: 'Essay / descriptive — marked by a person',
   file_upload: 'File answer — marked by a person',
   photo_upload: 'Photo answer — marked by a person',
+  coding: 'Coding — run against test cases',
+  fill_in_blank: 'Fill in the blank — type into the gaps',
 };
 
 /**
@@ -179,6 +200,76 @@ export const PhotoUploadPayload = z.object({
   ...{ media: QuestionMedia.optional() },
 });
 
+/* ---------------------------------------------------------------------------
+ * Pass 15 — fill in the blank
+ * ------------------------------------------------------------------------- */
+
+/**
+ * How one blank compares what was typed with what it accepts.
+ *
+ * Every flag is REQUIRED rather than optional with a default, because the
+ * kindest behaviour (trim, ignore case, collapse spaces) is not what an absent
+ * boolean would give — and a blank that silently became case-sensitive is a
+ * whole cohort losing a mark. The authoring form supplies
+ * `DEFAULT_NORMALIZATION`; nothing has to guess.
+ */
+export const BlankNormalization = z.object({
+  trim: z.boolean(),
+  caseSensitive: z.boolean(),
+  collapseSpaces: z.boolean(),
+});
+
+export const BlankSpec = z.object({
+  id: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .regex(/^[A-Za-z0-9_-]+$/, 'blank id may contain letters, digits, _ and - only'),
+  label: z.string().trim().max(120).optional(),
+  weight: z.number().finite().positive().max(100).default(1),
+  normalization: BlankNormalization,
+});
+
+/**
+ * The candidate-visible half: where the gaps are and how typing is judged.
+ * NOT the accepted answers — those are in the key.
+ */
+export const FillInBlankPayload = z.object({
+  blanks: z.array(BlankSpec).min(1).max(20),
+  ...mediaField,
+});
+
+/**
+ * One blank's accepted answers.
+ *
+ * Goes to `answer_key_jsonb`, the column `authenticated` has no SELECT grant on
+ * (Pass 1) — the same protection the `coding` hidden tests rely on. That is why
+ * `accepted` appears in an authoring schema and in no candidate-facing one.
+ *
+ * `.min(1)` is NOT applied to `accepted`, because a blank may legitimately be
+ * answered by a pattern alone. The engine is what refuses a blank with neither:
+ * a rule about two fields together belongs where both are in view.
+ */
+export const BlankAnswer = z.object({
+  id: z.string().trim().min(1).max(64),
+  accepted: z.array(z.string().trim().min(1).max(200)).max(20),
+  /**
+   * An optional regular-expression alternative.
+   *
+   * Capped here and SCREENED by the engine (`screenBlankPattern`) for the
+   * shapes that backtrack catastrophically — a pattern is run by the worker
+   * while it marks a whole cohort, so a bad one is an availability problem
+   * rather than a disclosure one. Zod bounds the length; the engine judges the
+   * expression.
+   */
+  pattern: z.string().trim().max(200).optional(),
+});
+
+export const FillInBlankKey = z.object({
+  blanks: z.array(BlankAnswer).min(1).max(20),
+});
+
 /**
  * The empty answer key a manually marked type stores.
  *
@@ -286,6 +377,42 @@ export const QuestionDefinitionInput = z.discriminatedUnion('type', [
     stemRich: NonEmptyText,
     payload: PhotoUploadPayload,
     answerKey: NoAnswerKey,
+    defaultMarks: Marks.refine((v) => v > 0, 'marks must be greater than 0'),
+    negativeMarks: z.literal(0).default(0),
+  }),
+  /**
+   * Pass 12 — a coding item.
+   *
+   * The ONLY definition in this union whose answer key is neither a correct
+   * answer nor empty: it holds the HIDDEN TESTS, which go to
+   * `answer_key_jsonb` — the column `authenticated` has no SELECT grant on
+   * (Pass 1). That is why the hidden tests appear in an authoring schema and in
+   * no candidate-facing one: the protection is a missing grant, not a careful
+   * serialiser, and this schema is reached only through an authoring endpoint
+   * behind an authoring role.
+   *
+   * `negativeMarks` is pinned to 0 for the Pass 8 reason: a submission that
+   * passes no tests already scores zero, and there is no wrong-answer event for
+   * a penalty to attach to. The engine refuses it too.
+   */
+  /**
+   * Pass 15. Auto-marked, so `negativeMarks` is a real setting rather than
+   * being pinned to 0: a wrong word in a gap is a wrong-answer event in exactly
+   * the way a wrong option is, and `partial_with_penalty` needs it.
+   */
+  z.object({
+    type: z.literal('fill_in_blank'),
+    stemRich: NonEmptyText,
+    payload: FillInBlankPayload,
+    answerKey: FillInBlankKey,
+    defaultMarks: Marks.refine((v) => v > 0, 'marks must be greater than 0'),
+    negativeMarks: Marks,
+  }),
+  z.object({
+    type: z.literal('coding'),
+    stemRich: NonEmptyText,
+    payload: CodingPayloadInput,
+    answerKey: CodingKeyInput,
     defaultMarks: Marks.refine((v) => v > 0, 'marks must be greater than 0'),
     negativeMarks: z.literal(0).default(0),
   }),

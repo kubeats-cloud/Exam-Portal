@@ -8,7 +8,7 @@ import { scheduleResultsSummary } from '@/lib/services/results';
 import { readScheduleAnalytics } from '@/lib/services/analytics';
 import { ResultsConsole } from './results-console';
 
-export const metadata = { title: 'Results · Exam Portal' };
+export const metadata = { title: 'Results · KU Exam360' };
 export const dynamic = 'force-dynamic';
 
 /**

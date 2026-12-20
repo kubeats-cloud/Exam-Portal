@@ -9,7 +9,7 @@ import { DraftReview } from './draft-review';
 import { DraftWaiting } from './draft-waiting';
 
 export const metadata = {
-  title: 'Review imported questions · Exam Portal',
+  title: 'Review imported questions · KU Exam360',
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';
@@ -64,6 +64,16 @@ export default async function DraftReviewPage({
           {(draft.sourceBytes / 1024).toFixed(0)} KB · uploaded{' '}
           {new Date(draft.createdAt).toLocaleString('en-GB')}
           {draft.notes.pageCount > 0 ? ` · ${draft.notes.pageCount} pages` : ''}
+          {draft.sourceKind === 'qti' && draft.notes.qti ? (
+            <>
+              {' · QTI 2.1 package'}
+              {draft.notes.qti.manifestFound ? ' with a manifest' : ' with no manifest'}
+              {` · ${draft.notes.qti.mapped} question${draft.notes.qti.mapped === 1 ? '' : 's'} read`}
+              {draft.notes.qti.skipped.length > 0
+                ? ` · ${draft.notes.qti.skipped.length} file${draft.notes.qti.skipped.length === 1 ? '' : 's'} skipped`
+                : ''}
+            </>
+          ) : null}
         </p>
       </section>
 

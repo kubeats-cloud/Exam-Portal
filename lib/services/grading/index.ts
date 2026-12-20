@@ -19,6 +19,7 @@ import {
 } from '@/lib/engine';
 import type { Database } from '@/lib/db/types';
 import { doubleMarkingOf } from './manual';
+import { runGradingExecutions, withTestResults } from '../coding';
 
 type Client = SupabaseClient<Database>;
 type Fail = { error: string; status: number; details?: unknown };
@@ -267,6 +268,55 @@ export async function gradeAttemptById(
 
   const inputs = await loadGradingInputs(service, attemptId);
   if ('error' in inputs) return inputs;
+
+  /**
+   * Pass 12. Coding items are EXECUTED before anything is scored.
+   *
+   * A coding item is auto-graded — the marks come from a machine, just not from
+   * this one — so by the time the engine sees it, its response must carry the
+   * per-test verdicts an isolated Judge0 produced. This is the one place in the
+   * grading path that does I/O, and it is the worker's own process, which is
+   * where I/O belongs.
+   *
+   * ## A failed execution REFUSES to mark
+   *
+   * If the execution service is unreachable, or a batch does not settle, this
+   * returns an error and the grading job fails. The attempt stays ungraded, the
+   * job retries, and the backlog sweeper keeps it in view. Scoring the coding
+   * items zero instead would publish a wrong mark that looks exactly like a right
+   * one — and Pass 8 established that the absence of a result row is how this
+   * system says "we do not know the score yet".
+   */
+  const codingItems = inputs.items.filter((item) => item.type === 'coding');
+
+  if (codingItems.length > 0) {
+    const executed = await runGradingExecutions(
+      service,
+      codingItems.map((item) => ({
+        attemptItemId: item.attemptItemId,
+        type: item.type,
+        payload: item.payload,
+        answerKey: item.answerKey,
+        response: item.response,
+      })),
+    );
+
+    if (!executed.ok) {
+      return {
+        error: `Could not run this attempt's code: ${executed.error}`,
+        status: 503,
+      };
+    }
+
+    const byItem = new Map(
+      executed.executions.map((execution) => [execution.attemptItemId, execution.results]),
+    );
+
+    for (const item of inputs.items) {
+      if (item.type !== 'coding') continue;
+      item.response = withTestResults(item.response, byItem.get(item.attemptItemId) ?? []);
+    }
+  }
 
   const graded = gradeAttempt({ items: inputs.items, sections: inputs.sections });
   if (!isOk(graded)) {

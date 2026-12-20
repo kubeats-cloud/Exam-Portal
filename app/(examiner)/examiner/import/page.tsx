@@ -8,7 +8,7 @@ import { listImportDrafts } from '@/lib/services/imports/drafts';
 import { ImportWizard } from './import-wizard';
 import { DocumentUpload } from './document-upload';
 
-export const metadata = { title: 'Import questions · Exam Portal' };
+export const metadata = { title: 'Import questions · KU Exam360' };
 export const dynamic = 'force-dynamic';
 
 export default async function ImportPage() {
@@ -31,11 +31,14 @@ export default async function ImportPage() {
   return (
     <ConsoleShell title="Import questions" profile={profile}>
       <p className="muted">
-        Two routes in, and <strong>both end in a review before anything is written</strong>. The{' '}
-        <strong>XLSX template</strong> is the reliable default: columns are matched by header text,
-        never by position, and nothing imports unless every row is clean. A{' '}
+        Three routes in, and <strong>all of them end in a review before anything is written</strong>
+        . The <strong>XLSX template</strong> is the reliable default: columns are matched by header
+        text, never by position, and nothing imports unless every row is clean. A{' '}
         <strong>PDF or Q&amp;A document</strong> is read in the background into draft questions
-        which you then check one by one — useful when all you have is last year&apos;s paper.
+        which you then check one by one — useful when all you have is last year&apos;s paper. A{' '}
+        <strong>QTI 2.1 content package</strong> comes from another assessment system and carries
+        its own types and answer keys; anything it contains that this platform cannot represent is
+        flagged for you rather than guessed at.
       </p>
 
       <ImportWizard banks={(banks ?? []) as BankRow[]} />
@@ -73,7 +76,9 @@ export default async function ImportPage() {
           <code>correct</code> takes an option letter (<code>A</code>), several for{' '}
           <code>mcq_multi</code> (<code>B,D</code> or <code>BD</code>), <code>TRUE</code>/
           <code>FALSE</code> for <code>true_false</code>, or a number for <code>numeric</code>.
-          Numeric rows also use <code>tolerance</code> and <code>toleranceMode</code>.
+          Numeric rows also use <code>tolerance</code> and <code>toleranceMode</code>. The types a
+          person marks — <code>essay</code>, <code>file_upload</code>, <code>photo_upload</code> —
+          take a stem and a mark and leave <code>correct</code> empty.
         </p>
         <p className="muted" style={{ marginBottom: 0 }}>
           For <code>matching</code>, the option columns are the <strong>targets</strong> and{' '}

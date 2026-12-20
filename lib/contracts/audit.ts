@@ -76,6 +76,17 @@ export const AuditAction = z.enum([
   'question.author',
   'media.upload',
   'media.update',
+  /**
+   * Pass 13 — a QTI 2.1 package left the building.
+   *
+   * Worth its own action rather than being folded into a read: an export puts a
+   * bank's mark schemes into a single file somebody can email, which is a
+   * different fact from "this examiner looked at one answer key" (that is
+   * `question.answer_key_read`, which `get_answer_key()` still writes once per
+   * key inside the same export). One row says what was exported and how much of
+   * it; the N rows beside it say which keys were read to do it.
+   */
+  'qti.export',
 ]);
 export type AuditAction = z.infer<typeof AuditAction>;
 

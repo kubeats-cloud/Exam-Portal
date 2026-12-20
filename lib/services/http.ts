@@ -144,6 +144,59 @@ export function clientIp(request: Request): string | null {
   return normaliseInet(candidate);
 }
 
+/**
+ * The public origin this app is reachable at, most trustworthy source first.
+ *
+ * `APP_BASE_URL` → `x-forwarded-host`/`x-forwarded-proto` → `Host` → the request
+ * URL, with the request URL LAST precisely because it is the one that is wrong in
+ * production: a standalone Node server binds `0.0.0.0`, so `new URL(request.url)`
+ * yields `http://0.0.0.0:3100`.
+ *
+ * Pass 8 learned this from a QR code no phone could open. Pass 11 makes it
+ * load-bearing twice over:
+ *
+ *   * Safe Exam Browser hashes the URL THE BROWSER REQUESTED, so a gate that
+ *     verified against the socket's idea of the URL would refuse every correctly
+ *     configured client. This is the single most likely cause of "SEB refuses
+ *     everybody" in a new deployment.
+ *   * the OIDC `redirect_uri` must match what is registered with the identity
+ *     provider, byte for byte.
+ *
+ * Trusting a forwarded or Host header is a smaller risk than it looks for the
+ * capture link (the request comes from the candidate's own session), and a larger
+ * one here — so a deployment that enforces SEB or uses SSO sets `APP_BASE_URL`
+ * and the chain never reaches a header. The verification document says so in as
+ * many words.
+ */
+export function publicOrigin(request: Request): string {
+  const configured = (process.env.APP_BASE_URL ?? '').trim();
+  if (configured !== '') return configured.replace(/\/+$/, '');
+
+  const forwardedHost = request.headers.get('x-forwarded-host');
+  const host = forwardedHost ?? request.headers.get('host');
+
+  if (host && host.trim() !== '') {
+    const proto =
+      request.headers.get('x-forwarded-proto') ??
+      new URL(request.url).protocol.replace(':', '');
+    return `${proto}://${host}`;
+  }
+
+  return new URL(request.url).origin;
+}
+
+/**
+ * The absolute URL the browser asked for — origin from the chain above, path and
+ * query from the request itself.
+ *
+ * This is the string Safe Exam Browser hashed, and the string this server must
+ * hash to match it.
+ */
+export function publicRequestUrl(request: Request): string {
+  const url = new URL(request.url);
+  return `${publicOrigin(request)}${url.pathname}${url.search}`;
+}
+
 /** An IPv4 or IPv6 literal, or null. Strips the `[...]` and `%zone` forms. */
 export function normaliseInet(value: string | null | undefined): string | null {
   if (!value) return null;

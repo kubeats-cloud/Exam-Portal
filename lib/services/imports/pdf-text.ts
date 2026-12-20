@@ -1,6 +1,7 @@
 import 'server-only';
 
-import { MAX_PDF_BYTES, MAX_PDF_PAGES, type ImportIssue } from '@/lib/contracts';
+import { MAX_PDF_BYTES, MAX_PDF_PAGES, type DocumentSourceKind, type ImportIssue } from '@/lib/contracts';
+import { sniffQti } from './qti-package';
 import { linesFromItems, linesFromText, type SourceLine, type TextItem } from './pdf-structure';
 
 /**
@@ -142,15 +143,22 @@ export function validateDocumentUpload(file: {
     );
   }
 
-  if (!namedPdf && !namedText && !looksPdf) {
-    issues.push(issue(`"${file.name}" is not a .pdf or .txt file`));
+  // Pass 13 — a QTI 2.1 content package (a zip) or a single assessmentItem XML.
+  // Decided from the BYTES, like everything else here: a browser's content type
+  // for a .zip is whatever the operating system told it.
+  if (!namedPdf && !namedText && !looksPdf && !sniffQti(file)) {
+    issues.push(issue(`"${file.name}" is not a .pdf, .txt, .zip (QTI package) or .xml file`));
   }
 
   return issues;
 }
 
-export function documentKindOf(file: { name: string; bytes: Uint8Array }): 'pdf' | 'text' {
-  return sniffPdf(file.bytes) ? 'pdf' : 'text';
+export function documentKindOf(file: { name: string; bytes: Uint8Array }): DocumentSourceKind {
+  if (sniffPdf(file.bytes)) return 'pdf';
+  // A zip, or an XML file: both are read by the QTI reader, which says so
+  // clearly when the contents turn out not to be QTI at all.
+  if (sniffQti(file)) return 'qti';
+  return 'text';
 }
 
 /**

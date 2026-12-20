@@ -34,6 +34,13 @@ export const SAMPLE_HEADERS = [
   // Pass 7
   'prompts',
   'stemImage',
+  // Pass 15 — fill in the blank
+  'blankLabels',
+  'blankWeights',
+  'blankCase',
+  'blankTrim',
+  'blankSpaces',
+  'blankPatterns',
   'section',
   'tags',
   'difficulty',

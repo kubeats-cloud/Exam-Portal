@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { IntegrityView } from '@/lib/contracts';
 import type { IntegrityWarning } from './use-integrity';
+import { ExamBrandBar } from '@/app/_components/brand';
 
 /**
  * The candidate-facing side of T1 integrity.
@@ -117,6 +118,7 @@ export function SuspendedScreen({
 }) {
   return (
     <main className="shell" style={{ maxWidth: '36rem' }} data-testid="suspended-screen">
+      <ExamBrandBar />
       <div className="topbar">
         <h1 style={{ color: 'var(--danger)' }}>Exam suspended</h1>
       </div>
@@ -172,6 +174,7 @@ export function SuspendedScreen({
 export function SupersededScreen() {
   return (
     <main className="shell" style={{ maxWidth: '34rem' }} data-testid="superseded-screen">
+      <ExamBrandBar />
       <div className="topbar">
         <h1>This exam is open somewhere else</h1>
       </div>

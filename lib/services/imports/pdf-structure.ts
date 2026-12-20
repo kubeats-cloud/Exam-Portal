@@ -460,12 +460,20 @@ function toDraftRow(
     // that tells them a figure is there to go and look at.
     prompts: '',
     stemImage: '',
+    // Pass 13 added these columns for the QTI source, which states a tolerance
+    // explicitly. A document does not, and guessing one would quietly change
+    // what counts as a correct answer — so the parser leaves them empty.
+    tolerance: '',
+    toleranceMode: '',
+    unit: '',
     tags: '',
     difficulty: '',
     externalRef: '',
     flags: ordered,
     confidence: confidenceOf(ordered, stem, options.length),
     reviewed: false,
+    notes: [],
+    excluded: false,
   };
 }
 

@@ -9,7 +9,7 @@ import { ConsoleShell } from '@/app/_components/console-shell';
 import { CapturePanel } from './capture-panel';
 
 export const metadata = {
-  title: 'Identity check · Exam Portal',
+  title: 'Identity check · KU Exam360',
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';

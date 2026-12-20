@@ -1,7 +1,13 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 import { config as loadEnv } from 'dotenv';
-import { FIXTURE_FILE, MAILBOX_DIR, WORKER_PID_FILE } from './global-setup';
+import {
+  FIXTURE_FILE,
+  MAILBOX_DIR,
+  MOCK_IDP_PID_FILE,
+  MOCK_JUDGE0_PID_FILE,
+  WORKER_PID_FILE,
+} from './global-setup';
 
 loadEnv({ path: ['.env.local', '.env'], quiet: true });
 
@@ -16,6 +22,28 @@ export default async function globalTeardown() {
       // Already gone; nothing to do.
     }
     rmSync(WORKER_PID_FILE, { force: true });
+  }
+
+  // --- the mock identity provider (Pass 11) ---------------------------------
+  if (existsSync(MOCK_IDP_PID_FILE)) {
+    const pid = Number(readFileSync(MOCK_IDP_PID_FILE, 'utf8').trim());
+    try {
+      process.kill(pid, 'SIGTERM');
+    } catch {
+      // Already gone.
+    }
+    rmSync(MOCK_IDP_PID_FILE, { force: true });
+  }
+
+  // --- the code execution stand-in (Pass 12) --------------------------------
+  if (existsSync(MOCK_JUDGE0_PID_FILE)) {
+    const pid = Number(readFileSync(MOCK_JUDGE0_PID_FILE, 'utf8').trim());
+    try {
+      process.kill(pid, 'SIGTERM');
+    } catch {
+      // Already gone.
+    }
+    rmSync(MOCK_JUDGE0_PID_FILE, { force: true });
   }
 
   // On Windows the npm wrapper leaves the tsx child behind.

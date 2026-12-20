@@ -6,7 +6,7 @@ import { loadAttemptState } from '@/lib/services/attempts';
 import { ExamRunner } from './runner';
 
 export const metadata = {
-  title: 'Exam · Exam Portal',
+  title: 'Exam · KU Exam360',
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';

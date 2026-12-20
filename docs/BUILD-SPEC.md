@@ -175,10 +175,13 @@ interface QuestionTypeHandler {
   toCandidatePayload(version): CandidateView  // strips answer key, applies option_order
   validateResponse(value): Result            // shape/range check
   grade(value, answerKey, policy, payload?): number  // pure scoring; numeric reads tolerance from payload, not the key
+  toQtiExport?(version): Result              // Pass 13, OPTIONAL: the QTI 2.1 fragment for this type
 }
 ```
 
 MVP handlers: `mcq_single`, `mcq_multi` (policies: all-or-nothing / partial / partial-with-penalty), `true_false` (mcq_single variant), `numeric` (absolute/relative tolerance; on-screen keypad). All grading is pure and unit-tested against a table of cases.
+
+`toQtiExport` is optional because a type QTI 2.1 cannot express must be REPORTED as unexportable with the format's own reason, never approximated into a different question — `coding` is that case.
 
 **Images in questions** are content, not a separate type: any stem or option can carry an image (stored as `media_assets`, served via signed URLs, alt-text required at authoring). Available across types. A distinct **photo-answer** type where the *student* supplies an image is a later type — see §15.2.
 
@@ -188,9 +191,9 @@ MVP handlers: `mcq_single`, `mcq_multi` (policies: all-or-nothing / partial / pa
 
 **Path 1 — XLSX template (reliable default; reuse the KUbeats xlsx-reader approach):** columns `type, stem, optionA..D, correct, marks, negative, section, tags, difficulty`. Upload → **dry-run preview** (row-by-row validation, errors flagged) → confirm → import. Nothing imports on error. **Commit is atomic:** all rows are written in one server-side transaction via a **batch RPC taking JSONB** (supabase-js can't do multi-statement transactions, and a partial import must be impossible) — same shape as the KUbeats `replace_leads` RPC, qualified DML only.
 
-**Path 2 — PDF / Q-A document:** upload → text extract → assisted structuring into draft questions → **mandatory review/edit screen** (admin confirms stem, options, answer key) → publish. **Never auto-publish.** Pick the data by header/pattern, not position (KUbeats sheet-picker lesson).
+**Path 2 — PDF / Q-A document (and, since Pass 13, a QTI 2.1 content package):** upload → text extract → assisted structuring into draft questions → **mandatory review/edit screen** (admin confirms stem, options, answer key) → publish. **Never auto-publish.** Pick the data by header/pattern, not position (KUbeats sheet-picker lesson).
 
-Both write **versioned** questions into the bank.
+All of them write **versioned** questions into the bank, through one commit.
 
 ---
 
@@ -219,6 +222,7 @@ Objective items auto-graded on finalize. Delivered three ways per **release poli
 - **Student:** `GET /me/exams`, `POST /attempts/:id/start`, `GET /attempts/:id/paper`, `PUT /attempts/:id/responses/:itemId`, `POST /attempts/:id/heartbeat`, `POST /attempts/:id/submit`
 - **Invigilation:** `GET /schedules/:id/live` (WS), `POST /attempts/:id/{pause|resume|extend|reopen|unlock}`
 - **Grading/results:** `GET /grading/queue`, `PUT /grades/:itemId`, `POST /schedules/:id/release-results`, `GET /analytics/...`
+- **Interchange (Pass 13):** `POST /imports/drafts` accepts a QTI 2.1 package as well as a document; `GET /banks/:bankId/qti-export`, `GET /exam-versions/:versionId/qti-export` return a content package. Both exports contain answer keys and are role-gated and audited accordingly.
 
 ---
 
@@ -247,7 +251,7 @@ Each pass: build → `typecheck && lint && test && build` green → verify behav
 - **Pass 4 — Grading + results.** Auto-grade worker; results on-screen/portal/email; release policy; basic analytics. *Exit: a full pilot exam end-to-end with emailed results.*
 - **Pass 5 — Integrity + PDF import.** T0/T1 integrity (randomization, fullscreen + tab-switch logging, single session, account+IP rate limit); invigilator live actions; PDF-assisted import with review screen. *Exit: a supervised pilot with the invigilator dashboard.*
 
-**Status:** Passes 0–9 complete and verified. Pass 5 shipped the T1 integrity work (PDF import split to Pass 6); Passes 6–9 then delivered PDF-assisted import, the remaining question types and media, manual grading with the written/uploaded/photographed answer types, and §15.1's proctoring with identity capture. Each has a verification document in `docs/`.
+**Status:** Passes 0–13 complete and verified — every FEATURE pass in this build order is built. Pass 5 shipped the T1 integrity work (PDF import split to Pass 6); Passes 6–13 then delivered PDF-assisted import, the remaining question types and media, manual grading with the written/uploaded/photographed answer types, §15.1's proctoring with identity capture, the navigation/timing `ExamMode` strategies, SEB lockdown with institutional SSO, coding questions on an isolated Judge0, and QTI 2.1 import/export. Each has a verification document in `docs/`.
 
 **Remaining build sequence — all confirmed client requirements, built before deployment.** Strategy: **finish ALL building (code, UI, question types, every feature) first; deployment + API keys are the LAST step.** Nearly everything below builds and tests fully locally with no external credentials; the only parts needing a key/config are email prod keys (code already done behind a local catcher), SSO (the university's IdP details), and the hosting/proxy — all of which land in the deployment step.
 
@@ -255,12 +259,13 @@ Each pass: build → `typecheck && lint && test && build` green → verify behav
 - **Pass 7 — More question types + media:** matching/ordering, file-upload, and image authoring in stems/options.
 - **Pass 8 — Manual grading + written answers:** grader queue (rubrics, blind/double marking) + essay/descriptive + the **photo-answer** type (file / camera / QR-to-phone), all sharing the manual-grading queue.
 - ~~**Pass 9 — Proctoring (§15.1):** start-of-exam ID-card + webcam capture, and live snapshot proctoring (switchable, consent-gated).~~ **Complete** — see `docs/PASS-9-VERIFICATION.md`.
-- **Pass 10 — Navigation modes:** per-section timing, linear and sectional-lock `ExamMode` strategies.
-- **Pass 11 — High-stakes access:** SEB lockdown (server-side key verification) + SSO (OIDC/SAML; final IdP wiring at deploy).
-- **Pass 12 — Coding questions:** Judge0 as an isolated service (local container for dev).
-- **Pass 13 — QTI 2.1 import/export.**
-- **Pass 14 — UI/UX design pass:** full visual design, branding, student-friendly polish, responsive — after the feature passes, before the security pass and deploy.
-- **Security-hardening pass — the gate before deploy.** Systematic audit of every function's callability (named + PUBLIC + default grants) and every `SECURITY DEFINER` guard, the account+IP + trusted-proxy paths, and answer-key confidentiality across the whole surface.
+- ~~**Pass 10 — Navigation modes:** per-section timing, linear and sectional-lock `ExamMode` strategies.~~ **Complete** — see `docs/PASS-10-VERIFICATION.md`.
+- ~~**Pass 11 — High-stakes access:** SEB lockdown (server-side key verification) + SSO (OIDC/SAML; final IdP wiring at deploy).~~ **Complete** — see `docs/PASS-11-VERIFICATION.md`. OIDC is built and tested against a mock provider; SAML and LDAP are adapters behind the same identity-mapping layer.
+- ~~**Pass 12 — Coding questions:** Judge0 as an isolated service (local container for dev).~~ **Complete** — see `docs/PASS-12-VERIFICATION.md`. The engine scores per-test results; Judge0 runs unmodified on its own network with no published port, reached only from the server. Running the real image is a deployment-step check (§7 of that document).
+- ~~**Pass 13 — QTI 2.1 import/export.**~~ **Complete** — see `docs/PASS-13-VERIFICATION.md`. A QTI 2.1 content package is a third SOURCE for the §8 review-and-commit pipeline, not a third path: it is staged, parsed in the worker, reviewed question by question and committed by the same atomic RPC as a spreadsheet. The XML reader implements no DTD subsystem, so XXE and entity-expansion attacks are refused rather than disabled. Each question type exports itself; `coding` has no QTI 2.1 equivalent and is reported as such rather than approximated.
+- ~~**Pass 14 — UI/UX design pass:** full visual design, branding, student-friendly polish, responsive.~~ **Complete** — see `docs/PASS-14-VERIFICATION.md` and the design system in `docs/UIUX-DESIGN-BRIEF.md`. A two-layer token system (Karnavati `--ku-*` primitives behind unchanged semantic aliases) re-skins every surface from one stylesheet, so no behavioural test moved; branding is three swappable asset slots plus the tokens. LIGHT THEME ONLY. The runner stays calm and focus-first with the A−/A/A+ control §10 asks for and a five-state palette carrying colour, silhouette AND glyph; the consoles carry the brand. **Caveat:** the integration and E2E suites could not be run (Docker unavailable on the build machine) — typecheck, lint, the 1987 unit/engine tests and the build are green, and §2.2 of the verification records the selector audit done in their place.
+- ~~**Pass 15 — Fill-in-the-blank question type.**~~ **Complete** — see `docs/PASS-15-VERIFICATION.md`. The one type the Pass 14 design showed and no pass had built; the engine now has ELEVEN. A stem carrying `[[1]]`, `[[2]]` … markers, per-blank accepted answers with trim / case / collapse-spaces normalisation and an optional regular-expression alternative, scored all-or-nothing or by weighted fraction through the same `scoreFromCredit()` matching and ordering share. The accepted answers live in `answer_key_jsonb`, so Pass 1's missing-GRANT protection applies unchanged. Imports from a spreadsheet and from a QTI `textEntryInteraction`; exports single-gap items and REFUSES multi-gap ones with the format's reason. Migration `0017` widens one CHECK constraint and adds no function, so there is no new anonymous surface.
+- ~~**Security-hardening pass — the gate before deploy.**~~ **Complete** — see `docs/SECURITY-VERIFICATION.md`, which carries the ASVS 4.0.3 Level 2 checklist, all 11 findings with their fixes, the accepted risks, and the 13-item manual pre-deploy list. Audited live against the database and the code, not against the migration text: 161 functions, 133 SECURITY DEFINER, 43 tables, 102 policies, 84 routes. Headline fixes: a nonce + `strict-dynamic` CSP replacing `script-src 'unsafe-inline'`; staff TOTP enabled and enforced; migration `0018` closing the `app` schema's never-revoked PUBLIC EXECUTE grants and revoking the default so it cannot come back. `anon` now reaches 0 functions and 0 tables in both schemas, proven by an exhaustive live probe that was itself proven load-bearing by rolling the migration back and watching it go red.
 - **Deployment (last):** repo → commit → push → CI → hosting (app + worker + Redis + Supabase exam-window compute) behind a reverse proxy that absorbs the connection backlog **and** overwrites `x-forwarded-for`; email prod keys; SSO IdP; domain; automated tested backups; audited retention/erasure path.
 
 The client's full requested list is detailed in §15; each ships as a plugin/strategy with no change to the core engine.

@@ -21,6 +21,7 @@ import {
   validateQuestionMedia,
   withMedia,
 } from './shared';
+import { orderingQtiExport } from './qti-fragments';
 
 /**
  * ordering — put a set of items into the correct sequence.
@@ -332,4 +333,5 @@ export const orderingHandler: QuestionTypeHandler<
     toOrderingCandidatePayload(version, presentation),
   validateResponse: validateOrderingResponse,
   grade: gradeOrdering,
+  toQtiExport: (version) => orderingQtiExport(version),
 };

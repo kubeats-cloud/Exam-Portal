@@ -247,3 +247,64 @@ jobs:
           tags: exam-portal-worker:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # ---------------------------------------------------------------------------
+  # The security gate (security-hardening pass).
+  #
+  # Three checks that need the network or a scanner binary, which is why they
+  # live in CI rather than in `npm run verify`:
+  #
+  #   * dependency advisories — the gate that chose @e965/xlsx over `xlsx` and
+  #     unpdf over pdf-parse in the first place (Pass 1, Pass 6);
+  #   * SAST over the whole tree;
+  #   * a secret scan over the FULL history, not just the working tree — a key
+  #     committed and then deleted is still a leaked key.
+  #
+  # `continue-on-error` appears nowhere below on purpose. A security job that is
+  # allowed to fail is a badge, not a gate.
+  # ---------------------------------------------------------------------------
+  security:
+    name: audit · SAST · secret scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: a secret scan that sees only the tip cannot find the
+          # commit that added a key and the commit that removed it.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      # High and critical fail the build. Moderate and low are reported and
+      # triaged in docs/SECURITY-VERIFICATION.md rather than blocking an exam
+      # deployment on a transitive dev-only advisory.
+      - name: Dependency advisories (high and above)
+        run: npm audit --audit-level=high
+
+      - name: Dependency advisories (full report, informational)
+        if: always()
+        run: npm audit || true
+
+      - name: SAST (Semgrep)
+        uses: semgrep/semgrep-action@v1
+        with:
+          config: >-
+            p/typescript
+            p/javascript
+            p/nodejs
+            p/react
+            p/secrets
+            p/owasp-top-ten
+
+      - name: Secret scan over the full history
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -126,7 +126,7 @@ export function LiveBoard({
 
       <section className="card">
         <h2>{board.examTitle || 'Exam'}</h2>
-        <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+        <div className="tiles">
           <Stat label="Candidates" value={counts.total} />
           <Stat label="Sitting" value={counts.inProgress} />
           <Stat label="Not started" value={counts.notStarted} />
@@ -616,12 +616,18 @@ function Stat({
   value: number;
   tone?: string | undefined;
 }) {
+  /*
+    Pass 14. The shared `.tile` from the design system, keeping the caller's
+    `tone` as an inline colour override — the three callers pass CSS variables
+    (`var(--ok)`, `var(--danger)`), which are now KU values, so the tones moved
+    with the palette without any caller changing.
+  */
   return (
-    <div style={{ minWidth: '7rem' }}>
-      <div className="muted" style={{ fontSize: '0.85rem' }}>
-        {label}
-      </div>
-      <div style={{ fontSize: '1.5rem', fontWeight: 700, color: tone ?? 'inherit' }}>{value}</div>
+    <div className="tile">
+      <span className="tile-label">{label}</span>
+      <span className="tile-value" style={tone ? { color: tone } : undefined}>
+        {value}
+      </span>
     </div>
   );
 }

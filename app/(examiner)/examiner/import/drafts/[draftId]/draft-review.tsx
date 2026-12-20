@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   DRAFT_FLAG_LABELS,
+  isManualType,
   QUESTION_TYPE_LABELS,
   type DraftFlag,
   type DraftQuestionRow,
@@ -12,6 +13,7 @@ import {
   type ImportIssue,
   type QuestionType,
 } from '@/lib/contracts';
+import { blankMarkersIn } from '@/lib/engine';
 import { QuestionView } from '@/app/_components/question-view';
 
 /**
@@ -86,11 +88,24 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
   const outstanding = useMemo(() => {
     const out = new Map<number, string[]>();
     for (const row of rows) {
+      // An excluded row is not coming in, so it has nothing outstanding. That is
+      // the whole point of excluding it: an all-or-nothing import must have an
+      // answer for "this one question cannot be represented".
+      if (row.excluded) continue;
+
       const problems: string[] = [];
       if (row.stem.trim() === '') problems.push('the question text is empty');
+
+      // A manually marked type (essay, file, photo) has no options and no answer
+      // key by design — asking for them would block every QTI package that
+      // carries an extended-text question.
+      const manual = isManualType(row.type);
+      const needsOptions = !manual && row.type !== 'numeric';
       const filled = row.options.filter((option) => option.trim() !== '');
-      if (row.type !== 'numeric' && filled.length < 2) problems.push('needs at least two options');
-      if (row.correct.trim() === '') problems.push('needs an answer');
+
+      if (needsOptions && filled.length < 2) problems.push('needs at least two options');
+      if (!manual && row.correct.trim() === '') problems.push('needs an answer');
+
       const serverIssues = issues[row.ordinal] ?? [];
       if (problems.length > 0 || serverIssues.length > 0) {
         out.set(row.ordinal, [...problems, ...serverIssues.map((issue) => issue.message)]);
@@ -100,9 +115,11 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
   }, [rows, issues]);
 
   const flaggedCount = rows.filter(
-    (row) => row.flags.length > 0 || outstanding.has(row.ordinal),
+    (row) => !row.excluded && (row.flags.length > 0 || outstanding.has(row.ordinal)),
   ).length;
-  const blocked = outstanding.size > 0;
+  const excludedCount = rows.filter((row) => row.excluded).length;
+  const incomingCount = rows.length - excludedCount;
+  const blocked = outstanding.size > 0 || incomingCount === 0;
 
   const visible = onlyFlagged
     ? rows.filter((row) => row.flags.length > 0 || outstanding.has(row.ordinal))
@@ -197,7 +214,14 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
 
         <p>
           The document was read into <strong>{rows.length}</strong> draft question
-          {rows.length === 1 ? '' : 's'}.{' '}
+          {rows.length === 1 ? '' : 's'}
+          {excludedCount > 0 ? (
+            <>
+              , <strong data-testid="excluded-count">{excludedCount}</strong> of which you have
+              excluded
+            </>
+          ) : null}
+          .{' '}
           {flaggedCount > 0 ? (
             <>
               <strong data-testid="flagged-count">{flaggedCount}</strong> need
@@ -262,13 +286,24 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
 
         {blocked ? (
           <p className="alert" role="status" data-testid="commit-blocked">
-            <strong>{outstanding.size}</strong> question{outstanding.size === 1 ? '' : 's'} still
-            need{outstanding.size === 1 ? 's' : ''} attention. Nothing can be imported until every
-            question has text, at least two options and an answer — an import is all-or-nothing.
+            {incomingCount === 0 ? (
+              <>
+                Every question here is excluded, so there is nothing to import. Bring one back in,
+                or discard this import.
+              </>
+            ) : (
+              <>
+                <strong>{outstanding.size}</strong> question{outstanding.size === 1 ? '' : 's'}{' '}
+                still need{outstanding.size === 1 ? 's' : ''} attention. Nothing can be imported
+                until every question that is coming in is complete — an import is all-or-nothing.
+                A question this platform cannot represent can be excluded instead.
+              </>
+            )}
           </p>
         ) : (
           <p>
-            All <strong>{rows.length}</strong> questions are complete. Confirming adds them to{' '}
+            All <strong>{incomingCount}</strong> question{incomingCount === 1 ? '' : 's'} coming in
+            are complete. Confirming adds them to{' '}
             <strong>{draft.bankName ?? 'the bank'}</strong> as versioned questions, in one
             transaction — if any single one fails, none of them is written.
           </p>
@@ -278,7 +313,7 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
             <p>
               <strong>
-                Add {rows.length} question{rows.length === 1 ? '' : 's'} to{' '}
+                Add {incomingCount} question{incomingCount === 1 ? '' : 's'} to{' '}
                 {draft.bankName ?? 'the bank'}?
               </strong>{' '}
               You have read and confirmed each question above, including its answer key.
@@ -368,20 +403,46 @@ function DraftQuestionCard({
     .filter((text) => text !== '')
     .map((text, index) => ({ id: `P${index + 1}`, text }));
 
+  const manual = isManualType(row.type);
+
   const preview = {
     attemptItemId: `draft-${row.ordinal}`,
     position: row.ordinal,
     sectionId: null,
     type: row.type,
     stemRich: row.stem || '(no question text)',
-    payload:
-      row.type === 'numeric'
-        ? { tolerance: { mode: 'absolute', value: 0 } }
-        : row.type === 'matching'
-          ? { prompts: promptList, targets: filled }
-          : row.type === 'ordering'
-            ? { items: filled }
-            : { options: filled },
+    payload: manual
+      ? {}
+      : row.type === 'numeric'
+        ? {
+            tolerance: {
+              mode: row.toleranceMode === 'relative' ? 'relative' : 'absolute',
+              value: Number(row.tolerance) > 0 ? Number(row.tolerance) : 0,
+            },
+            ...(row.unit === '' ? {} : { unit: row.unit }),
+          }
+        : row.type === 'fill_in_blank'
+          ? {
+              /*
+                Pass 15. The gaps come from the STEM's markers, so the preview
+                follows the reviewer's keystrokes: adding `[[2]]` to the
+                sentence makes a second box appear immediately, which is how a
+                reviewer checks that a QTI import put the gap in the right
+                place. The normalisation shown is the import's default — the
+                draft template carries no per-gap settings, and the question
+                bank is where they are changed after importing.
+              */
+              blanks: blankMarkersIn(row.stem).map((index) => ({
+                id: `B${index}`,
+                weight: 1,
+                normalization: { trim: true, caseSensitive: false, collapseSpaces: true },
+              })),
+            }
+          : row.type === 'matching'
+            ? { prompts: promptList, targets: filled }
+            : row.type === 'ordering'
+              ? { items: filled }
+              : { options: filled },
     maxMarks: Number(row.marks) > 0 ? Number(row.marks) : 1,
     negativeMarks: Number(row.negative) > 0 ? Number(row.negative) : 0,
   };
@@ -394,9 +455,13 @@ function DraftQuestionCard({
   return (
     <section
       className="card"
-      style={{ borderColor: problems.length > 0 ? 'var(--warn)' : undefined }}
+      style={{
+        borderColor: row.excluded ? undefined : problems.length > 0 ? 'var(--warn)' : undefined,
+        opacity: row.excluded ? 0.55 : undefined,
+      }}
       data-testid={`draft-row-${row.ordinal}`}
       data-flagged={problems.length > 0}
+      data-excluded={row.excluded}
     >
       <div
         style={{
@@ -433,7 +498,43 @@ function DraftQuestionCard({
         </span>
       </div>
 
-      {problems.length > 0 ? (
+      {/*
+        Pass 13. What the importer could and could not carry across, in
+        sentences. A flag is a category ("unsupported interaction"); this is the
+        fact ("this item is a hotspot question — the candidate clicks a region of
+        an image"), which is what a reviewer can actually act on.
+      */}
+      {row.notes.length > 0 ? (
+        <ul
+          className="alert"
+          style={{ listStyle: 'disc', paddingLeft: '2rem', borderColor: 'var(--border)' }}
+          data-testid={`notes-${row.ordinal}`}
+        >
+          {row.notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      ) : null}
+
+      <label
+        style={{
+          display: 'inline-flex',
+          gap: '0.4rem',
+          alignItems: 'center',
+          marginBottom: '0.75rem',
+        }}
+      >
+        <input
+          type="checkbox"
+          checked={row.excluded}
+          onChange={(event) => onChange({ excluded: event.target.checked })}
+          style={{ width: 'auto', minHeight: 'auto' }}
+          data-testid={`exclude-${row.ordinal}`}
+        />
+        Leave this question out of the import
+      </label>
+
+      {!row.excluded && problems.length > 0 ? (
         <ul className="alert" style={{ listStyle: 'disc', paddingLeft: '2rem' }} role="status">
           {problems.map((problem) => (
             <li key={problem}>{problem}</li>
@@ -544,7 +645,7 @@ function DraftQuestionCard({
             />
           </label>
 
-          {row.type !== 'numeric'
+          {row.type !== 'numeric' && !manual
             ? LETTERS.slice(0, Math.max(4, row.options.length)).map((letter, index) => (
                 <label className="field" key={letter} htmlFor={`option-${row.ordinal}-${letter}`}>
                   <span>
@@ -571,6 +672,12 @@ function DraftQuestionCard({
               ))
             : null}
 
+          {manual ? (
+            <p className="muted">
+              This question is marked by a person, so it has no answer key. It goes to the grading
+              queue when a candidate answers it.
+            </p>
+          ) : (
           <fieldset
             className="field"
             style={{ border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '0.75rem' }}
@@ -638,6 +745,63 @@ function DraftQuestionCard({
               </div>
             )}
           </fieldset>
+          )}
+
+          {/*
+            Pass 13. A QTI numeric item declares its tolerance explicitly, so the
+            import carries one — and a reviewer has to be able to see and change
+            it, or an imported question would silently mark to a precision nobody
+            on this side had read.
+          */}
+          {row.type === 'numeric' ? (
+            <div
+              style={{
+                display: 'grid',
+                gap: '1rem',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(10rem, 1fr))',
+              }}
+            >
+              <label className="field" htmlFor={`tolerance-${row.ordinal}`}>
+                <span>Tolerance (± )</span>
+                <input
+                  id={`tolerance-${row.ordinal}`}
+                  type="text"
+                  inputMode="decimal"
+                  value={row.tolerance}
+                  placeholder="0"
+                  onChange={(event) => onChange({ tolerance: event.target.value })}
+                  data-testid={`tolerance-${row.ordinal}`}
+                />
+              </label>
+
+              <label className="field" htmlFor={`tolerance-mode-${row.ordinal}`}>
+                <span>Tolerance mode</span>
+                <select
+                  id={`tolerance-mode-${row.ordinal}`}
+                  className="btn btn-secondary"
+                  style={{ width: '100%', textAlign: 'left' }}
+                  value={row.toleranceMode === 'relative' ? 'relative' : 'absolute'}
+                  onChange={(event) => onChange({ toleranceMode: event.target.value })}
+                  data-testid={`tolerance-mode-${row.ordinal}`}
+                >
+                  <option value="absolute">Absolute</option>
+                  <option value="relative">Relative (fraction of the answer)</option>
+                </select>
+              </label>
+
+              <label className="field" htmlFor={`unit-${row.ordinal}`}>
+                <span>Unit (display only)</span>
+                <input
+                  id={`unit-${row.ordinal}`}
+                  type="text"
+                  value={row.unit}
+                  placeholder="m/s2"
+                  onChange={(event) => onChange({ unit: event.target.value })}
+                  data-testid={`unit-${row.ordinal}`}
+                />
+              </label>
+            </div>
+          ) : null}
 
           <div
             style={{

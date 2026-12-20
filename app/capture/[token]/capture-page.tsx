@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { CaptureSessionView } from '@/lib/contracts';
+import { ExamBrandBar } from '@/app/_components/brand';
 
 /**
  * The phone's side of the QR hand-off (§15.2 method 3).
@@ -65,6 +66,7 @@ export function CapturePage({
   if (done) {
     return (
       <main className="shell capture-shell" data-testid="capture-done">
+      <ExamBrandBar />
         <h1>Photo added</h1>
         <p className="alert" role="status" style={{ borderColor: 'var(--ok)' }}>
           Your photo is attached to question {session.questionPosition}.
@@ -84,6 +86,7 @@ export function CapturePage({
 
   return (
     <main className="shell capture-shell" data-testid="capture-page">
+      <ExamBrandBar />
       <h1>Question {session.questionPosition}</h1>
       <p className="muted">
         Take a photo of your answer. It goes straight to your exam — you do not need to sign in on

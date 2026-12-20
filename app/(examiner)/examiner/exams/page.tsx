@@ -4,7 +4,7 @@ import { ConsoleShell } from '@/app/_components/console-shell';
 import { createClient } from '@/lib/db/server';
 import { CreateExamForm } from './create-exam-form';
 
-export const metadata = { title: 'Exams · Exam Portal' };
+export const metadata = { title: 'Exams · KU Exam360' };
 export const dynamic = 'force-dynamic';
 
 export default async function ExamsPage() {

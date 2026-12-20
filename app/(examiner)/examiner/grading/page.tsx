@@ -5,7 +5,7 @@ import { createClient } from '@/lib/db/server';
 import { QUESTION_TYPE_LABELS, type QuestionType } from '@/lib/contracts';
 import { listGradingQueue } from '@/lib/services/grading';
 
-export const metadata = { title: 'Marking · Exam Portal' };
+export const metadata = { title: 'Marking · KU Exam360' };
 export const dynamic = 'force-dynamic';
 
 /**
@@ -40,11 +40,35 @@ export default async function GradingQueuePage() {
   const disputed = rows.filter((row) => row.status === 'disputed');
 
   return (
-    <ConsoleShell title="Marking" profile={profile}>
-      <p className="muted">
-        Questions a person must mark. You are not shown whose work it is — marking here is blind
-        unless an exam has switched that off.
-      </p>
+    <ConsoleShell
+      title="Marking"
+      subtitle="Questions a person must mark. You are not shown whose work it is — marking here is blind unless an exam has switched that off."
+      profile={profile}
+    >
+      {/* Counted from the rows already loaded — no second query for a tile. */}
+      <div className="tiles">
+        <div className="tile" data-tone="accent">
+          <span className="tile-icon" aria-hidden="true">
+            ✍
+          </span>
+          <span className="tile-value">{waiting.length}</span>
+          <span className="tile-label">Waiting to be marked</span>
+        </div>
+        <div className="tile" data-tone={disputed.length > 0 ? 'warn' : undefined}>
+          <span className="tile-icon" aria-hidden="true">
+            ⚖
+          </span>
+          <span className="tile-value">{disputed.length}</span>
+          <span className="tile-label">Disputed</span>
+        </div>
+        <div className="tile" data-tone="ok">
+          <span className="tile-icon" aria-hidden="true">
+            ✓
+          </span>
+          <span className="tile-value">{rows.length - waiting.length}</span>
+          <span className="tile-label">Marked</span>
+        </div>
+      </div>
 
       {'error' in outcome ? (
         <p className="alert" role="alert">

@@ -1,37 +1,120 @@
-/* Pass 0 baseline styles. The student runner (Pass 3) builds its palette and
-   zoom controls on top of these tokens. */
+/* ===========================================================================
+ * KU Exam360 — Karnavati University examination portal
+ * Pass 14 design system (docs/UIUX-DESIGN-BRIEF.md, docs/BUILD-SPEC.md §10)
+ *
+ * LIGHT THEME ONLY. There is no dark mode: an examination hall is a controlled,
+ * lit environment, two themes are two sets of contrast guarantees to prove on
+ * exam day, and the reference design is a light interface. `color-scheme: light`
+ * below is what stops a browser in dark mode from inverting form controls out
+ * from under the palette.
+ *
+ * ## The two token layers
+ *
+ * PRIMITIVES (`--ku-*`) are Karnavati University's brand values. They are the
+ * only place a KU colour is written down.
+ *
+ * SEMANTICS (`--accent`, `--danger`, `--ok`, …) say what a colour is FOR. Every
+ * component — and every inline style left in the TSX from Passes 0–13 — reads a
+ * semantic token, never a primitive. Re-skinning for another institution is
+ * therefore editing the primitive block and nothing else.
+ *
+ * ## Contrast
+ *
+ * Measured against --white. Body/affordance colours clear WCAG AA (4.5:1):
+ *   --ku-red 6.3 · --ku-blue 5.8 · --ku-muted 5.0 · --ku-green 4.9
+ *   --ku-amber 5.1 · --ku-purple 6.0 · --ku-teal 4.9 · --ku-ink 14.2
+ * --ku-orange (3.7) and --ku-gold (1.6) do NOT clear it and are therefore
+ * DECORATIVE ONLY — the flame gradient, rules and large display numerals. They
+ * are never used for body text or for an affordance's only colour. Anything
+ * that must be read on a gold or orange ground uses --ku-ink.
+ * ======================================================================== */
 
 :root {
-  color-scheme: light dark;
+  /* No dark variant exists; see the header. */
+  color-scheme: light;
 
-  --bg: #f7f7f8;
-  --surface: #ffffff;
-  --border: #d9d9de;
-  --text: #16161a;
-  --muted: #5d5d66;
-  --accent: #1c4ed8;
-  --accent-text: #ffffff;
-  --danger: #b4231f;
-  --ok: #156b35;
+  /* --- KU brand primitives ------------------------------------------------
+     The Karnavati palette, verbatim. Swap these to re-skin the portal. */
+  --ku-red: #b8232f;
+  --ku-navy: #24425f;
+  --ku-blue: #3567a3;
+  --ku-ink: #212b37;
+  --ku-muted: #637083;
+  --ku-line: #e1e6eb;
+  --ku-bg: #f5f7fa;
+  --ku-white: #fff;
+  --ku-green: #21804c;
+  --ku-amber: #94650d;
+  --ku-gold: #ffc72c;
+  --ku-orange: #ef4b29;
+  --ku-purple: #7252a4;
+  --ku-teal: #167d83;
 
-  /* §10: 18px base type. */
+  --ku-shadow: 0 2px 8px rgb(39 31 28 / 4.5%);
+  /* Lifted surfaces — menus, modals, the mobile palette sheet. */
+  --ku-shadow-lifted: 0 10px 30px rgb(39 31 28 / 12%), 0 2px 8px rgb(39 31 28 / 6%);
+
+  /*
+    The flame. Karnavati's accent motif: red → orange → gold, used for hero
+    banners, the rule under a page heading, and the active-tab underline.
+    Decorative by construction — it never carries text or state on its own.
+  */
+  --ku-flame: linear-gradient(90deg, var(--ku-red) 0%, var(--ku-orange) 55%, var(--ku-gold) 100%);
+  --ku-flame-v: linear-gradient(180deg, var(--ku-gold) 0%, var(--ku-orange) 45%, var(--ku-red) 100%);
+
+  /* --- semantic aliases ---------------------------------------------------
+     What the application actually reads. Passes 0–13 wrote these names into
+     components and inline styles; Pass 14 changed what they point at, not what
+     they are called, which is why no behavioural test moved. */
+  --bg: var(--ku-bg);
+  --surface: var(--ku-white);
+  --surface-sunken: #eef2f6;
+  --border: var(--ku-line);
+  --border-strong: #cfd7df;
+  --text: var(--ku-ink);
+  --muted: var(--ku-muted);
+  --accent: var(--ku-red);
+  --accent-text: var(--ku-white);
+  --accent-soft: #fbeced;
+  --link: var(--ku-blue);
+  --danger: var(--ku-red);
+  --ok: var(--ku-green);
+  --warn: var(--ku-amber);
+  --info: var(--ku-teal);
+  --shadow: var(--ku-shadow);
+
+  /*
+    §10: 18px base type, with an A−/A/A+ control in the runner. The runner sets
+    --font-base on <html>; everything else is in rem, so one attribute rescales
+    the whole paper without a reflow bug of its own.
+  */
   --font-base: 18px;
+  --font-sans:
+    'Inter', 'Inter var', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'Source Code Pro', Menlo, Consolas, monospace;
+
+  /* 7–9px at the 18px base. */
   --radius: 8px;
+  --radius-sm: 6px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  /* Chrome heights, shared so sticky offsets cannot drift apart. */
+  --app-header-h: 4rem;
+  --sidebar-w: 15rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #121216;
-    --surface: #1b1b21;
-    --border: #35353f;
-    --text: #f2f2f5;
-    --muted: #a6a6b2;
-    --accent: #7aa2ff;
-    --accent-text: #0b0b0f;
-    --danger: #ff8d87;
-    --ok: #74d49b;
-  }
-}
+/*
+  Inter, self-hosted-ready.
+
+  CSP is `font-src 'self'` (next.config.ts), so a webfont CDN is blocked — by
+  design, and Pass 14 does not touch the policy. --font-sans therefore names
+  Inter first and falls through to the platform UI face, which is metrically
+  close enough that the layout does not move. Dropping Inter's .woff2 files into
+  public/assets/fonts/ and adding @font-face here is all that is needed to pin
+  it exactly; nothing else changes.
+*/
 
 * {
   box-sizing: border-box;
@@ -39,19 +122,487 @@
 
 html {
   font-size: var(--font-base);
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv05' 1, 'ss01' 1;
   line-height: 1.55;
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--text);
+  font-weight: 700;
+  letter-spacing: -0.011em;
+  text-wrap: balance;
 }
 
 a {
-  color: var(--accent);
+  color: var(--link);
+  text-underline-offset: 0.18em;
 }
+
+a:hover {
+  color: var(--ku-navy);
+}
+
+/* §10: a visible focus ring everywhere, never removed. */
+:focus-visible {
+  outline: 3px solid var(--ku-blue);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--ku-ink);
+}
+
+/*
+  Visually hidden, still announced. Used where a control's visible label is a
+  glyph or a single letter (the A−/A/A+ buttons) and the accessible name has to
+  say more than the drawing does.
+*/
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The state glyph in a palette cell: a corner marker beside the number. */
+.palette-cell-glyph {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  font-size: 0.6rem;
+  line-height: 1;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.palette-key .palette-cell-glyph,
+.palette-key {
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 1.5rem 0;
+}
+
+/* A candidate who prefers reduced motion gets none of it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ===========================================================================
+ * Brand furniture
+ * ======================================================================== */
+
+/*
+  The application header: KU flame mark, the "Examination Portal / KU Exam360"
+  wordmark, the NAAC Grade A+ badge, and the signed-in user.
+
+  Every brand value here is a token or an asset slot
+  (public/assets/brand/README.md), so the official artwork drops in without a
+  component changing.
+*/
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: var(--app-header-h);
+  padding: 0.5rem clamp(0.9rem, 2.5vw, 1.75rem);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+/* The flame, as a hairline along the very top of the application. */
+.app-header::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--ku-flame);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+}
+
+.brand-logo {
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  object-fit: contain;
+}
+
+.brand-words {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  min-width: 0;
+}
+
+.brand-name {
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--ku-navy);
+  white-space: nowrap;
+}
+
+.brand-sub {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.brand-badge {
+  height: 2.1rem;
+  width: auto;
+  flex: none;
+}
+
+.app-header-spacer {
+  flex: 1 1 auto;
+}
+
+.app-header-user {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.app-user {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+/* Initials, not a photograph: the portal holds candidate images under a
+   retention policy (Pass 9) and the header is not a place to spend one. */
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ku-navy);
+  color: var(--ku-white);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.app-user-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  min-width: 0;
+}
+
+.app-user-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 12rem;
+}
+
+.app-user-meta {
+  font-size: 0.7rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 12rem;
+}
+
+@media (max-width: 52rem) {
+  .brand-badge,
+  .app-user-text {
+    display: none;
+  }
+}
+
+/* --- the console frame: sidebar + content ------------------------------- */
+
+.console {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  align-items: start;
+  min-height: calc(100vh - var(--app-header-h));
+}
+
+.sidebar {
+  position: sticky;
+  top: var(--app-header-h);
+  align-self: start;
+  max-height: calc(100vh - var(--app-header-h));
+  overflow-y: auto;
+  padding: 1.25rem 0.75rem 2rem;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  min-height: calc(100vh - var(--app-header-h));
+}
+
+.sidebar-label {
+  margin: 0 0 0.5rem 0.6rem;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sidebar-nav {
+  list-style: none;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  /* §10: 44px targets, in the consoles as well as the runner. */
+  min-height: 44px;
+  padding: 0.4rem 0.7rem;
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+  border-left: 3px solid transparent;
+}
+
+.sidebar-link:hover {
+  background: var(--surface-sunken);
+  color: var(--text);
+}
+
+/*
+  The active item carries KU red AND a left bar AND bolder weight: "where I am"
+  is never signalled by colour alone (§10).
+*/
+.sidebar-link[aria-current='page'] {
+  background: var(--accent-soft);
+  border-left-color: var(--accent);
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.sidebar-icon {
+  flex: none;
+  width: 1.15rem;
+  text-align: center;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.console-main {
+  min-width: 0;
+  padding: clamp(1rem, 2.5vw, 2rem) clamp(0.9rem, 2.5vw, 2rem) 4rem;
+}
+
+@media (max-width: 64rem) {
+  .console {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Tablet and below: the nav becomes a horizontal scroller above the page. */
+  .sidebar {
+    position: static;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 0.6rem 0.75rem;
+  }
+
+  .sidebar-label {
+    display: none;
+  }
+
+  .sidebar-nav {
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    gap: 0.35rem;
+    margin-bottom: 0;
+    overflow-x: auto;
+    padding-bottom: 0.2rem;
+  }
+
+  .sidebar-link {
+    border-left: 0;
+    border-bottom: 3px solid transparent;
+    white-space: nowrap;
+  }
+
+  .sidebar-link[aria-current='page'] {
+    border-left: 0;
+    border-bottom-color: var(--accent);
+  }
+}
+
+/* --- page heading, with the flame rule ---------------------------------- */
+
+.page-head {
+  margin-bottom: 1.5rem;
+}
+
+.page-head h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.6vw, 1.7rem);
+}
+
+/* The flame underline: the motif at its smallest, under every page title. */
+.page-head h1::after {
+  content: '';
+  display: block;
+  width: 3.25rem;
+  height: 4px;
+  margin-top: 0.5rem;
+  border-radius: 2px;
+  background: var(--ku-flame);
+}
+
+.page-head p {
+  margin: 0.6rem 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.page-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+/* --- the hero banner ----------------------------------------------------- */
+
+/*
+  Used for the student dashboard greeting and the login panel. The campus
+  photograph is an asset slot; the navy wash over it is what keeps white text
+  above AA no matter which photograph is dropped in.
+*/
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--ku-navy);
+  color: var(--ku-white);
+  padding: clamp(1.25rem, 3vw, 2rem);
+  margin-bottom: 1.5rem;
+  isolation: isolate;
+}
+
+.hero-media {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Same rule as the login panel: opaque where the words are, open where they
+   are not, so the campus is visible and the text still clears AA. */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    100deg,
+    rgb(36 66 95 / 92%) 0%,
+    rgb(36 66 95 / 72%) 55%,
+    rgb(36 66 95 / 40%) 100%
+  );
+}
+
+/* The flame along the foot of the hero. */
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--ku-flame);
+}
+
+.hero h1,
+.hero h2 {
+  margin: 0;
+  color: var(--ku-white);
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+}
+
+.hero p {
+  margin: 0.5rem 0 0;
+  color: rgb(255 255 255 / 88%);
+  max-width: 44ch;
+}
+
+.hero-eyebrow {
+  display: inline-block;
+  margin-bottom: 0.5rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ku-gold);
+}
+
+/* ===========================================================================
+ * Layout primitives carried over from Pass 0
+ * ======================================================================== */
 
 .shell {
   max-width: 68rem;
@@ -75,69 +626,312 @@ a {
   margin: 0;
 }
 
+.topbar h1::after {
+  content: '';
+  display: block;
+  width: 2.75rem;
+  height: 3px;
+  margin-top: 0.45rem;
+  border-radius: 2px;
+  background: var(--ku-flame);
+}
+
 .muted {
   color: var(--muted);
   font-size: 0.85rem;
 }
 
+/* ===========================================================================
+ * Cards
+ * ======================================================================== */
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: 1.25rem 1.5rem;
   margin-bottom: 1.25rem;
+  box-shadow: var(--shadow);
 }
 
 .card h2 {
   margin-top: 0;
-  font-size: 1.05rem;
-  letter-spacing: 0.02em;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.card h3 {
+  font-size: 1rem;
+}
+
+/* A card that leads the page: the flame down its left edge. */
+.card-feature {
+  border-left: 0;
+  position: relative;
+  padding-left: 1.75rem;
+}
+
+.card-feature::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  background: var(--ku-flame-v);
+}
+
+.card-grid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  align-items: start;
+  margin-bottom: 1.25rem;
+}
+
+.card-grid > .card {
+  margin-bottom: 0;
+}
+
+/* ===========================================================================
+ * Statistic tiles
+ * ======================================================================== */
+
+.tiles {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  margin-bottom: 1.5rem;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 1rem 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.tile-value {
+  font-size: 1.85rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.tile-label {
+  font-size: 0.78rem;
+  font-weight: 600;
   color: var(--muted);
 }
 
-/* §10: interactive targets at least 44px tall. */
+.tile-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: 0.35rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+/* Tones. The tile's label always names the number, so hue is reinforcement. */
+.tile[data-tone='accent'] .tile-value {
+  color: var(--accent);
+}
+
+.tile[data-tone='accent'] .tile-icon {
+  background: var(--accent-soft);
+}
+
+.tile[data-tone='ok'] .tile-value {
+  color: var(--ok);
+}
+
+.tile[data-tone='ok'] .tile-icon {
+  background: #e7f3ec;
+}
+
+.tile[data-tone='warn'] .tile-value {
+  color: var(--warn);
+}
+
+.tile[data-tone='warn'] .tile-icon {
+  background: #f8f0dc;
+}
+
+.tile[data-tone='info'] .tile-value {
+  color: var(--info);
+}
+
+.tile[data-tone='info'] .tile-icon {
+  background: #e3f1f2;
+}
+
+/* ===========================================================================
+ * Buttons
+ * ======================================================================== */
+
 .btn,
 input[type='email'],
 input[type='password'],
-input[type='text'] {
+input[type='text'],
+input[type='number'],
+input[type='date'],
+input[type='datetime-local'],
+input[type='search'],
+select,
+textarea {
+  /* §10: every interactive target at least 44px tall. */
   min-height: 44px;
   font: inherit;
+  font-family: var(--font-sans);
   border-radius: var(--radius);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   padding: 0.5rem 0.9rem;
 }
 
-input {
+input,
+select,
+textarea {
   width: 100%;
   background: var(--surface);
   color: var(--text);
 }
 
+input::placeholder,
+textarea::placeholder {
+  color: #8e9aa8;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: var(--muted);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--ku-blue);
+}
+
 .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
   background: var(--accent);
   color: var(--accent-text);
   border-color: transparent;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 700;
+  font-size: 0.92rem;
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.btn:hover:not(:disabled) {
+  background: #a31d28;
+  color: var(--accent-text);
+}
+
+.btn:active:not(:disabled) {
+  background: #8d1922;
 }
 
 .btn:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* A pending action is a progress cursor; a refused one is not-allowed. */
+.btn[aria-busy='true'] {
   cursor: progress;
 }
 
 .btn-secondary {
-  background: transparent;
+  background: var(--surface);
   color: var(--text);
-  border-color: var(--border);
-  font-weight: 500;
+  border-color: var(--border-strong);
+  font-weight: 600;
 }
 
-:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
+.btn-secondary:hover:not(:disabled) {
+  background: var(--surface-sunken);
+  border-color: var(--muted);
+  color: var(--text);
 }
+
+.btn-secondary:active:not(:disabled) {
+  background: #e4e9ee;
+}
+
+/* Outline: the brand colour without the weight of a primary. */
+.btn-outline {
+  background: transparent;
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.btn-outline:hover:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/*
+  Danger. Deliberately the SAME red as the primary, because KU red is the
+  brand's own colour — so a destructive action is set apart by its solid fill
+  plus its label, and never by hue alone.
+*/
+.btn-danger {
+  background: var(--danger);
+  color: var(--ku-white);
+  border-color: transparent;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #a31d28;
+}
+
+.btn-small {
+  min-height: 2.1rem;
+  padding: 0.2rem 0.7rem;
+  font-size: 0.82rem;
+  border-radius: var(--radius-sm);
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+/* ===========================================================================
+ * Forms
+ * ======================================================================== */
 
 .field {
   display: block;
@@ -146,115 +940,392 @@ input {
 
 .field span {
   display: block;
-  font-weight: 600;
+  font-weight: 700;
   margin-bottom: 0.35rem;
-  font-size: 0.95rem;
+  font-size: 0.88rem;
+  color: var(--text);
 }
+
+.field-hint {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+fieldset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+  margin: 0 0 1rem;
+}
+
+legend {
+  font-weight: 700;
+  font-size: 0.88rem;
+  padding: 0 0.4rem;
+}
+
+/* ===========================================================================
+ * Alerts
+ * ======================================================================== */
 
 .alert {
   border-radius: var(--radius);
   padding: 0.75rem 1rem;
   margin-bottom: 1rem;
   border: 1px solid var(--danger);
+  border-left-width: 4px;
   color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  background: var(--accent-soft);
+  font-size: 0.9rem;
 }
 
-.pill {
-  display: inline-block;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 0.1rem 0.7rem;
-  margin: 0 0.35rem 0.35rem 0;
-  font-size: 0.8rem;
+.alert-ok {
+  border-color: var(--ok);
+  color: var(--ok);
+  background: #e7f3ec;
 }
+
+.alert-warn {
+  border-color: var(--warn);
+  color: var(--warn);
+  background: #f8f0dc;
+}
+
+.alert-info {
+  border-color: var(--info);
+  color: var(--info);
+  background: #e3f1f2;
+}
+
+/* ===========================================================================
+ * Badges and pills
+ * ======================================================================== */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  padding: 0.12rem 0.65rem;
+  margin: 0 0.35rem 0.35rem 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--surface);
+  color: var(--text);
+}
+
+/*
+  Status badges. Every tone pairs its colour with a leading glyph, so the state
+  survives greyscale and colour-blindness (§10).
+*/
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: var(--radius-pill);
+  padding: 0.1rem 0.6rem;
+  font-size: 0.73rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.badge[data-tone='live'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: #efc9cc;
+}
+
+.badge[data-tone='live']::before {
+  content: '●';
+  font-size: 0.6rem;
+}
+
+.badge[data-tone='ok'] {
+  background: #e7f3ec;
+  color: var(--ok);
+  border-color: #bfdfcc;
+}
+
+.badge[data-tone='ok']::before {
+  content: '✓';
+}
+
+.badge[data-tone='warn'] {
+  background: #f8f0dc;
+  color: var(--warn);
+  border-color: #e4d2a4;
+}
+
+.badge[data-tone='warn']::before {
+  content: '!';
+}
+
+.badge[data-tone='info'] {
+  background: #e3f1f2;
+  color: var(--info);
+  border-color: #b9dadc;
+}
+
+.badge[data-tone='info']::before {
+  content: 'i';
+}
+
+.badge[data-tone='review'] {
+  background: #efeaf6;
+  color: var(--ku-purple);
+  border-color: #d3c7e6;
+}
+
+.badge[data-tone='review']::before {
+  content: '⚑';
+}
+
+.badge[data-tone='neutral'] {
+  background: var(--surface-sunken);
+  color: var(--muted);
+  border-color: var(--border-strong);
+}
+
+.badge[data-tone='neutral']::before {
+  content: '○';
+  font-size: 0.6rem;
+}
+
+/* ===========================================================================
+ * Tabs
+ * ======================================================================== */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 1.25rem;
+}
+
+.tab {
+  font: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  padding: 0.55rem 0.95rem;
+  min-height: 44px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--muted);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+.tab:hover {
+  color: var(--text);
+  background: var(--surface-sunken);
+}
+
+/* Active: brand colour, bolder weight AND the flame rule beneath. */
+.tab[aria-selected='true'] {
+  color: var(--accent);
+  font-weight: 800;
+  border-bottom-color: transparent;
+  background-image: var(--ku-flame);
+  background-repeat: no-repeat;
+  background-size: 100% 3px;
+  background-position: bottom left;
+}
+
+/* ===========================================================================
+ * Tables
+ * ======================================================================== */
 
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
 }
 
 th,
 td {
   text-align: left;
-  padding: 0.5rem 0.6rem;
+  padding: 0.6rem 0.7rem;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
 }
 
 th {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
+  font-weight: 800;
 }
 
-code {
-  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-  font-size: 0.85em;
+thead th {
+  background: var(--surface-sunken);
+  border-bottom: 1px solid var(--border-strong);
+  position: relative;
+}
+
+tbody tr:hover {
+  background: #fafbfc;
+}
+
+tbody tr:last-child td,
+tbody tr:last-child th {
+  border-bottom: 0;
 }
 
 .table-scroll {
   overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* A table already inside a bordered scroller does not need a second frame. */
+.table-scroll > table {
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--surface-sunken);
+  border-radius: 4px;
+  padding: 0.08em 0.32em;
 }
 
 /* ===========================================================================
-   Student runner (Pass 3)
-   Palette states are distinguished by COLOUR *and* SHAPE, so the paper is
-   readable without colour vision (docs/BUILD-SPEC.md §10).
-   =========================================================================== */
+ * Student runner (Pass 3 → restyled Pass 14)
+ *
+ * CALM AND FOCUS-FIRST. The paper is white, the chrome is quiet, and KU red
+ * appears only on the primary action, the timer when it is running out, and the
+ * unanswered palette state. Nothing competes with the question.
+ *
+ * Palette states are distinguished by COLOUR *and* SHAPE *and* GLYPH, so the
+ * paper is readable without colour vision (docs/BUILD-SPEC.md §10).
+ * ======================================================================== */
 
 :root {
-  --warn: #9a5b00;
-  --pal-not-visited: #6b6b76;
-  --pal-not-answered: #b4231f;
-  --pal-answered: #156b35;
-  --pal-marked: #6b3fa0;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --warn: #e0a33a;
-    --pal-not-visited: #9a9aa6;
-    --pal-not-answered: #ff8d87;
-    --pal-answered: #74d49b;
-    --pal-marked: #c3a0ff;
-  }
+  --pal-not-visited: #71809166;
+  --pal-not-visited-ink: var(--ku-muted);
+  --pal-not-answered: var(--ku-red);
+  --pal-answered: var(--ku-green);
+  --pal-marked: var(--ku-purple);
 }
 
 .exam-shell {
-  max-width: 78rem;
+  max-width: 82rem;
   margin: 0 auto;
-  padding: 1rem 1.25rem 4rem;
+  padding: 0 clamp(0.75rem, 2vw, 1.5rem) 4rem;
+  background: var(--surface);
+  min-height: 100vh;
 }
 
+/*
+  The runner's own header. Sticky, because the timer and the save chip are the
+  two things a candidate must never have to scroll to find.
+*/
 .exam-header {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: 0.75rem 1rem;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 2px solid var(--border);
-  padding-bottom: 0.75rem;
-  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+  padding: 0.75rem 0;
+  margin-bottom: 1.25rem;
   position: sticky;
   top: 0;
-  background: var(--bg);
-  z-index: 10;
+  background: var(--surface);
+  z-index: 30;
+}
+
+/* The flame, reduced to a hairline: the brand is present, not loud. */
+.exam-header::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--ku-flame);
+  opacity: 0.75;
 }
 
 .exam-header h1 {
-  font-size: 1.2rem;
+  font-size: 1.1rem;
   margin: 0;
+  letter-spacing: -0.012em;
 }
 
 .exam-header-right {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
   flex-wrap: wrap;
 }
+
+/* --- the A−/A/A+ type-size control (§10) -------------------------------- */
+
+.zoom-control {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.zoom-control button {
+  font: inherit;
+  cursor: pointer;
+  background: var(--surface);
+  border: 0;
+  border-right: 1px solid var(--border);
+  color: var(--text);
+  padding: 0 0.6rem;
+  min-width: 2.4rem;
+  min-height: 2.4rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.zoom-control button:last-child {
+  border-right: 0;
+}
+
+.zoom-control button:hover:not(:disabled) {
+  background: var(--surface-sunken);
+}
+
+.zoom-control button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.zoom-control button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.zoom-sm {
+  font-size: 0.78rem;
+}
+
+.zoom-md {
+  font-size: 0.95rem;
+}
+
+.zoom-lg {
+  font-size: 1.15rem;
+}
+
+/* --- the timer ----------------------------------------------------------- */
 
 /* §10: a LARGE server-synced timer. */
 .exam-timer {
@@ -263,60 +1334,74 @@ code {
   align-items: flex-end;
   border: 2px solid;
   border-radius: var(--radius);
-  padding: 0.3rem 0.9rem;
+  padding: 0.25rem 0.9rem;
   font-variant-numeric: tabular-nums;
   min-width: 8.5rem;
+  background: var(--surface);
 }
 
 .exam-timer strong {
-  font-size: 1.9rem;
+  font-size: 1.95rem;
   line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-weight: 800;
 }
 
 .exam-timer-label {
-  font-size: 0.7rem;
+  font-size: 0.66rem;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  opacity: 0.8;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+/* The last stretch pulses — motion as a second channel beside the colour. */
+.exam-timer[data-timer-state='red'] strong,
+.exam-timer[data-timer-state='expired'] strong {
+  animation: timer-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes timer-pulse {
+  50% {
+    opacity: 0.55;
+  }
 }
 
 .save-chip {
   border: 1px solid;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 0.25rem 0.8rem;
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: 0.8rem;
+  font-weight: 700;
   white-space: nowrap;
+  background: var(--surface);
 }
 
 .offline-banner {
   border-color: var(--warn);
   color: var(--warn);
-  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  background: #f8f0dc;
 }
 
 .exam-body {
   display: grid;
-  grid-template-columns: 1fr 18rem;
+  grid-template-columns: minmax(0, 1fr) 19rem;
   gap: 1.5rem;
   align-items: start;
-}
-
-@media (max-width: 60rem) {
-  .exam-body {
-    grid-template-columns: 1fr;
-  }
 }
 
 .exam-main {
   min-width: 0;
 }
 
+/* --- the question card --------------------------------------------------- */
+
 .question {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 1.5rem;
+  border-radius: var(--radius-lg);
+  padding: clamp(1rem, 3vw, 1.75rem);
+  box-shadow: var(--shadow);
 }
 
 .question-head {
@@ -326,16 +1411,17 @@ code {
   align-items: baseline;
   justify-content: space-between;
   border-bottom: 1px solid var(--border);
-  padding-bottom: 0.6rem;
-  margin-bottom: 1rem;
+  padding-bottom: 0.7rem;
+  margin-bottom: 1.25rem;
 }
 
 .question-head h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1rem;
   text-transform: none;
-  letter-spacing: 0;
+  letter-spacing: -0.01em;
   color: var(--text);
+  font-weight: 800;
 }
 
 .question-head p {
@@ -344,8 +1430,9 @@ code {
 
 .question-stem {
   font-size: 1.05rem;
-  line-height: 1.6;
-  margin: 0 0 1.25rem;
+  line-height: 1.65;
+  margin: 0 0 1.35rem;
+  color: var(--text);
 }
 
 .options {
@@ -363,37 +1450,47 @@ code {
   gap: 0.75rem;
   width: 100%;
   min-height: 44px;
-  padding: 0.7rem 0.9rem;
+  padding: 0.75rem 0.95rem;
   border: 2px solid var(--border);
   border-radius: var(--radius);
   cursor: pointer;
-  background: var(--bg);
+  background: var(--surface);
+  transition:
+    border-color 0.12s ease,
+    background-color 0.12s ease;
 }
 
 .option:hover {
-  border-color: var(--accent);
+  border-color: var(--ku-blue);
+  background: #f7fafd;
 }
 
+/*
+  A chosen option. KU red on a tinted ground, and the native radio/checkbox
+  stays visible inside it — the control itself is the primary signal and the
+  colour is reinforcement.
+*/
 .option.is-selected {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  background: var(--accent-soft);
 }
 
 .option input {
   width: auto;
   min-height: auto;
-  margin-top: 0.2rem;
+  margin-top: 0.25rem;
   flex: none;
   accent-color: var(--accent);
+  transform: scale(1.15);
 }
 
 .numeric-entry {
   max-width: 20rem;
 }
 
-/* ---------------------------------------------------------------------------
- * Pass 7 — images on questions, matching, ordering
- * ------------------------------------------------------------------------- */
+/* ===========================================================================
+ * Images on questions, matching, ordering (Pass 7)
+ * ======================================================================== */
 
 /*
  * A figure on a question. Focusable, so a keyboard user reaches it on the way
@@ -405,27 +1502,23 @@ code {
   padding: 0.5rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--bg);
+  background: var(--surface-sunken);
   max-width: 44rem;
-}
-
-.question-figure:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .question-figure img {
   display: block;
   max-width: 100%;
   height: auto;
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius-sm);
 }
 
 /* The description is shown as well as being the alt text: a candidate whose
    image fails to load still has the words. */
 .question-figure figcaption {
   margin: 0.5rem 0 0;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
+  color: var(--muted);
 }
 
 .option-image {
@@ -434,7 +1527,7 @@ code {
   height: auto;
   margin-top: 0.5rem;
   border: 1px solid var(--border);
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius-sm);
 }
 
 .matching {
@@ -454,7 +1547,7 @@ code {
   padding: 0.6rem 0.9rem;
   border: 2px solid var(--border);
   border-radius: var(--radius);
-  background: var(--bg);
+  background: var(--surface);
 }
 
 .matching-prompt {
@@ -465,16 +1558,19 @@ code {
   cursor: pointer;
 }
 
-.matching-index {
+.matching-index,
+.ordering-index {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 1.75rem;
   height: 1.75rem;
   border-radius: 50%;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
   font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 0.85rem;
   flex: none;
 }
 
@@ -484,15 +1580,17 @@ code {
   padding: 0.5rem 0.7rem;
   border: 2px solid var(--border);
   border-radius: var(--radius);
-  background: var(--bg);
+  background: var(--surface);
   color: inherit;
   font: inherit;
+  font-size: 0.92rem;
 }
 
 .matching-legend {
-  padding: 0.6rem 0.9rem;
-  border: 1px dashed var(--border);
+  padding: 0.7rem 0.95rem;
+  border: 1px dashed var(--border-strong);
   border-radius: var(--radius);
+  background: var(--surface-sunken);
 }
 
 .matching-legend > p {
@@ -510,7 +1608,6 @@ code {
   padding: 0;
   display: grid;
   gap: 0.6rem;
-  counter-reset: none;
 }
 
 .ordering-row {
@@ -521,20 +1618,7 @@ code {
   padding: 0.6rem 0.9rem;
   border: 2px solid var(--border);
   border-radius: var(--radius);
-  background: var(--bg);
-}
-
-.ordering-index {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 50%;
   background: var(--surface);
-  border: 1px solid var(--border);
-  font-variant-numeric: tabular-nums;
-  flex: none;
 }
 
 .ordering-text {
@@ -551,50 +1635,51 @@ code {
 .ordering-controls .btn {
   min-width: 2.75rem;
   min-height: 2.75rem;
+  padding: 0;
 }
+
+/* ===========================================================================
+ * Runner actions
+ * ======================================================================== */
 
 .exam-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
-  margin-top: 1.25rem;
+  margin-top: 1.5rem;
 }
 
-/* Submit sits apart from navigation so it is never pressed by accident. */
+/* Submit sits apart from navigation so it is never pressed by accident (§10). */
 .exam-submit-row {
   margin-top: 2rem;
-  padding-top: 1rem;
-  border-top: 1px dashed var(--border);
+  padding-top: 1.25rem;
+  border-top: 1px dashed var(--border-strong);
 }
 
-.btn-danger {
-  background: var(--danger);
-  color: #fff;
-  border-color: transparent;
-}
-
-/* --- palette ------------------------------------------------------------ */
+/* ===========================================================================
+ * Palette
+ * ======================================================================== */
 
 .palette {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: 1rem 1.1rem;
-  position: sticky;
-  top: 6.5rem;
+  box-shadow: var(--shadow);
 }
 
 .palette h2 {
   margin: 0 0 0.75rem;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   color: var(--muted);
+  font-weight: 800;
 }
 
 .palette-grid {
   list-style: none;
-  margin: 0 0 1rem;
+  margin: 0 0 1.1rem;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(2.6rem, 1fr));
@@ -602,69 +1687,130 @@ code {
 }
 
 .palette-cell {
+  position: relative;
   width: 100%;
   min-height: 2.6rem;
   font: inherit;
-  font-weight: 700;
-  font-size: 0.95rem;
+  font-weight: 800;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   border: 2px solid;
-  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
+  line-height: 1;
 }
 
 .palette-cell.is-current {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--ku-navy);
   outline-offset: 2px;
+  z-index: 1;
 }
 
-/* Shape carries the same information as colour. */
+/*
+  Pass 10. A question closed by the exam's navigation mode — a locked section, or
+  an answer linear navigation has left behind — is still SHOWN, so the palette
+  keeps telling the candidate how long the paper is. It simply cannot be opened.
+  The diagonal stripe carries the same information as the dimming, so the state
+  does not depend on colour alone (§10).
+*/
+.palette-cell.is-closed {
+  cursor: not-allowed;
+  opacity: 0.45;
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(0 0 0 / 35%) 0,
+    rgb(0 0 0 / 35%) 2px,
+    transparent 2px,
+    transparent 6px
+  );
+}
+
+/*
+  The five states, each with its own SILHOUETTE, its own GLYPH and its own
+  COLOUR — three independent channels, so no one of them is load-bearing:
+
+    not visited      neutral square, no glyph
+    not answered     red square with a cut corner, ✕
+    answered         green rounded square, ✓
+    marked           purple circle, ⚑
+    answered+marked  purple circle, ✓, with a green tick badge
+                     (still ANSWERED, and still evaluated — the badge says so)
+*/
+
 .pal-not-visited {
-  background: var(--pal-not-visited);
-  border-color: var(--pal-not-visited);
-  border-radius: 2px; /* square */
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--pal-not-visited-ink);
+  border-radius: 3px; /* square */
 }
 
 .pal-not-answered {
   background: var(--pal-not-answered);
   border-color: var(--pal-not-answered);
-  border-radius: 50%; /* circle */
+  color: var(--ku-white);
+  border-radius: 3px;
+  /* a clipped corner: distinct in silhouette from the plain square */
+  clip-path: polygon(0 0, 100% 0, 100% 68%, 68% 100%, 0 100%);
 }
 
 .pal-answered {
   background: var(--pal-answered);
   border-color: var(--pal-answered);
-  border-radius: 50% 50% 50% 2px; /* teardrop */
+  color: var(--ku-white);
+  border-radius: 10px; /* rounded square */
 }
 
 .pal-marked {
   background: var(--pal-marked);
   border-color: var(--pal-marked);
-  border-radius: 2px;
-  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%); /* diamond */
+  color: var(--ku-white);
+  border-radius: 50%; /* circle */
 }
 
+/*
+  Answered AND marked for review. A purple circle like `marked`, but carrying a
+  green tick badge, because the distinction that matters to a candidate is
+  "does this still count?" — and it does. The glyph inside is a ✓, not a flag.
+*/
 .pal-answered-marked {
   background: var(--pal-marked);
-  border-color: var(--pal-answered);
-  border-width: 4px;
+  border-color: var(--pal-marked);
+  color: var(--ku-white);
   border-radius: 50%;
-  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); /* star */
+}
+
+.pal-answered-marked::after {
+  content: '✓';
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 1.05rem;
+  height: 1.05rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--pal-answered);
+  color: var(--ku-white);
+  border: 2px solid var(--surface);
+  font-size: 0.6rem;
+  font-weight: 900;
+  line-height: 1;
 }
 
 .palette-legend {
   margin: 0;
   display: grid;
-  gap: 0.4rem;
-  font-size: 0.82rem;
+  gap: 0.45rem;
+  font-size: 0.8rem;
 }
 
 .palette-legend > div {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.55rem;
 }
 
 .palette-legend dt,
@@ -672,45 +1818,80 @@ code {
   margin: 0;
 }
 
-.palette-key {
-  display: block;
-  width: 1.1rem;
-  height: 1.1rem;
-  border: 2px solid;
+.palette-legend dt {
+  flex: none;
 }
 
-/* --- modal --------------------------------------------------------------- */
+/* The legend key repeats the cell's silhouette, at a smaller size. */
+.palette-key {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.2rem;
+  height: 1.2rem;
+  border: 2px solid;
+  flex: none;
+}
+
+.palette-key.pal-answered-marked::after {
+  right: -4px;
+  bottom: -4px;
+  width: 0.72rem;
+  height: 0.72rem;
+  font-size: 0.42rem;
+  border-width: 1.5px;
+}
+
+/* ===========================================================================
+ * Overlays: modal, bottom sheet, toast
+ * ======================================================================== */
 
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgb(0 0 0 / 55%);
+  background: rgb(33 43 55 / 55%);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1rem;
   z-index: 100;
+  backdrop-filter: blur(2px);
 }
 
 .modal {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   padding: 1.5rem;
   max-width: 30rem;
   width: 100%;
+  box-shadow: var(--ku-shadow-lifted);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
 }
 
 .modal h2 {
   margin-top: 0;
+  font-size: 1.15rem;
+  text-transform: none;
+  letter-spacing: -0.01em;
+  color: var(--text);
 }
 
 .summary-table th {
   text-transform: none;
   letter-spacing: 0;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   color: var(--text);
   width: 55%;
+  background: none;
+  font-weight: 600;
+}
+
+.summary-table td {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .modal-actions {
@@ -725,19 +1906,99 @@ code {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.4rem;
+  gap: 0.5rem;
+}
+
+.check-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 0.9rem;
 }
 
 .check-list li[data-ok='false'] {
   color: var(--danger);
+  border-color: #efc9cc;
+  background: var(--accent-soft);
 }
 
 .check-list li[data-ok='true'],
 .check-list li[data-ok] {
   color: var(--ok);
+  border-color: #bfdfcc;
+  background: #e7f3ec;
 }
 
-/* --- Pass 5: integrity + invigilation ------------------------------------ */
+/* --- the pre-exam stepper ------------------------------------------------ */
+
+.stepper {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  font-size: 0.8rem;
+}
+
+.stepper li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.stepper li::before {
+  content: counter(step);
+  counter-increment: step;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
+  font-size: 0.72rem;
+  font-weight: 800;
+  flex: none;
+}
+
+.stepper {
+  counter-reset: step;
+}
+
+/* The step being taken. Colour, weight and a filled counter — three channels. */
+.stepper li[aria-current='step'] {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.stepper li[aria-current='step']::before {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ku-white);
+}
+
+.stepper li[data-done='true']::before {
+  content: '✓';
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--ku-white);
+}
+
+.stepper li[data-done='true'] {
+  color: var(--ok);
+}
+
+/* ===========================================================================
+ * Integrity + invigilation (Pass 5)
+ * ======================================================================== */
 
 /*
  * The question stem is not selectable (docs/BUILD-SPEC.md §14).
@@ -758,31 +2019,43 @@ code {
 /* The warning overlay is a red-edged version of the summary modal. */
 .integrity-modal {
   border: 2px solid var(--danger);
+  border-top-width: 6px;
 }
-
-/* --- the invigilator's live board ---------------------------------------- */
 
 .live-board {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.95rem;
+  font-size: 0.88rem;
 }
 
 .live-board th,
 .live-board td {
   text-align: left;
-  padding: 0.5rem 0.6rem;
+  padding: 0.55rem 0.7rem;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
 
 .live-board th {
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
 }
 
+.live-board tbody th[scope='row'] {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.88rem;
+  color: var(--text);
+  background: none;
+}
+
+/* A flagged row is tinted AND carries its flag count — never tint alone. */
 .live-board tr[data-flagged='true'] {
-  background: #fff6f5;
+  background: var(--accent-soft);
+}
+
+.live-board tr[data-flagged='true']:hover {
+  background: #f8e2e4;
 }
 
 /*
@@ -795,6 +2068,7 @@ code {
   align-items: center;
   gap: 0.35rem;
   white-space: nowrap;
+  font-weight: 600;
 }
 
 .presence::before {
@@ -834,59 +2108,57 @@ code {
   display: block;
   width: 5rem;
   height: 0.5rem;
-  background: var(--border);
-  border-radius: 999px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
   overflow: hidden;
 }
 
 .progress-bar > span {
   display: block;
   height: 100%;
-  background: var(--accent);
-}
-
-.btn-small {
-  min-height: auto;
-  padding: 0.25rem 0.6rem;
-  font-size: 0.85rem;
-  border-radius: var(--radius);
+  background: var(--ku-flame);
 }
 
 .flag-count {
   display: inline-block;
   min-width: 1.75rem;
   text-align: center;
-  padding: 0.1rem 0.35rem;
-  border-radius: 999px;
-  font-weight: 700;
+  padding: 0.12rem 0.4rem;
+  border-radius: var(--radius-pill);
+  font-weight: 800;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .flag-count[data-tone='clear'] {
   color: var(--muted);
+  background: var(--surface-sunken);
 }
 
 .flag-count[data-tone='warn'] {
-  color: #fff;
+  color: var(--ku-white);
   background: var(--warn);
 }
 
 .flag-count[data-tone='danger'] {
-  color: #fff;
+  color: var(--ku-white);
   background: var(--danger);
 }
 
-/* ---------------------------------------------------------------------------
- * Pass 8 — essays, answer files, the QR hand-off, the marking screen
- * ------------------------------------------------------------------------- */
+/* ===========================================================================
+ * Essays, answer files, the QR hand-off, the marking screen (Pass 8)
+ * ======================================================================== */
 
 .essay-answer textarea {
   width: 100%;
   font: inherit;
-  line-height: 1.6;
-  padding: 0.75rem;
+  font-family: var(--font-sans);
+  line-height: 1.65;
+  padding: 0.85rem;
   border: 2px solid var(--border);
   border-radius: var(--radius);
-  background: var(--bg);
+  background: var(--surface);
   color: inherit;
   resize: vertical;
 }
@@ -897,16 +2169,17 @@ code {
 
 .essay-count[data-over='true'] {
   color: var(--warn);
+  font-weight: 700;
 }
 
 .essay-response {
   margin: 0;
-  padding: 0.9rem 1.1rem;
-  border-left: 4px solid var(--accent);
-  background: var(--bg);
-  border-radius: var(--radius);
+  padding: 0.95rem 1.15rem;
+  border-left: 4px solid var(--ku-blue);
+  background: var(--surface-sunken);
+  border-radius: 0 var(--radius) var(--radius) 0;
   white-space: pre-wrap;
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
 .artifact-answer {
@@ -926,17 +2199,17 @@ code {
   display: flex;
   align-items: flex-start;
   gap: 0.9rem;
-  padding: 0.6rem 0.9rem;
+  padding: 0.7rem 0.95rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--bg);
+  background: var(--surface);
 }
 
 .artifact-thumb {
   width: 96px;
   height: 96px;
   object-fit: cover;
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   flex: none;
 }
@@ -971,9 +2244,10 @@ code {
 .capture-panel {
   display: grid;
   gap: 0.6rem;
-  padding: 0.9rem;
-  border: 1px dashed var(--border);
+  padding: 1rem;
+  border: 2px dashed var(--border-strong);
   border-radius: var(--radius);
+  background: var(--surface-sunken);
 }
 
 .capture-actions {
@@ -987,6 +2261,7 @@ code {
   max-width: 32rem;
   border-radius: var(--radius);
   background: #000;
+  border: 1px solid var(--border);
 }
 
 .qr-code {
@@ -995,6 +2270,8 @@ code {
   height: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  background: var(--ku-white);
+  padding: 0.5rem;
 }
 
 /* The phone page: one hand, one thumb, bright sunlight. */
@@ -1016,10 +2293,10 @@ code {
 }
 
 .rubric-row {
-  padding: 0.6rem 0.9rem;
+  padding: 0.7rem 0.95rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--bg);
+  background: var(--surface-sunken);
 }
 
 .rubric-row .field {
@@ -1028,4 +2305,966 @@ code {
 
 .rubric-row input {
   max-width: 8rem;
+}
+
+/* ===========================================================================
+ * Section navigation and the per-section clock (Pass 10)
+ * ======================================================================== */
+
+.section-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.section-tabs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+}
+
+.section-tab {
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  /* §10: every control a candidate presses is at least 44px tall. */
+  min-height: 44px;
+  padding: 0.35rem 0.85rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+
+.section-tab:hover:not(:disabled) {
+  border-color: var(--ku-blue);
+}
+
+.section-tab:disabled {
+  cursor: not-allowed;
+}
+
+.section-tab.is-current {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+/*
+  A finished or timed-out section. Dimmed AND struck through, so "closed" is not
+  carried by colour alone.
+*/
+.section-tab.is-locked {
+  opacity: 0.55;
+}
+
+.section-tab.is-locked .section-tab-title {
+  text-decoration: line-through;
+}
+
+.section-tab-title {
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+
+.section-tab-meta {
+  font-size: 0.72rem;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The section's own clock, smaller than the exam's: §10 keeps ONE large timer. */
+.section-timer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 0.2rem 0.7rem;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  font-variant-numeric: tabular-nums;
+  min-width: 7rem;
+  background: var(--surface);
+}
+
+.section-timer strong {
+  font-size: 1.25rem;
+  line-height: 1.1;
+  font-weight: 800;
+}
+
+.section-timer[data-timer-state='amber'] {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.section-timer[data-timer-state='red'],
+.section-timer[data-timer-state='expired'] {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* ===========================================================================
+ * Institutional sign-in (Pass 11)
+ * ======================================================================== */
+
+.sso-provider-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+
+.sso-provider-list .btn {
+  /* An anchor styled as a button still needs the 44px target §10 asks for. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+/* The "or" divider between institutional and password sign-in. */
+.or-rule {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.or-rule::before,
+.or-rule::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--border);
+}
+
+/* --- the login split layout --------------------------------------------- */
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 0;
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+/* The campus panel. Hidden on a phone, where it would push the form below the
+   fold on the one screen that must never need scrolling to be usable. */
+.auth-aside {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  color: var(--ku-white);
+  background: var(--ku-navy);
+  isolation: isolate;
+}
+
+.auth-aside .hero-media {
+  z-index: -2;
+}
+
+/*
+  The wash over the campus photograph.
+
+  Heavy enough at the foot, where the white heading and the bullet list sit, to
+  hold them above AA against ANY photograph dropped into the slot; light at the
+  top so the building is actually visible. The first draft was 72–93% all over
+  and flattened the image into a navy rectangle.
+*/
+.auth-aside::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    172deg,
+    rgb(36 66 95 / 30%) 0%,
+    rgb(36 66 95 / 55%) 45%,
+    rgb(36 66 95 / 92%) 100%
+  );
+}
+
+.auth-aside::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  background: var(--ku-flame);
+}
+
+.auth-aside h2 {
+  color: var(--ku-white);
+  font-size: clamp(1.5rem, 3.2vw, 2.25rem);
+  margin: 0 0 0.6rem;
+  max-width: 16ch;
+}
+
+.auth-aside p {
+  color: rgb(255 255 255 / 88%);
+  max-width: 38ch;
+  margin: 0;
+}
+
+.auth-points {
+  list-style: none;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.auth-points li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.88rem;
+  color: rgb(255 255 255 / 92%);
+}
+
+.auth-points li::before {
+  content: '✓';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  flex: none;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 16%);
+  color: var(--ku-gold);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.auth-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(1.5rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem);
+  background: var(--surface);
+}
+
+.auth-panel {
+  width: 100%;
+  max-width: 24rem;
+  margin: 0 auto;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.75rem;
+}
+
+.auth-brand .brand-logo {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+
+@media (max-width: 62rem) {
+  .auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .auth-aside {
+    display: none;
+  }
+}
+
+/* ===========================================================================
+ * Coding answers (Pass 12)
+ * ======================================================================== */
+
+.code-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.code-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.code-toolbar .field {
+  margin-bottom: 0;
+  min-width: 12rem;
+}
+
+.code-limits {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+/*
+  A monospace box, not a code editor library. §10 asks for minimal dependencies
+  in the runner and a textarea cannot fail to initialise — see code-answer.tsx.
+*/
+.code-editor {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  tab-size: 2;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+  padding: 0.85rem;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: #fbfcfd;
+  color: var(--text);
+  min-height: 18rem;
+  resize: vertical;
+}
+
+.code-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.code-tests {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  /* Wide content scrolls inside its own container rather than the page. */
+  display: block;
+  overflow-x: auto;
+}
+
+.code-tests caption {
+  text-align: left;
+  padding-bottom: 0.5rem;
+  font-weight: 700;
+}
+
+.code-tests th,
+.code-tests td {
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+  background: var(--surface);
+}
+
+.code-tests pre {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 10rem;
+  overflow-y: auto;
+}
+
+/* Pass/fail is carried by the ✓/✕ glyph and the word, never by colour alone. */
+.code-tests tr[data-passed='true'] th[scope='row'] {
+  border-left: 4px solid var(--ok);
+}
+
+.code-tests tr[data-passed='false'] th[scope='row'] {
+  border-left: 4px solid var(--danger);
+}
+
+.code-stderr {
+  color: var(--danger);
+}
+
+/* ===========================================================================
+ * Responsive — the runner is MOBILE-FIRST (§10: palette → bottom drawer)
+ * ======================================================================== */
+
+/* Tablet: the palette drops under the paper rather than beside it. */
+@media (max-width: 64rem) {
+  .exam-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .palette-sheet {
+    position: static;
+  }
+}
+
+@media (max-width: 48rem) {
+  .section-bar {
+    align-items: stretch;
+  }
+
+  .section-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  .shell {
+    padding: 1.25rem 1rem 3rem;
+  }
+
+  .card {
+    padding: 1rem 1.1rem;
+  }
+
+  .tile-value {
+    font-size: 1.55rem;
+  }
+}
+
+/*
+  Phone. §10: the palette becomes a bottom drawer.
+
+  ## Why this is not a <details>
+
+  A <details> would give the open/close behaviour for free, but a CLOSED
+  <details> hides its own content through the UA shadow tree, which a desktop
+  media query cannot reliably override — so a candidate who collapsed the sheet
+  on a phone and then rotated to a wide layout would have no palette at all.
+  An explicit `data-sheet-open` attribute is inert above 48rem, which is exactly
+  the behaviour wanted: one DOM, two layouts, and the palette is never missing.
+
+  The toggle carries aria-expanded/aria-controls, so the state is announced
+  rather than merely drawn.
+*/
+.palette-sheet {
+  display: block;
+}
+
+.palette-sheet-toggle {
+  display: none;
+}
+
+@media (max-width: 48rem) {
+  .exam-shell {
+    padding-bottom: 7.5rem; /* clear of the sticky action bar */
+  }
+
+  .exam-header {
+    gap: 0.5rem;
+    padding: 0.6rem 0;
+  }
+
+  .exam-header h1 {
+    font-size: 0.95rem;
+  }
+
+  .exam-timer {
+    min-width: 6.5rem;
+    padding: 0.15rem 0.7rem;
+  }
+
+  .exam-timer strong {
+    font-size: 1.5rem;
+  }
+
+  /* The palette becomes a sheet pinned to the bottom of the viewport. */
+  .palette-sheet {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 35;
+    background: var(--surface);
+    border-top: 3px solid transparent;
+    border-image: var(--ku-flame) 1;
+    box-shadow: var(--ku-shadow-lifted);
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+
+  .palette-sheet-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 48px;
+    padding: 0.6rem 1rem;
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: var(--text);
+    background: var(--surface);
+    border: 0;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .palette-sheet-toggle::after {
+    content: '▲';
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  .palette-sheet[data-sheet-open='true'] .palette-sheet-toggle::after {
+    content: '▼';
+  }
+
+  /* Collapsed: the strip stays, the grid folds away. */
+  .palette-sheet[data-sheet-open='false'] .palette {
+    display: none;
+  }
+
+  .palette-sheet .palette {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0 1rem 1.25rem;
+  }
+
+  .palette-sheet .palette h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The action row sticks above the sheet: Previous / Save & Next always to hand. */
+  .exam-actions {
+    position: sticky;
+    bottom: 3.25rem;
+    z-index: 20;
+    margin-top: 1.25rem;
+    padding: 0.6rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--ku-shadow-lifted);
+  }
+
+  .exam-actions .btn {
+    flex: 1 1 8rem;
+  }
+
+  .question {
+    padding: 1rem;
+    border-radius: var(--radius);
+  }
+
+  .option {
+    padding: 0.85rem;
+  }
+
+  .modal {
+    padding: 1.1rem;
+  }
+}
+
+/*
+  On a desktop the sheet furniture is inert — the palette is an aside again.
+  `data-sheet-open` is simply not read at this width, so whatever state the
+  candidate left the sheet in on a phone cannot hide anything here.
+*/
+@media (min-width: 48.0625rem) {
+  .palette-sheet-toggle {
+    display: none;
+  }
+
+  .palette-sheet {
+    position: sticky;
+    top: 6.5rem;
+  }
+}
+
+/* ===========================================================================
+ * Print — a receipt and a result are things people print
+ * ======================================================================== */
+
+@media print {
+  .app-header,
+  .sidebar,
+  .exam-actions,
+  .exam-submit-row,
+  .palette-sheet > summary,
+  .btn {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .card,
+  .tile {
+    box-shadow: none;
+    border-color: #ccc;
+    break-inside: avoid;
+  }
+}
+
+/* ===========================================================================
+ * Student dashboard — exam cards (Pass 14)
+ * ======================================================================== */
+
+.exam-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.exam-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+/* The flame edge marks the card whose exam is open. */
+.exam-card:has(.badge[data-tone='live'])::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--ku-flame-v);
+}
+
+.exam-card-main {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+.exam-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.exam-card-title h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  letter-spacing: -0.012em;
+}
+
+.exam-card-main > .muted {
+  margin: 0.25rem 0 0;
+}
+
+.exam-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.75rem;
+  margin: 0.8rem 0 0;
+}
+
+.exam-card-meta div {
+  min-width: 0;
+}
+
+.exam-card-meta dt {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.exam-card-meta dd {
+  margin: 0.1rem 0 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.exam-card-action {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.exam-card-action .btn {
+  min-width: 7rem;
+}
+
+@media (max-width: 40rem) {
+  .exam-card-action {
+    width: 100%;
+  }
+
+  .exam-card-action .btn {
+    width: 100%;
+  }
+}
+
+/* ===========================================================================
+ * The standalone student screens' brand bar (Pass 14)
+ * ======================================================================== */
+
+/*
+  Used by the pre-exam flow, the receipt, the phone capture page and the
+  refusal pages — every screen that is deliberately outside the console frame.
+  No navigation: a candidate three minutes from a paper must not be offered a
+  way to wander out of it.
+*/
+.exam-brandbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  margin-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+}
+
+.exam-brandbar::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--ku-flame);
+}
+
+@media (max-width: 40rem) {
+  .exam-brandbar .brand-badge {
+    display: none;
+  }
+}
+
+/* The receipt's confirmation seal — the one unambiguous thing on the screen. */
+.receipt-seal {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid #bfdfcc;
+  border-left: 4px solid var(--ok);
+  border-radius: var(--radius-lg);
+  background: #e7f3ec;
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.receipt-seal-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ok);
+  color: var(--ku-white);
+  font-size: 1.1rem;
+  font-weight: 900;
+}
+
+/* ===========================================================================
+ * Results (Pass 14)
+ * ======================================================================== */
+
+.result-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+/* The exam's title, not a card label — so it is not the uppercase .card h2. */
+.result-card-title {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+  text-transform: none;
+  letter-spacing: -0.012em;
+  color: var(--text);
+}
+
+/*
+  The score. Large, tabular and in KU navy rather than red: a mark is a fact,
+  not an alert, and a red number beside a pass is the wrong reading.
+*/
+.score-figure {
+  margin: 0.5rem 0;
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ku-navy);
+}
+
+.score-figure-lg {
+  font-size: 2.2rem;
+}
+
+.score-figure-of {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+
+/* The per-question marks badge, "+4 / −1" (Pass 14). */
+.marks-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.15rem 0.65rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  font-size: 0.82rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.marks-badge-pos {
+  color: var(--ok);
+}
+
+.marks-badge-neg {
+  color: var(--warn);
+}
+
+.marks-badge-sep {
+  color: var(--border-strong);
+  font-weight: 400;
+}
+
+/* ===========================================================================
+ * Fill in the blank (Pass 15)
+ * ======================================================================== */
+
+/*
+  The sentence and its gaps are ONE paragraph, so the line wraps as prose and a
+  gap near a line end moves with the words around it. `line-height` is opened up
+  because an inline input is taller than the text it sits in and a normal
+  paragraph leading would make the lines collide.
+*/
+.fib-stem {
+  line-height: 2.4;
+}
+
+/*
+  The gap.
+
+  Underlined rather than boxed: on paper a blank is a rule, and a candidate
+  reading the sentence should see a gap in it rather than a form control dropped
+  into the middle of a line. The focus ring is the ordinary one — this is still
+  an input and must look focusable.
+*/
+.blank-input {
+  display: inline-block;
+  width: 10ch;
+  min-width: 6ch;
+  /* An inline control inside prose cannot be 44px tall without breaking the
+     line rhythm; it is still comfortably larger than the surrounding text, and
+     the whole sentence is the hit area for the keyboard user who tabs to it. */
+  min-height: 2.1rem;
+  padding: 0.1rem 0.5rem;
+  margin: 0 0.15rem;
+  font: inherit;
+  font-size: 0.95em;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  border: 0;
+  border-bottom: 2px solid var(--accent);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  text-align: center;
+  /* The candidate must be able to select and paste inside their own answer,
+     whatever the surrounding prose does. */
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.blank-input:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.blank-input:focus-visible {
+  outline: 3px solid var(--ku-blue);
+  outline-offset: 2px;
+  background: var(--surface);
+}
+
+.blank-input:disabled {
+  border-bottom-style: dashed;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* A gap that has been typed into, so the candidate can see what is left. */
+.blank-input:not(:placeholder-shown),
+.blank-input[value]:not([value='']) {
+  border-bottom-color: var(--ok);
+}
+
+.fill-in-blank > .muted {
+  margin: 0.5rem 0 1.25rem;
+}
+
+@media (max-width: 40rem) {
+  /* On a phone a long answer in a 10ch box is unreadable; give the gaps room
+     and let the sentence wrap around them. */
+  .blank-input {
+    width: 8ch;
+  }
+}
+
+/*
+  A gap in a reviewed fill-in-the-blank sentence (Pass 15).
+
+  Right and wrong are carried by the ✓/✕ glyph and an `.sr-only` word, with the
+  tint as reinforcement only — the §10 rule that colour is never the only
+  signal, applied to the one screen where a candidate is reading a mark.
+*/
+.fib-review-gap {
+  padding: 0.05em 0.45em;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  background: var(--surface-sunken);
+  color: var(--text);
+  border-bottom: 2px solid var(--border-strong);
+}
+
+.fib-review-gap[data-correct='true'] {
+  background: #e7f3ec;
+  border-bottom-color: var(--ok);
+  color: var(--ok);
+}
+
+.fib-review-gap[data-correct='false'] {
+  background: var(--accent-soft);
+  border-bottom-color: var(--danger);
+  color: var(--danger);
 }

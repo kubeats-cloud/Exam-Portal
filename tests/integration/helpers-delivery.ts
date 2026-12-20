@@ -25,6 +25,8 @@ export interface DeliveryFixture {
   bankId: string;
   scheduleId: string;
   sectionId: string;
+  /** Pass 10. Every section of the paper, in authored order. */
+  sectionIds: string[];
   studentId: string;
   /** Pass 9. Seeded locals named in `extraCandidates`, mapped to their user ids. */
   extraCandidateIds: Record<string, string>;
@@ -98,6 +100,53 @@ export async function buildDeliveryFixture(options?: {
     require_id_card?: boolean;
     require_face?: boolean;
   };
+  /**
+   * Pass 10. The ExamMode: `settings_jsonb.navigation` and `.timing.mode`.
+   *
+   * Defaults are the Pass 3 ones — free navigation on one exam clock — so every
+   * earlier suite keeps exercising the path where no section state exists at
+   * all, which is what every exam published before this pass looks like.
+   */
+  navigation?: {
+    mode: 'free' | 'linear' | 'sectional';
+    allowBackward?: boolean;
+    allowSectionReentry?: boolean;
+  };
+  /** 'section' (or 'per_section') gives each section its own clock. */
+  timingMode?: 'exam' | 'section' | 'global' | 'per_section';
+  /**
+   * Pass 10. More than one section, each with its own clock and its own slice of
+   * the paper.
+   *
+   * The question versions are dealt out across the sections in order, so a
+   * fixture asking for three sections of two questions needs six in the bank.
+   */
+  sections?: Array<{ title: string; durationSec?: number | null; questionCount: number }>;
+  /**
+   * Pass 11. `settings_jsonb.seb` (BUILD-SPEC §14).
+   *
+   * Set BEFORE publish, like every other frozen settings block, because Pass 2's
+   * freeze trigger refuses to change a published version's settings — for
+   * `service_role` too, which is the whole point of publishing. A fixture that
+   * needed Safe Exam Browser switched on afterwards would be asking the system to
+   * do the thing it exists to prevent.
+   */
+  seb?: {
+    require_seb?: boolean;
+    accept_keys?: Array<'config_key' | 'browser_exam_key'>;
+    allow_js_api?: boolean;
+    download_note?: string;
+    quit_password_set?: boolean;
+  };
+  /**
+   * Pass 11. The exam's Safe Exam Browser KEYS, written before publish.
+   *
+   * Required whenever `seb.require_seb` is on, because `sebPublishReadiness()`
+   * refuses to publish an exam that would refuse every candidate — which is the
+   * rule working, and which this fixture discovered the first time it tried to
+   * build a locked-down exam without one.
+   */
+  sebKeys?: { configKey?: string | null; browserExamKeys?: string[] };
   /** Pass 8. `settings_jsonb.grading` — double marking and blind marking. */
   grading?: {
     doubleMarking?: {
@@ -115,6 +164,10 @@ export async function buildDeliveryFixture(options?: {
   const graceSec = options?.graceSec ?? 60;
   const opensInMs = options?.opensInMs ?? -60_000; // already open
   const closesInMs = options?.closesInMs ?? 4 * 3_600_000;
+
+  /** Pass 10. Both spellings reach the same stored mode (see `TimingModeInput`). */
+  const sectionTimed =
+    options?.timingMode === 'section' || options?.timingMode === 'per_section';
 
   const examiner = await signInAs('examiner');
   const student = await signInAs('student');
@@ -177,8 +230,24 @@ export async function buildDeliveryFixture(options?: {
     title: `${label} exam ${run}`,
     description: 'delivery fixture',
     settings: {
-      timing: { totalDurationSec: durationSec, mode: 'exam', graceSec },
-      navigation: { mode: 'free', allowBackward: true, allowSectionReentry: false },
+      timing: {
+        /**
+         * Pass 10. A section-timed exam carries NO total duration: the attempt's
+         * is the sum of the section clocks, which `loadScheduleContext()`
+         * computes, and publish validation refuses an exam-timed paper with no
+         * total.
+         */
+        totalDurationSec: sectionTimed ? null : durationSec,
+        mode: options?.timingMode ?? 'exam',
+        graceSec,
+      },
+      navigation: {
+        mode: options?.navigation?.mode ?? 'free',
+        allowBackward:
+          options?.navigation?.allowBackward ??
+          (options?.navigation?.mode === 'linear' ? false : true),
+        allowSectionReentry: options?.navigation?.allowSectionReentry ?? false,
+      },
       feedback: {
         releasePolicy: options?.releasePolicy ?? 'after_close',
         showScore: options?.showScore ?? true,
@@ -194,6 +263,8 @@ export async function buildDeliveryFixture(options?: {
       // Pass 9. Absent means "capture nothing", which is what every version
       // published before this pass says by saying nothing.
       ...(options?.proctoring ? { proctoring: options.proctoring } : {}),
+      // Pass 11. Absent means "Safe Exam Browser is not required".
+      ...(options?.seb ? { seb: options.seb } : {}),
       integrityTier: options?.integrityTier ?? 'T0',
       integrity: {
         fullscreen_required: options?.fullscreenRequired ?? false,
@@ -204,22 +275,74 @@ export async function buildDeliveryFixture(options?: {
   });
   if ('error' in exam) throw new Error(`exam: ${exam.error}`);
 
-  const section = await createSection(examiner, exam.examVersionId, {
-    title: 'Part A',
-    durationSec: null,
-    scoringPolicy: {
-      partialCredit: options?.partialCredit ?? 'none',
-      negativeMarking: { enabled: true, override: null },
-      marksOverride: null,
-    },
-  });
-  if ('error' in section) throw new Error(`section: ${section.error}`);
+  /**
+   * Pass 10. One section by default — the Pass 3 shape — or as many as the test
+   * asked for, with the paper dealt out across them in order.
+   */
+  const sectionSpecs = options?.sections ?? [
+    { title: 'Part A', durationSec: sectionTimed ? durationSec : null, questionCount: versionIds.length },
+  ];
 
-  const added = await addFixedQuestions(examiner, section.sectionId, {
-    questionVersionIds: versionIds,
-    marksOverride: null,
-  });
-  if ('error' in added) throw new Error(`questions: ${added.error}`);
+  const sectionIds: string[] = [];
+  let cursor = 0;
+
+  for (const spec of sectionSpecs) {
+    const created = await createSection(examiner, exam.examVersionId, {
+      title: spec.title,
+      durationSec:
+        spec.durationSec !== undefined
+          ? spec.durationSec
+          : sectionTimed
+            ? durationSec
+            : null,
+      scoringPolicy: {
+        partialCredit: options?.partialCredit ?? 'none',
+        negativeMarking: { enabled: true, override: null },
+        marksOverride: null,
+      },
+    });
+    if ('error' in created) throw new Error(`section(${spec.title}): ${created.error}`);
+
+    const slice = versionIds.slice(cursor, cursor + spec.questionCount);
+    cursor += spec.questionCount;
+
+    if (slice.length !== spec.questionCount) {
+      throw new Error(
+        `section(${spec.title}) wanted ${spec.questionCount} questions but the bank had ${slice.length} left`,
+      );
+    }
+
+    const addedToSection = await addFixedQuestions(examiner, created.sectionId, {
+      questionVersionIds: slice,
+      marksOverride: null,
+    });
+    if ('error' in addedToSection) throw new Error(`questions(${spec.title}): ${addedToSection.error}`);
+
+    sectionIds.push(created.sectionId);
+  }
+
+  const section = { sectionId: sectionIds[0] as string };
+
+  /**
+   * Pass 11. The keys go in BEFORE publish.
+   *
+   * Written with the service-role client rather than through
+   * `set_exam_seb_config()`, because the fixture is not always acting as somebody
+   * who may configure the exam — several Pass 11 tests are about what happens
+   * when a candidate tries.
+   */
+  if (options?.sebKeys) {
+    const { error: keyError } = await service.from('exam_seb_configs').upsert(
+      {
+        exam_version_id: exam.examVersionId,
+        config_key: options.sebKeys.configKey ?? null,
+        browser_exam_keys: options.sebKeys.browserExamKeys ?? [],
+        start_url: 'http://127.0.0.1:3000/student',
+      },
+      { onConflict: 'exam_version_id' },
+    );
+    if (keyError) throw new Error(`seb keys: ${keyError.message}`);
+  }
 
   const published = await publishExamVersion(examiner, exam.examVersionId);
   if ('error' in published) throw new Error(`publish: ${JSON.stringify(published.details ?? published.error)}`);
@@ -274,6 +397,7 @@ export async function buildDeliveryFixture(options?: {
     bankId: bank.id,
     scheduleId: schedule.scheduleId,
     sectionId: section.sectionId,
+    sectionIds,
     studentId: studentUser!.id,
     closesAt,
     cleanup: async () => {

@@ -4,6 +4,7 @@ import type { Database } from '../../lib/db/types';
 import { MAX_DRAFT_ROWS, type ImportIssue } from '../../lib/contracts';
 import { readDocument } from '../../lib/services/imports/pdf-text';
 import { structureQuestions } from '../../lib/services/imports/pdf-structure';
+import { readQtiPackage } from '../../lib/services/imports/qti-package';
 import { serviceClient } from './precreate';
 
 /**
@@ -90,7 +91,12 @@ export async function parseOne(
     throw new Error(claimError.message);
   }
 
-  const claimed = (claim ?? {}) as { claimed?: boolean; fileName?: string; status?: string };
+  const claimed = (claim ?? {}) as {
+    claimed?: boolean;
+    fileName?: string;
+    kind?: string;
+    status?: string;
+  };
   if (!claimed.claimed) {
     // Already committed, cancelled, or finished by another worker.
     log('import_parse.noop', { draftId, status: claimed.status });
@@ -98,6 +104,7 @@ export async function parseOne(
   }
 
   const fileName = claimed.fileName ?? 'document.pdf';
+  const kind = claimed.kind ?? 'pdf';
 
   // --- read the bytes -----------------------------------------------------------
   const { data: base64, error: fileError } = await service.rpc('read_import_draft_file', {
@@ -119,6 +126,19 @@ export async function parseOne(
   }
 
   const bytes = new Uint8Array(Buffer.from(base64, 'base64'));
+
+  /**
+   * Pass 13 — a QTI 2.1 content package.
+   *
+   * A different READER, feeding the same draft rows into the same review screen
+   * and the same atomic commit. The branch is here, in the one place that knows
+   * what kind of file was uploaded, rather than in a second processor: a third
+   * parse job would be a third place for the "nothing auto-publishes" rule to
+   * be forgotten.
+   */
+  if (kind === 'qti') {
+    return parseQtiPackage(service, draftId, { name: fileName, bytes }, log);
+  }
 
   // --- read + structure ----------------------------------------------------------
   const read = await readDocument({ name: fileName, bytes });
@@ -182,6 +202,68 @@ export async function parseOne(
     rows: structured.rows.length,
     flagged,
     pages: read.read.pageCount,
+  };
+}
+
+/**
+ * The QTI half of the parse.
+ *
+ * Shorter than the PDF's because there is nothing to infer: a QTI item states
+ * its own type, options and answer key, so the work is reading it safely and
+ * saying what could not be carried across.
+ */
+async function parseQtiPackage(
+  service: SupabaseClient<Database>,
+  draftId: string,
+  file: { name: string; bytes: Uint8Array },
+  log: (message: string, meta?: Record<string, unknown>) => void,
+): Promise<ImportParseResult> {
+  const read = readQtiPackage(file);
+
+  if (!read.ok) {
+    await finish(service, draftId, read.kind, [], null, read.issues);
+    log('import_parse.qti_unparseable', {
+      draftId,
+      fileName: file.name,
+      reason: read.issues[0]?.message,
+    });
+    return { draftId, status: read.kind, rows: 0, flagged: 0, pages: 0 };
+  }
+
+  const rows = read.read.rows;
+  const notes = {
+    // A package has no PAGES. Reporting its item count as a page count would
+    // make the review screen say "8 pages" about a zip, which is the sort of
+    // small lie that makes a reader distrust everything beside it; the item
+    // counts live in the `qti` block, where they mean what they say.
+    pageCount: 0,
+    pagesParsed: 0,
+    pagesWithImages: [],
+    textLength: rows.reduce((sum, row) => sum + row.stem.length, 0),
+    looksScanned: false,
+    answerKeySource: 'inline',
+    issues: read.read.issues,
+    qti: read.read.notes,
+  };
+
+  await finish(service, draftId, 'ready', rows, notes, []);
+
+  const flagged = rows.filter((row) => row.flags.length > 0).length;
+  log('import_parse.qti_ready', {
+    draftId,
+    fileName: file.name,
+    rows: rows.length,
+    flagged,
+    manifest: read.read.notes.manifestFound,
+    skipped: read.read.notes.skipped.length,
+  });
+
+  return {
+    draftId,
+    status: 'ready',
+    rows: rows.length,
+    flagged,
+    pages: read.read.notes.itemFiles,
   };
 }
 

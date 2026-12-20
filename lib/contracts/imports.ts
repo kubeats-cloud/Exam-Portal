@@ -47,6 +47,47 @@ export const IMPORT_COLUMNS = [
    * at upload and has already been reviewed.
    */
   { key: 'stemImage', headers: ['stemimage', 'image', 'figure', 'imageid', 'imageref'], required: false },
+  /**
+   * Pass 15 — fill in the blank.
+   *
+   * The stem carries the `[[1]]`, `[[2]]` … markers and `correct` carries the
+   * accepted answers: one GROUP per blank in blank order, groups separated by
+   * `|`, alternatives within a group separated by `;`.
+   *
+   *     stem     The capital of France is [[1]] and its currency is the [[2]].
+   *     correct  Paris | euro; EUR
+   *
+   * `;` inside and `|` between, because an accepted answer routinely contains a
+   * comma ("Paris, France") and splitting on one would quietly cut an answer in
+   * half — the same reason `prompts` does not split on commas either.
+   *
+   * The five columns below are per-blank settings, `|`-separated in blank
+   * order. Each also accepts a SINGLE value, which applies to every blank — the
+   * common case is one rule for the whole sentence, and making an author repeat
+   * "no | no | no" to say it is how a template stops being used.
+   */
+  { key: 'blankLabels', headers: ['blanklabels', 'labels', 'blanklabel'], required: false },
+  { key: 'blankWeights', headers: ['blankweights', 'weights', 'blankmarks'], required: false },
+  {
+    key: 'blankCase',
+    headers: ['blankcase', 'casesensitive', 'case', 'matchcase'],
+    required: false,
+  },
+  {
+    key: 'blankTrim',
+    headers: ['blanktrim', 'trim', 'trimspaces'],
+    required: false,
+  },
+  {
+    key: 'blankSpaces',
+    headers: ['blankspaces', 'collapsespaces', 'collapsespace', 'ignorespaces'],
+    required: false,
+  },
+  {
+    key: 'blankPatterns',
+    headers: ['blankpatterns', 'patterns', 'regex', 'blankregex'],
+    required: false,
+  },
 ] as const;
 
 export type ImportColumnKey = (typeof IMPORT_COLUMNS)[number]['key'];
@@ -62,7 +103,12 @@ export type OptionLetter = (typeof OPTION_LETTERS)[number];
 export const ImportRowInput = z.object({
   type: z.string().trim().min(1, 'type is required'),
   stem: z.string().trim().min(1, 'stem is required').max(10_000),
-  correct: z.string().trim().min(1, 'correct answer is required').max(200),
+  /**
+   * 2000, not 200: a fill-in-the-blank row carries every blank's accepted
+   * answers in this one cell (Pass 15), and a six-gap sentence with two
+   * spellings each will not fit in 200 characters.
+   */
+  correct: z.string().trim().min(1, 'correct answer is required').max(2000),
   marks: z.string().trim().max(32).optional(),
   negative: z.string().trim().max(32).optional(),
   section: z.string().trim().max(120).optional(),
@@ -74,6 +120,12 @@ export const ImportRowInput = z.object({
   externalRef: z.string().trim().max(120).optional(),
   prompts: z.string().trim().max(4000).optional(),
   stemImage: z.string().trim().max(120).optional(),
+  blankLabels: z.string().trim().max(2000).optional(),
+  blankWeights: z.string().trim().max(200).optional(),
+  blankCase: z.string().trim().max(200).optional(),
+  blankTrim: z.string().trim().max(200).optional(),
+  blankSpaces: z.string().trim().max(200).optional(),
+  blankPatterns: z.string().trim().max(4000).optional(),
   options: z.record(z.string(), z.string()),
 });
 export type ImportRowInput = z.infer<typeof ImportRowInput>;

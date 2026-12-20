@@ -5,6 +5,7 @@
  *
  *   attempt.precreate   build every assigned candidate's paper at T−30min
  *   attempt.autosubmit  finalise one attempt at deadline + grace
+ *   attempt.section.lock lock one section at its own deadline + grace (Pass 10)
  *   attempt.grade       auto-grade a submitted attempt with lib/engine
  *   results.release     release a schedule's held results at closes_at
  *   results.deliver     send result emails (rate-limited, idempotent)
@@ -29,6 +30,7 @@ import { QUEUE, QUEUE_NAMES, type QueueName } from './queues';
 import { workerEnv } from './env';
 import { processPrecreate, serviceClient } from './processors/precreate';
 import { processAutoSubmit, sweepDueAttempts } from './processors/autosubmit';
+import { processSectionLock, sweepDueSections } from './processors/section-lock';
 import { processGrade, sweepUngradedAttempts } from './processors/grade';
 import { processRelease, sweepDueReleases } from './processors/release';
 import { processResultEmail, sweepPendingResultEmails } from './processors/email';
@@ -66,6 +68,12 @@ const processors: Partial<Record<QueueName, Registration>> = {
   },
   [QUEUE['attempt.autosubmit']]: {
     handler: ((job: Job) => processAutoSubmit(job as Job<{ attemptId: string }>)) as JobHandler,
+  },
+  [QUEUE['attempt.section.lock']]: {
+    handler: ((job: Job) =>
+      processSectionLock(
+        job as Job<{ attemptId: string; sectionId?: string }>,
+      )) as JobHandler,
   },
   [QUEUE['attempt.grade']]: {
     handler: ((job: Job) => processGrade(job as Job<{ attemptId: string }>)) as JobHandler,
@@ -197,6 +205,15 @@ async function main() {
     try {
       // Order matters only in that it is the exam-day order: finish attempts,
       // mark them, release them, then tell the candidates.
+      /**
+       * Pass 10: lock expired SECTIONS before finalising expired attempts.
+       *
+       * This order is the exam-day one. A section whose clock ran out in the
+       * last tick must stop accepting answers before anything else happens to
+       * the paper, and an attempt that is about to be auto-submitted has
+       * nothing left to gain from its sections being tidied afterwards.
+       */
+      await sweepDueSections(service, env.SWEEPER_BATCH, log);
       await sweepDueAttempts(service, env.SWEEPER_BATCH, log);
       /**
        * Pass 8: scan before grading.

@@ -1,4 +1,6 @@
 import { fail, isOk, issue, ok, type Result } from '../result';
+import type { QtiExportFragment } from '../qti/types';
+import { QTI_UNEXPORTABLE } from '../qti/export';
 import type {
   CandidatePresentation,
   CandidateView,
@@ -17,6 +19,8 @@ import { matchingHandler } from './matching';
 import { orderingHandler } from './ordering';
 import { essayHandler } from './essay';
 import { fileUploadHandler, photoUploadHandler } from './artifact-answers';
+import { codingHandler } from './coding';
+import { fillInBlankHandler } from './fill-in-blank';
 
 export * from './shared';
 export * from './mcq-single';
@@ -28,6 +32,9 @@ export * from './ordering';
 export * from './manual';
 export * from './essay';
 export * from './artifact-answers';
+export * from './coding';
+export * from './fill-in-blank';
+export * from './qti-fragments';
 
 /**
  * The question-type registry (docs/BUILD-SPEC.md §7). New exam types extend the
@@ -53,6 +60,8 @@ export const QUESTION_TYPES: Readonly<Record<QuestionTypeKey, RegisteredHandler>
   essay: essayHandler,
   file_upload: fileUploadHandler,
   photo_upload: photoUploadHandler,
+  coding: codingHandler,
+  fill_in_blank: fillInBlankHandler,
 });
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -164,4 +173,45 @@ export function gradeResponse(
   const score = handler.value.grade(value.value, version.answerKey, policy, version.payload);
 
   return ok({ score, maxMarks: policy.maxMarks });
+}
+
+/* ---------------------------------------------------------------------------
+ * QTI export (Pass 13)
+ * ------------------------------------------------------------------------- */
+
+/**
+ * The QTI fragment for one version, dispatched through the registry.
+ *
+ * A type whose handler does not implement `toQtiExport` is REFUSED with the
+ * reason the format gives, never approximated — the Pass 12 rule that an
+ * execution fault must not be scored as a zero, applied to a serialiser: an
+ * item that cannot be represented must be reported as missing from the package
+ * rather than written as a different question.
+ */
+export function qtiExportFragment(
+  version: QuestionVersionLike<unknown, unknown>,
+): Result<QtiExportFragment> {
+  const handler = resolveHandler(version.type);
+  if (!isOk(handler)) return fail(...handler.errors);
+
+  const toQtiExport = handler.value.toQtiExport;
+  if (toQtiExport === undefined) {
+    return fail(
+      issue(
+        'type',
+        'not_allowed',
+        QTI_UNEXPORTABLE[version.type] ??
+          `"${version.type}" questions cannot be written as QTI 2.1`,
+      ),
+    );
+  }
+
+  return toQtiExport.call(handler.value, version as never);
+}
+
+/** Every registered type that can be written as QTI 2.1. */
+export function qtiExportableTypes(): QuestionTypeKey[] {
+  return (QUESTION_TYPE_KEYS as readonly QuestionTypeKey[]).filter(
+    (key) => QUESTION_TYPES[key].toQtiExport !== undefined,
+  );
 }

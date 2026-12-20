@@ -37,13 +37,13 @@ export function ScoreHeadline({
 
   return (
     <p
-      style={{ fontSize: '2rem', fontWeight: 700, margin: '0.25rem 0' }}
+      className="score-figure score-figure-lg"
       data-testid="result-score"
       data-total={total}
       data-max-total={maxTotal}
     >
       {formatMarks(total)}{' '}
-      <span style={{ fontSize: '1.1rem', fontWeight: 400, color: 'var(--muted)' }}>
+      <span className="score-figure-of">
         / {formatMarks(maxTotal)}
         {percent === null ? null : ` · ${percent}%`}
       </span>

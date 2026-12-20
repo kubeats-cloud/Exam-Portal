@@ -3,8 +3,9 @@ import { requireGroup } from '@/lib/auth/guard';
 import { ConsoleShell } from '@/app/_components/console-shell';
 import { createClient } from '@/lib/db/server';
 import { MyExamsList } from './my-exams-list';
+import { BRAND_TEXT, CampusBackdrop } from '@/app/_components/brand';
 
-export const metadata = { title: 'My exams · Exam Portal' };
+export const metadata = { title: 'My exams · KU Exam360' };
 export const dynamic = 'force-dynamic';
 
 /** Whether a window is yet to open, open now, or already closed. */
@@ -94,8 +95,28 @@ export default async function StudentPage({
     };
   });
 
+  /*
+    Pass 14. The greeting on the hero, chosen from the hour.
+
+    Server-rendered like everything else on this page, which already reads the
+    clock to decide whether a window is open — so this costs nothing new and
+    cannot disagree with the rows beneath it.
+  */
+  const hour = new Date(nowMs).getUTCHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const firstName = (profile.full_name || profile.email).split(/[\s@]/u)[0];
+
   return (
     <ConsoleShell title="My exams" profile={profile} denied={denied}>
+      <section className="hero">
+        <CampusBackdrop />
+        <span className="hero-eyebrow">{BRAND_TEXT.institution}</span>
+        <h2>
+          {greeting}, {firstName} 👋
+        </h2>
+        <p>Here are your exams, results and updates.</p>
+      </section>
+
       {error ? (
         <p className="alert" role="alert">
           {error}

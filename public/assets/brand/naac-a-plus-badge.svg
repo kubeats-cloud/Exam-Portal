@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 40" role="img" aria-label="NAAC Accredited Grade A plus">
+  <title>NAAC Accredited Grade A+</title>
+  <rect x=".75" y=".75" width="130.5" height="38.5" rx="7" fill="#fff" stroke="#E1E6EB" stroke-width="1.5"/>
+  <circle cx="21" cy="20" r="12.5" fill="#24425F"/>
+  <text x="21" y="24.6" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="12.5" font-weight="700" fill="#FFC72C" text-anchor="middle">A+</text>
+  <text x="40" y="17" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#212B37">NAAC ACCREDITED</text>
+  <text x="40" y="29" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="9" font-weight="600" fill="#637083">Grade A+</text>
+</svg>

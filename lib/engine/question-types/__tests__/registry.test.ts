@@ -123,6 +123,62 @@ const VERSIONS: Record<QuestionTypeKey, QuestionVersionLike<never, never>> = {
     defaultMarks: 6,
     negativeMarks: 0,
   } as never,
+  /**
+   * Pass 12. The one registered type whose answer key is neither a correct
+   * option nor empty: it holds the HIDDEN tests, which is why
+   * `toCandidatePayload` is worth dispatching through the registry for.
+   */
+  coding: {
+    id: 'v-coding',
+    type: 'coding',
+    stemRich: 'Read two integers and print their sum.',
+    payload: {
+      languages: ['python3'],
+      limits: { timeSec: 2, memoryKb: 65536, outputKb: 64 },
+      visibleTests: [{ id: 'example', stdin: '1 2\n', expectedStdout: '3\n' }],
+    },
+    answerKey: {
+      hiddenTests: [{ id: 'hidden-1', stdin: '10 20\n', expectedStdout: '30\n' }],
+    },
+    defaultMarks: 10,
+    negativeMarks: 0,
+  } as never,
+  /**
+   * Pass 15. The accepted answers live in the ANSWER KEY, so the generic
+   * "carries no answer key" assertion below is already pointed at them; the
+   * dedicated suite further down gives them values that could come from nowhere
+   * else.
+   */
+  fill_in_blank: {
+    id: 'v-fib',
+    type: 'fill_in_blank',
+    stemRich: 'The capital of France is [[1]], and its currency is the [[2]].',
+    payload: {
+      blanks: [
+        {
+          id: 'b1',
+          label: 'the city',
+          weight: 1,
+          normalization: { trim: true, caseSensitive: false, collapseSpaces: true },
+        },
+        {
+          id: 'b2',
+          weight: 1,
+          normalization: { trim: true, caseSensitive: false, collapseSpaces: true },
+        },
+      ],
+    },
+    answerKey: {
+      blanks: [
+        { id: 'b1', accepted: ['Paris'] },
+        // Two genuinely different spellings — not 'euro'/'Euro', which this
+        // case-insensitive blank would (rightly) refuse as a redundant pair.
+        { id: 'b2', accepted: ['euro', 'EUR'] },
+      ],
+    },
+    defaultMarks: 4,
+    negativeMarks: 1,
+  } as never,
 };
 
 describe('registry', () => {
@@ -196,7 +252,16 @@ describe('toCandidatePayload dispatch', () => {
       'answerKey',
       'correctOptionId',
       'correctOptionIds',
-      'expected',
+      /**
+       * QUOTED, like `"order"` below.
+       *
+       * The bare substring `expected` was fine until Pass 12: a coding item's
+       * VISIBLE tests carry `expectedStdout`, which the candidate is meant to
+       * see — they are worked examples, inputs and outputs both. Matching the
+       * exact key keeps the guard pointed at numeric's answer key, which is what
+       * it was always for.
+       */
+      '"expected"',
       // matching's key is a list of pairs; ordering's is a list called "order".
       'pairs',
       '"order"',
@@ -204,6 +269,113 @@ describe('toCandidatePayload dispatch', () => {
       expect(serialised).not.toContain(leak);
     }
     expect(result.value.questionVersionId).toBe(VERSIONS[key].id);
+  });
+});
+
+describe('toCandidatePayload · coding (Pass 12)', () => {
+  it('carries the visible tests and NOT the hidden ones', () => {
+    const version = {
+      ...(VERSIONS.coding as unknown as Record<string, unknown>),
+      answerKey: {
+        hiddenTests: [
+          { id: 'hidden-1', stdin: 'SECRET-INPUT', expectedStdout: 'SECRET-OUTPUT' },
+        ],
+        referenceSolution: { language: 'python3', source: 'print(sum(map(int, input().split())))' },
+      },
+    };
+
+    const result = toCandidatePayload(version as never);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const serialised = JSON.stringify(result.value);
+
+    // What the candidate must see.
+    expect(serialised).toContain('example');
+    expect(serialised).toContain('expectedStdout');
+
+    // What they must never see.
+    for (const secret of [
+      'hidden-1',
+      'SECRET-INPUT',
+      'SECRET-OUTPUT',
+      'hiddenTests',
+      'referenceSolution',
+      'print(sum',
+    ]) {
+      expect(serialised, `the candidate view leaked ${secret}`).not.toContain(secret);
+    }
+  });
+});
+
+describe('toCandidatePayload · fill_in_blank (Pass 15)', () => {
+  it('carries the blanks and their normalisation, and NOT the accepted answers', () => {
+    const version = {
+      ...(VERSIONS.fill_in_blank as unknown as Record<string, unknown>),
+      answerKey: {
+        blanks: [
+          { id: 'b1', accepted: ['SECRET-CITY'], pattern: 'SECRET-PATTERN' },
+          { id: 'b2', accepted: ['SECRET-CURRENCY'] },
+        ],
+      },
+    };
+
+    const result = toCandidatePayload(version as never);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const serialised = JSON.stringify(result.value);
+
+    // What the candidate must see: the sentence, the gaps, and the rules their
+    // typing will be judged by.
+    expect(serialised).toContain('[[1]]');
+    expect(serialised).toContain('b1');
+    expect(serialised).toContain('caseSensitive');
+    expect(serialised).toContain('the city');
+
+    // What they must never see.
+    for (const secret of [
+      'SECRET-CITY',
+      'SECRET-CURRENCY',
+      'SECRET-PATTERN',
+      'accepted',
+      'pattern',
+    ]) {
+      expect(serialised, `the candidate view leaked ${secret}`).not.toContain(secret);
+    }
+  });
+
+  /**
+   * A payload is JSONB, so a hand-edited or imported row can hold anything.
+   * `toFillInBlankCandidatePayload` rebuilds each blank field by field rather
+   * than spreading it, and this is the test that keeps it that way.
+   */
+  it('strips an accepted answer that was smuggled into the PAYLOAD', () => {
+    const version = {
+      ...(VERSIONS.fill_in_blank as unknown as Record<string, unknown>),
+      payload: {
+        blanks: [
+          {
+            id: 'b1',
+            weight: 1,
+            normalization: { trim: true, caseSensitive: false, collapseSpaces: true },
+            accepted: ['SMUGGLED-ANSWER'],
+            pattern: 'SMUGGLED-PATTERN',
+          },
+        ],
+      },
+      stemRich: 'The capital of France is [[1]].',
+      answerKey: { blanks: [{ id: 'b1', accepted: ['Paris'] }] },
+    };
+
+    const result = toCandidatePayload(version as never);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const serialised = JSON.stringify(result.value);
+    expect(serialised).not.toContain('SMUGGLED-ANSWER');
+    expect(serialised).not.toContain('SMUGGLED-PATTERN');
+    expect(serialised).not.toContain('accepted');
   });
 });
 

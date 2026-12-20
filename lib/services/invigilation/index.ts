@@ -20,6 +20,7 @@ import {
   type LiveBoardView,
 } from '@/lib/contracts';
 import { enqueueAutoSubmit } from '@/lib/queue';
+import { armSectionLocks, loadSectionState } from '@/lib/services/attempts/sections';
 import type { Database } from '@/lib/db/types';
 
 type Client = SupabaseClient<Database>;
@@ -371,6 +372,9 @@ export async function resumeAttempt(
 
   const row = (data ?? {}) as { deadlineAt?: string; pausedSec?: number };
   if (row.deadlineAt) await rearmAutoSubmit(supabase, attemptId, row.deadlineAt);
+  // Pass 10: the RPC pushed every open section's deadline out by the paused
+  // seconds, so the lock jobs armed against the old ones have to move too.
+  await rearmSectionLocks(supabase, attemptId);
 
   return {
     result: {
@@ -405,6 +409,10 @@ export async function extendAttempt(
 
   const row = (data ?? {}) as { deadlineAt?: string };
   if (row.deadlineAt) await rearmAutoSubmit(supabase, attemptId, row.deadlineAt);
+  // Pass 10: the extension moved the open sections' deadlines with the exam's.
+  // Without this the candidate would be given the extra time and then locked out
+  // of the section they are working in at its old deadline anyway.
+  await rearmSectionLocks(supabase, attemptId);
 
   return {
     result: {
@@ -458,6 +466,14 @@ export async function reopenAttempt(
 
   const row = (data ?? {}) as { deadlineAt?: string; graceSec?: number };
   if (row.deadlineAt) await rearmAutoSubmit(supabase, attemptId, row.deadlineAt, row.graceSec);
+  /**
+   * Pass 10: a reopen UNLOCKED the sections and reset their clocks, so there is
+   * nothing left to lock until the candidate enters one. Re-arming is still the
+   * right call — it REMOVES the stale jobs from before the reopen, which would
+   * otherwise fire against the new sitting and lock a section the candidate has
+   * only just been given back.
+   */
+  await rearmSectionLocks(supabase, attemptId);
 
   return {
     result: {
@@ -487,6 +503,24 @@ export async function unlockLogin(
   return {
     result: { userId: parsed.data.userId, bucketsCleared: row.bucketsCleared ?? 0 },
   };
+}
+
+/**
+ * Moves every per-section lock job to its new deadline (Pass 10).
+ *
+ * Fail-soft like `rearmAutoSubmit`: a queue outage delays a section lock to the
+ * next sweep rather than failing an invigilator's action that has already been
+ * applied and audited — and the write gate refuses on TIME rather than on the
+ * lock row, so even a lost job cannot let a candidate answer past a section
+ * deadline.
+ */
+async function rearmSectionLocks(supabase: Client, attemptId: string): Promise<void> {
+  const state = await loadSectionState(supabase, attemptId);
+  if ('error' in state) {
+    console.warn(`[invigilation] section locks not re-armed for ${attemptId}: ${state.error}`);
+    return;
+  }
+  await armSectionLocks(state.state, attemptId);
 }
 
 /**

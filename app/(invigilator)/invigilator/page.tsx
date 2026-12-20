@@ -3,7 +3,7 @@ import { requireGroup } from '@/lib/auth/guard';
 import { createClient } from '@/lib/db/server';
 import { ConsoleShell } from '@/app/_components/console-shell';
 
-export const metadata = { title: 'Invigilator · Exam Portal' };
+export const metadata = { title: 'Invigilator · KU Exam360' };
 export const dynamic = 'force-dynamic';
 
 /**
@@ -41,8 +41,44 @@ export default async function InvigilatorPage({
 
   const rows = schedules ?? [];
 
+  const openNow = rows.filter(
+    (schedule) => schedule.opens_at <= nowIso && schedule.closes_at > nowIso,
+  ).length;
+  const upcoming = rows.filter((schedule) => schedule.opens_at > nowIso).length;
+
   return (
-    <ConsoleShell title="Invigilator console" profile={profile} denied={denied}>
+    <ConsoleShell
+      title="Invigilator console"
+      subtitle="Sittings open now, and those that opened or closed recently."
+      profile={profile}
+      denied={denied}
+    >
+      {/* Counted from the rows already fetched, against the one clock reading
+          taken for this render — so the tiles cannot disagree with the table. */}
+      <div className="tiles">
+        <div className="tile" data-tone="accent">
+          <span className="tile-icon" aria-hidden="true">
+            ●
+          </span>
+          <span className="tile-value">{openNow}</span>
+          <span className="tile-label">Open now</span>
+        </div>
+        <div className="tile" data-tone="info">
+          <span className="tile-icon" aria-hidden="true">
+            📅
+          </span>
+          <span className="tile-value">{upcoming}</span>
+          <span className="tile-label">Scheduled</span>
+        </div>
+        <div className="tile">
+          <span className="tile-icon" aria-hidden="true">
+            🗂
+          </span>
+          <span className="tile-value">{rows.length}</span>
+          <span className="tile-label">Sessions in view</span>
+        </div>
+      </div>
+
       <section className="card">
         <h2>Exam sessions</h2>
 

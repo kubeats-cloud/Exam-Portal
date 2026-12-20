@@ -1,4 +1,5 @@
 import type { AttemptReviewItem, MediaRef } from '@/lib/contracts';
+import { blankIsCorrect, splitStemByBlanks } from '@/lib/engine';
 import { formatMarks } from '@/app/_components/result-format';
 
 /**
@@ -301,14 +302,23 @@ export function AnswerReview({
             </p>
           </header>
 
-          <p className="question-stem">{item.stemRich}</p>
+          {/*
+            Pass 15. A fill-in-the-blank sentence is shown WITH the candidate's
+            answers in the gaps, so its reviewer renders the stem and this
+            paragraph stands down — the same split the runner makes.
+          */}
+          {item.type === 'fill_in_blank' ? null : (
+            <p className="question-stem">{item.stemRich}</p>
+          )}
 
           <ReviewFigure
             attemptId={attemptId}
             image={(item.payload as { media?: { stem?: MediaRef } } | null)?.media?.stem}
           />
 
-          {item.type === 'numeric' ? (
+          {item.type === 'fill_in_blank' ? (
+            <FillInBlankReview item={item} />
+          ) : item.type === 'numeric' ? (
             <NumericReview item={item} />
           ) : item.type === 'matching' ? (
             <MatchingReview item={item} />
@@ -320,5 +330,118 @@ export function AnswerReview({
         </article>
       ))}
     </section>
+  );
+}
+
+/** The two shapes this reviewer reads, named so the casts below stay legible. */
+interface BlankSpecView {
+  id: string;
+  label?: string;
+  normalization: { trim: boolean; caseSensitive: boolean; collapseSpaces: boolean };
+}
+
+interface BlankAnswerView {
+  id: string;
+  accepted: string[];
+  pattern?: string;
+}
+
+/**
+ * Fill in the blank, reviewed (Pass 15).
+ *
+ * Renders the sentence with what the candidate typed IN the gaps, then a table
+ * of what each gap accepted. Showing the stem with its raw `[[1]]` markers and
+ * a separate list of answers would make the reader reassemble the question in
+ * their head — and the whole point of a review is to see the paper as it was
+ * answered.
+ *
+ * Per-gap right/wrong is decided by the ENGINE's `blankIsCorrect()`, the same
+ * function that graded it. A second implementation here would be a second
+ * opinion about a mark the candidate can already see, which is how an appeal
+ * starts.
+ */
+function FillInBlankReview({ item }: { item: AttemptReviewItem }) {
+  const blanks =
+    (item.payload as { blanks?: BlankSpecView[] } | null)?.blanks ?? [];
+  const typed =
+    (item.response as { blanks?: Record<string, string> } | null)?.blanks ?? {};
+  const key =
+    (item.correctAnswer as { blanks?: BlankAnswerView[] } | null)?.blanks ?? [];
+  const keyed = new Map(key.map((entry) => [entry.id, entry]));
+
+  const segments = splitStemByBlanks(item.stemRich);
+
+  return (
+    <>
+      <p className="question-stem" data-testid="fib-review-stem">
+        {segments.map((segment, index) => {
+          if (segment.kind === 'text') return <span key={`t${index}`}>{segment.text}</span>;
+
+          const blank = blanks[segment.index - 1];
+          if (blank === undefined) return null;
+
+          const given = typed[blank.id] ?? '';
+          const answer = keyed.get(blank.id);
+          const right =
+            answer === undefined ? null : blankIsCorrect(given, answer, blank.normalization);
+
+          return (
+            <mark
+              key={blank.id}
+              className="fib-review-gap"
+              data-correct={right === null ? 'unknown' : right ? 'true' : 'false'}
+            >
+              {given.trim() === '' ? '—' : given}
+              {/* The glyph, not the colour, is what carries right/wrong (§10). */}
+              <span aria-hidden="true">{right === null ? '' : right ? ' ✓' : ' ✕'}</span>
+              <span className="sr-only">
+                {right === null ? '' : right ? ' (correct)' : ' (not correct)'}
+              </span>
+            </mark>
+          );
+        })}
+      </p>
+
+      <table className="summary-table" style={{ marginTop: '0.5rem' }}>
+        <thead>
+          <tr>
+            <th scope="col">Gap</th>
+            <th scope="col">Your answer</th>
+            <th scope="col">Accepted</th>
+          </tr>
+        </thead>
+        <tbody>
+          {blanks.map((blank, index) => {
+            const answer = keyed.get(blank.id);
+            const accepted = answer?.accepted ?? [];
+            return (
+              <tr key={blank.id}>
+                <th scope="row">{blank.label ?? `Gap ${index + 1}`}</th>
+                <td>
+                  {(typed[blank.id] ?? '').trim() === '' ? (
+                    <span className="muted">not answered</span>
+                  ) : (
+                    typed[blank.id]
+                  )}
+                </td>
+                <td data-testid={index === 0 ? 'correct-answer' : undefined}>
+                  {accepted.length === 0 ? (
+                    <span className="muted">—</span>
+                  ) : (
+                    accepted.join(', ')
+                  )}
+                  {answer?.pattern === undefined ? null : (
+                    <>
+                      {accepted.length > 0 ? ' · ' : ''}
+                      <span className="muted">anything matching /{answer.pattern}/</span>
+                    </>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </>
   );
 }

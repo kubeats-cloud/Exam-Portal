@@ -211,6 +211,45 @@ export async function enqueueAutoSubmit(
 }
 
 /**
+ * Lock one section of one attempt when its own clock runs out (Pass 10).
+ *
+ * The same two-path shape as the whole-exam auto-submit, and for the same
+ * reason: this delayed job is the PRECISE path and the worker's sweeper over
+ * `due_sections()` is the safety net. A section must lock on time whether the
+ * candidate is idle, offline, or has closed the laptop — and whether or not
+ * Redis was up when the clock started.
+ *
+ * The job id names the attempt AND the section, so a three-section paper arms
+ * three independent jobs. `-` rather than `:`, which BullMQ uses as its internal
+ * key separator (the Pass 3 lesson).
+ *
+ * `replace` defaults to TRUE here rather than false, which is the opposite of
+ * `enqueueAutoSubmit`. A section deadline moves on a pause, a resume and an
+ * extension, and re-entry re-arms it; there is no caller for whom the stale
+ * delay is the right one, and the trap has now cost four passes a bug each.
+ */
+export async function enqueueSectionLock(
+  attemptId: string,
+  sectionId: string,
+  lockAtMs: number,
+  replace = true,
+): Promise<EnqueueResult> {
+  return enqueue(
+    QUEUE['attempt.section.lock'],
+    'section-lock',
+    { attemptId, sectionId },
+    {
+      jobId: `section-lock-${attemptId}-${sectionId}`,
+      delay: delayUntil(lockAtMs),
+      attempts: 10,
+      backoff: { type: 'exponential', delay: 10_000 },
+      removeOnComplete: { age: 7 * 24 * 3600 },
+    },
+    replace,
+  );
+}
+
+/**
  * Auto-grade one submitted attempt (§6 step 5).
  *
  * The job id is the attempt, so a submit racing an auto-submit queues one job

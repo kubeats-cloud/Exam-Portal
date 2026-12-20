@@ -1,8 +1,15 @@
 'use client';
 
-import { countWords } from '@/lib/engine';
-import type { ArtifactView, CandidateQuestion, MediaRef, ResponseValue } from '@/lib/contracts';
-import { ArtifactAnswer, EssayAnswer } from './answer-controls';
+import { countWords, splitStemByBlanks } from '@/lib/engine';
+import type {
+  ArtifactView,
+  CandidateQuestion,
+  CodeRunView,
+  MediaRef,
+  ResponseValue,
+} from '@/lib/contracts';
+import { ArtifactAnswer, EssayAnswer, FillInBlankAnswer } from './answer-controls';
+import { CodeAnswer } from './code-answer';
 
 /**
  * The question renderer — the ONE definition of what a question looks like.
@@ -80,6 +87,7 @@ export function QuestionView({
   onBlockedCopy,
   mediaSrc,
   artifacts,
+  code,
 }: {
   question: CandidateQuestion;
   /**
@@ -112,6 +120,23 @@ export function QuestionView({
         refresh: () => Promise<void>;
       }
     | undefined;
+  /**
+   * Pass 12. How a coding item runs its example tests.
+   *
+   * Absent on a preview — the authoring form and the import review screen have
+   * no attempt for code to be run against — and the control then describes the
+   * button rather than offering one that cannot work, exactly as the upload
+   * control does.
+   *
+   * It is a CALLBACK and not a URL, because the browser must never hold the
+   * execution service's address: the runner asks this application, and this
+   * application asks Judge0 on its own isolated network.
+   */
+  code?:
+    | {
+        run: (language: string, source: string) => Promise<CodeRunView | string>;
+      }
+    | undefined;
 }) {
   const payload = question.payload as
     | {
@@ -130,6 +155,23 @@ export function QuestionView({
         maxFiles?: number;
         maxImages?: number;
         minImages?: number;
+        // Pass 12
+        languages?: string[];
+        starterCode?: Record<string, string>;
+        limits?: { timeSec: number; memoryKb: number; outputKb: number };
+        visibleTests?: Array<{
+          id: string;
+          name?: string;
+          stdin: string;
+          expectedStdout: string;
+        }>;
+        // Pass 15
+        blanks?: Array<{
+          id: string;
+          label?: string;
+          weight: number;
+          normalization: { trim: boolean; caseSensitive: boolean; collapseSpaces: boolean };
+        }>;
       }
     | null;
 
@@ -138,13 +180,65 @@ export function QuestionView({
   const media = payload?.media;
   const partImage = (id: string) => media?.parts?.[id];
 
+  /**
+   * The Pass 5 copy guards.
+   *
+   * Hoisted into a constant because Pass 15 gave the stem a second renderer: a
+   * fill-in-the-blank question's prose is the same question paper and must be
+   * protected identically, and two copies of five handlers is how the two come
+   * to disagree about one of them.
+   *
+   * A deterrent rather than a lock, and described as one: a determined
+   * candidate can photograph the screen or read the DOM, and nothing a web page
+   * does changes that. What this stops is the effortless path — select, Ctrl+C,
+   * paste into a chat window — which is the one that actually leaks question
+   * banks. Each attempt is recorded so an invigilator sees the pattern.
+   */
+  const copyGuards: React.HTMLAttributes<HTMLElement> = {
+    onCopy: (event) => {
+      event.preventDefault();
+      onBlockedCopy?.('copy_blocked');
+    },
+    onCut: (event) => {
+      event.preventDefault();
+      onBlockedCopy?.('copy_blocked');
+    },
+    onPaste: (event) => {
+      event.preventDefault();
+      onBlockedCopy?.('paste_blocked');
+    },
+    onContextMenu: (event) => {
+      event.preventDefault();
+      onBlockedCopy?.('context_menu_blocked');
+    },
+    onDragStart: (event) => event.preventDefault(),
+  };
+
   return (
     <section className="question" data-testid="question" data-position={question.position}>
       <header className="question-head">
         <h2>Question {question.position}</h2>
-        <p className="muted">
-          <strong>+{question.maxMarks}</strong>
-          {question.negativeMarks > 0 ? <> · −{question.negativeMarks} for a wrong answer</> : null}
+        {/*
+          Pass 14. The marks, as the reference sheet's "+4 / −1" badge.
+
+          Negative marking is shown in --ku-amber rather than red: it is a rule
+          of the paper the candidate was told about on the instructions screen,
+          not a warning about something that has gone wrong. The sign is part of
+          the text, so the two numbers are distinguishable without colour.
+        */}
+        <p className="marks-badge">
+          <span className="marks-badge-pos">+{question.maxMarks}</span>
+          {question.negativeMarks > 0 ? (
+            <>
+              <span className="marks-badge-sep" aria-hidden="true">
+                /
+              </span>
+              <span className="marks-badge-neg">
+                −{question.negativeMarks}
+                <span className="sr-only"> for a wrong answer</span>
+              </span>
+            </>
+          ) : null}
         </p>
       </header>
 
@@ -162,29 +256,27 @@ export function QuestionView({
         spec calls for is still outstanding; rendering as text is the safe side
         of that gap, not a substitute for it.
       */}
-      <p
-        className="question-stem no-copy"
-        data-testid="question-stem"
-        onCopy={(event) => {
-          event.preventDefault();
-          onBlockedCopy?.('copy_blocked');
-        }}
-        onCut={(event) => {
-          event.preventDefault();
-          onBlockedCopy?.('copy_blocked');
-        }}
-        onPaste={(event) => {
-          event.preventDefault();
-          onBlockedCopy?.('paste_blocked');
-        }}
-        onContextMenu={(event) => {
-          event.preventDefault();
-          onBlockedCopy?.('context_menu_blocked');
-        }}
-        onDragStart={(event) => event.preventDefault()}
-      >
-        {question.stemRich}
-      </p>
+      {/*
+        Pass 15. A fill-in-the-blank question's stem IS its answer control — the
+        inputs sit inside the sentence — so for that one type the control
+        renders the stem and this paragraph stands down. The copy guards travel
+        with it, so the prose is protected there exactly as it is here.
+      */}
+      {question.type === 'fill_in_blank' ? (
+        <FillInBlankAnswer
+          stem={question.stemRich}
+          blanks={payload?.blanks ?? []}
+          value={value}
+          disabled={disabled}
+          onAnswer={onAnswer}
+          splitStem={splitStemByBlanks}
+          copyGuards={copyGuards}
+        />
+      ) : (
+        <p className="question-stem no-copy" data-testid="question-stem" {...copyGuards}>
+          {question.stemRich}
+        </p>
+      )}
 
       <QuestionImage image={media?.stem} mediaSrc={mediaSrc} testId="stem-image" />
 
@@ -253,6 +345,27 @@ export function QuestionView({
               : 'The candidate attaches a file here.'}
           </p>
         )
+      ) : question.type === 'coding' ? (
+        <CodeAnswer
+          attemptItemId={question.attemptItemId}
+          languages={payload?.languages ?? []}
+          starterCode={payload?.starterCode}
+          limits={payload?.limits ?? { timeSec: 5, memoryKb: 131_072, outputKb: 256 }}
+          visibleTests={payload?.visibleTests ?? []}
+          value={value}
+          disabled={disabled}
+          onAnswer={onAnswer}
+          /*
+           * `onRun` is absent on a preview — the authoring form and the import
+           * review screen have no attempt for the code to be run against, and
+           * the control then describes the button rather than offering one that
+           * cannot work.
+           *
+           * Where it IS present it asks the SERVER: the browser never holds the
+           * execution service's address, and could not reach it if it did.
+           */
+          onRun={code?.run}
+        />
       ) : question.type === 'mcq_multi' ? (
         <MultiChoice
           options={options}

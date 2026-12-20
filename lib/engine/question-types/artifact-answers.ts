@@ -14,6 +14,7 @@ import type {
 } from '../types';
 import { mediaTargetIds, validateQuestionMedia, withMedia } from './shared';
 import { MAX_ANSWER_ARTIFACTS, validateArtifactResponse, validateManualDefinition } from './manual';
+import { manualQtiExport } from './qti-fragments';
 
 /**
  * file_upload and photo_upload — answers that are FILES (Pass 8, §15.2).
@@ -198,6 +199,7 @@ export const fileUploadHandler: QuestionTypeHandler<
     toFileUploadCandidatePayload(version, presentation),
   validateResponse: validateFileUploadResponse,
   grade: gradeFileUpload,
+  toQtiExport: (version) => manualQtiExport(version as never, 'file'),
 };
 
 /* ---------------------------------------------------------------------------
@@ -314,4 +316,5 @@ export const photoUploadHandler: QuestionTypeHandler<
     toPhotoUploadCandidatePayload(version, presentation),
   validateResponse: validatePhotoUploadResponse,
   grade: gradePhotoUpload,
+  toQtiExport: (version) => manualQtiExport(version as never, 'photo'),
 };

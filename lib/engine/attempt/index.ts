@@ -5,5 +5,6 @@
  * from a clock: that is what makes the countdown testable and what keeps the
  * device clock out of exam timing (docs/BUILD-SPEC.md §6).
  */
+export * from './answered';
 export * from './state-machine';
 export * from './timing';

@@ -17,6 +17,7 @@ import {
   validateChoicePayload,
   validatePolicy,
 } from './shared';
+import { multiChoiceQtiExport } from './qti-fragments';
 
 /**
  * mcq_multi — one or more correct options.
@@ -252,4 +253,5 @@ export const mcqMultiHandler: QuestionTypeHandler<
     toMultiChoiceCandidatePayload(version, presentation?.optionOrder),
   validateResponse: validateMultiChoiceResponse,
   grade: gradeMultiChoice,
+  toQtiExport: (version) => multiChoiceQtiExport(version),
 };
