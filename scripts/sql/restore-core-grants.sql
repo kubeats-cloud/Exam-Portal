@@ -19,8 +19,14 @@
 --   §2  function EXECUTE, all 142         — run this only if verify-grants.sql
 --                                           B or C returned rows
 --
--- Run `verify-grants.sql` again afterwards. All four audits should return zero
+-- Run `verify-grants.sql` again afterwards. All five audits should return zero
 -- rows.
+--
+-- THIS FILE COVERS `authenticated` AND THE SEVEN TABLES 0001 CREATES. It does
+-- NOT cover `service_role` on the twenty-eight tables 0002-0015 create, which
+-- left that role to the same Supabase default privileges and which broke the
+-- worker on a hand-applied database. That is `restore-service-role-grants.sql`,
+-- audited by section A3 of `verify-grants.sql`. Run both.
 -- =============================================================================
 
 

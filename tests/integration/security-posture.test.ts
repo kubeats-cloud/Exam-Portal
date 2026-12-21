@@ -435,3 +435,202 @@ describeDb('security posture · core table grants', () => {
     expect(row).toEqual(['true', 'true', 'true', 'false']);
   });
 });
+
+/**
+ * The same defect, one role further on — `service_role`, every public table.
+ *
+ * The block above was written for the login failure, so its matrix covers the
+ * seven tables 0001 creates plus `exam_seb_configs`, on migration 0019's
+ * finding that the blast radius was "exactly the seven tables 0001 creates and
+ * nothing else, because 0002 onward all grant explicitly".
+ *
+ * That finding is true of `authenticated` and FALSE of `service_role`. From
+ * 0002 to 0015 the pattern was `revoke all … from anon, authenticated` plus
+ * `grant … to authenticated`, with `service_role` left to Supabase's
+ * `alter default privileges`. Twenty-eight tables therefore came up with
+ * REFERENCES, TRIGGER and TRUNCATE and NO DML on a hand-applied hosted
+ * database, and the worker — the only `service_role` client there is — failed
+ * with `permission denied for table attempts` on pre-create and auto-submit and
+ * `permission denied for table schedule_analytics` on the analytics job.
+ *
+ * Nothing in the request path noticed, because the request path runs as
+ * `authenticated`: the portal looked healthy while exam day had no pre-created
+ * papers, no auto-submit and no analytics. Migration 0021 states the grants per
+ * table; this is what asks Postgres whether it did them.
+ *
+ * ## Why it enumerates the schema instead of listing tables
+ *
+ * The hardening pass's own lesson — "ask the database, exhaustively, not by
+ * name". A matrix of 43 tables can only ever prove something about those 43, so
+ * the second test below asserts that the matrix and `pg_class` name the SAME
+ * set: a table added next year fails this suite on the day it is created,
+ * rather than on the day a worker job needs it.
+ */
+describeDb('security posture · service_role table grants', () => {
+  /**
+   * [table, select, insert, update, delete] — the whole intended matrix, and
+   * the exact content of migration 0021 plus the explicit grants 0001/0011/0012
+   * and 0019 already carried.
+   *
+   * `false` is never an oversight here. `service_role` bypasses RLS, so a verb
+   * withheld from it is withheld on purpose and is restated beside the table.
+   */
+  const SERVICE_MATRIX: ReadonlyArray<
+    readonly [string, boolean, boolean, boolean, boolean]
+  > = [
+    // 0001 / 0019 — core identity. `roles` is reference data written by nobody;
+    // `audit_log` is append-only for everyone, service_role included.
+    ['orgs', true, true, true, true],
+    ['profiles', true, true, true, true],
+    ['roles', true, false, false, false],
+    ['user_roles', true, true, true, true],
+    ['cohorts', true, true, true, true],
+    ['cohort_members', true, true, true, true],
+    ['audit_log', true, true, false, false],
+    // 0002 — question bank. `question_versions` is append-only: author a new
+    // version, never edit one. Its SELECT is table-level for service_role and
+    // therefore includes the answer key, which is correct — the column-level
+    // grant that hides the key is `authenticated`'s, and grading is server-side.
+    ['question_banks', true, true, true, true],
+    ['questions', true, true, true, true],
+    ['question_versions', true, true, false, false],
+    ['media_assets', true, true, true, true],
+    // 0004 — exam builder. Publishing freezes a version by TRIGGER, not by a
+    // missing privilege, so the grant is full DML.
+    ['exams', true, true, true, true],
+    ['exam_versions', true, true, true, true],
+    ['sections', true, true, true, true],
+    ['section_rules', true, true, true, true],
+    ['schedules', true, true, true, true],
+    ['assignments', true, true, true, true],
+    ['accommodations', true, true, true, true],
+    // 0005 — delivery core. An answer is superseded, never deleted;
+    // response_events is a log of what the browser reported.
+    ['attempts', true, true, true, true],
+    ['attempt_items', true, true, true, true],
+    ['responses', true, true, true, false],
+    ['response_events', true, true, false, false],
+    // 0007 — grading. A re-grade is an UPDATE (apply_attempt_grade() upserts by
+    // primary key); release is one-way. Neither is ever a DELETE.
+    ['grades', true, true, true, false],
+    ['results', true, true, true, false],
+    ['result_deliveries', true, true, true, true],
+    ['schedule_analytics', true, true, true, true],
+    // 0008 — integrity. Append-only, so a signal cannot be edited away after a
+    // paper has been ended by it. login_attempts is cleared by
+    // login_throttle_reset(), a DEFINER function, so service_role has no DELETE.
+    ['integrity_events', true, true, false, false],
+    ['invigilator_actions', true, true, false, false],
+    ['login_attempts', true, true, true, false],
+    // 0009 — imports. Staged bytes are written once and removed once parsed.
+    ['import_drafts', true, true, true, true],
+    ['import_draft_files', true, true, false, true],
+    // 0011 — manual grading.
+    ['answer_artifacts', true, true, true, true],
+    ['grading_tasks', true, true, true, true],
+    ['grader_marks', true, true, true, true],
+    ['capture_tokens', true, true, true, true],
+    // 0012 — proctoring and identity.
+    ['attempt_identity', true, true, true, true],
+    ['storage_purge_queue', true, true, true, true],
+    // 0013 — section clocks.
+    ['attempt_sections', true, true, true, true],
+    // 0014 — SEB and SSO. A missing grant on exam_seb_configs is SILENT: the
+    // read ignores its error and SEB reads as "no Browser Exam Key configured".
+    ['exam_seb_configs', true, true, true, true],
+    ['sso_identities', true, true, true, true],
+    ['sso_role_mappings', true, true, true, true],
+    // 0015 — coding questions.
+    ['code_submissions', true, true, true, true],
+    ['code_test_results', true, true, true, true],
+  ];
+
+  const VERBS = ['select', 'insert', 'update', 'delete'] as const;
+
+  it('every public table carries exactly the service_role grants its code needs', () => {
+    // Four columns, not one concatenated string — `querySql` splits on `|`.
+    const probes = SERVICE_MATRIX.flatMap(([table]) =>
+      VERBS.map(
+        (priv) =>
+          `select '${table}' as t, '${priv}' as p, ` +
+          `has_table_privilege('service_role', 'public.${table}', '${priv}')::text as granted`,
+      ),
+    ).join(' union all ');
+
+    const actual = new Map(
+      querySql(`${probes};`).map((row) => [`${row[0]}|${row[1]}`, row[2] === 'true'] as const),
+    );
+
+    const wrong = SERVICE_MATRIX.flatMap(([table, ...want]) =>
+      VERBS.flatMap((priv, index) =>
+        actual.get(`${table}|${priv}`) === want[index]
+          ? []
+          : [`service_role ${want[index] ? 'needs' : 'must not have'} ${priv} on ${table}`],
+      ),
+    );
+
+    expect(
+      wrong,
+      'see migration 0021 and scripts/sql/restore-service-role-grants.sql',
+    ).toEqual([]);
+  });
+
+  /**
+   * The matrix above is only as good as its coverage, and a list that silently
+   * omits a table passes by not looking. Asked of `pg_class` in both
+   * directions, so neither an added nor a removed table can go unnoticed.
+   */
+  it('the matrix names every table in public, and only tables that exist', () => {
+    const live = querySql(`
+      select c.relname
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind in ('r', 'p')
+      order by c.relname;
+    `).flat();
+
+    const declared = new Set(SERVICE_MATRIX.map(([table]) => table));
+
+    expect(
+      live.filter((table) => !declared.has(table)),
+      'a public table with no service_role expectation — add it to SERVICE_MATRIX, ' +
+        'to scripts/sql/verify-grants.sql section A3 and to ' +
+        'scripts/sql/restore-service-role-grants.sql',
+    ).toEqual([]);
+
+    expect(
+      [...declared].filter((table) => !live.includes(table)).sort(),
+      'SERVICE_MATRIX names a table that does not exist',
+    ).toEqual([]);
+  });
+
+  /**
+   * TRUNCATE is a DELETE that no trigger and no policy can see, so for the four
+   * append-only tables it has to be withheld as well — and a hand-applied
+   * database was reported holding exactly this privilege where it holds no DML
+   * at all, which is why it is asserted separately rather than assumed to
+   * follow from DELETE.
+   */
+  it('service_role cannot TRUNCATE an append-only table', () => {
+    const appendOnly = [
+      'audit_log',
+      'question_versions',
+      'integrity_events',
+      'invigilator_actions',
+    ];
+
+    const rows = querySql(
+      appendOnly
+        .map(
+          (table) =>
+            `select '${table}' as t, ` +
+            `has_table_privilege('service_role', 'public.${table}', 'truncate')::text as granted`,
+        )
+        .join(' union all ') + ';',
+    );
+
+    expect(
+      rows.filter((row) => row[1] === 'true').map((row) => row[0]),
+      'an append-only table must not be truncatable, by service_role either',
+    ).toEqual([]);
+  });
+});

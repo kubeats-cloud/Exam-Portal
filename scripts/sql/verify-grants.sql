@@ -2,20 +2,39 @@
 -- verify-grants.sql — READ ONLY. Paste into the hosted Supabase SQL Editor.
 -- =============================================================================
 --
--- Four audits. None of them writes anything.
+-- Five audits. None of them writes anything.
 --
---   A.  Table DML grants on the public schema          — the login failure
+--   A.  `authenticated` DML grants, core tables        — the login failure
 --   A2. anon reach + the profiles column grant
+--   A3. `service_role` DML grants, EVERY public table  — the worker failure
 --   B.  Function EXECUTE, quick rule-based sweep       — "did any grant land?"
 --   C.  Function EXECUTE, exact diff vs the migrations — the thorough answer
 --
--- Run A first. If it returns rows, run `restore-core-grants.sql` §1.
+-- Run A and A3 first. If A returns rows, run `restore-core-grants.sql` §1. If
+-- A3 returns rows, run `restore-service-role-grants.sql`.
+--
 -- Run B and C before deciding anything about function grants: C embeds the
 -- EXPECTED grant for all 142 functions the migrations grant, derived
 -- mechanically from `supabase/migrations/*.sql`, so it answers the question
 -- "which function grants are actually missing" rather than assuming an answer.
 --
--- A clean database returns ZERO ROWS from all four.
+-- ## Why A3 exists, and why it is table-complete rather than a list
+--
+-- A was written for the login failure, so it covers the seven tables 0001
+-- creates plus `exam_seb_configs`, on the finding that "0002 onward all grant
+-- explicitly". That is true of `authenticated` and FALSE of `service_role`:
+-- twelve migrations named `authenticated` and left `service_role` to Supabase's
+-- `alter default privileges`, which does not apply to a hand-applied database.
+-- Twenty-eight tables therefore came up with REFERENCES, TRIGGER and TRUNCATE
+-- and no DML — invisible from the request path, which runs as `authenticated`,
+-- and fatal to the worker, which is the only `service_role` client there is.
+--
+-- So A3 enumerates EVERY table in `public` and reports one that is absent from
+-- its expectation list as UNDECLARED, rather than passing by not mentioning it.
+-- A list that can only ever prove something about the rows in it is the mistake
+-- the function audit already made once (see the note above section B).
+--
+-- A clean database returns ZERO ROWS from all five.
 -- =============================================================================
 
 
@@ -145,6 +164,133 @@ where a.attrelid = 'public.profiles'::regclass
   and has_column_privilege('authenticated', 'public.profiles', a.attname, 'update')
 
 order by 1, 2;
+
+
+-- -----------------------------------------------------------------------------
+-- A3. `service_role` DML grants — EVERY table in the public schema
+-- -----------------------------------------------------------------------------
+-- Reports a row for each (table, privilege) where what Postgres actually grants
+-- `service_role` disagrees with what the migrations intend, plus a row for any
+-- public table this audit does not yet know about.
+--
+-- `service_role` bypasses RLS but STILL NEEDS THE GRANT, so for most tables the
+-- intended state is all four verbs. The FALSE entries are the deliberate
+-- narrowings the migrations specify, and they are the reason this is a written
+-- matrix rather than `grant all on all tables in schema public`:
+--
+--   append-only (statement triggers reject `service_role` too)
+--     audit_log · question_versions · integrity_events · invigilator_actions
+--   no DELETE — a mark or an answer is corrected by re-marking, never erased
+--     responses · grades · results
+--   no UPDATE and no DELETE — an event log of what the browser reported
+--     response_events
+--   reference data, written by nobody
+--     roles
+--   the verb happens inside a SECURITY DEFINER function as the table OWNER
+--     login_attempts (no DELETE) · import_draft_files (no UPDATE)
+--
+-- Verdicts:
+--   MISSING GRANT    — the worker cannot do something it must. Fix with
+--                      `restore-service-role-grants.sql`.
+--   EXTRA GRANT      — a privilege the migrations withhold. Same file: its
+--                      §3 and §4 re-assert every revoke.
+--   UNDECLARED TABLE — a table exists that this audit has no expectation for.
+--                      Add it here and to
+--                      `tests/integration/security-posture.test.ts`.
+-- -----------------------------------------------------------------------------
+with expected (tbl, s, i, u, d) as (
+  values
+    -- 0001 / 0019 — the core identity tables (already explicit).
+    ('orgs',                true, true,  true,  true ),
+    ('profiles',            true, true,  true,  true ),
+    ('roles',               true, false, false, false),
+    ('user_roles',          true, true,  true,  true ),
+    ('cohorts',             true, true,  true,  true ),
+    ('cohort_members',      true, true,  true,  true ),
+    ('audit_log',           true, true,  false, false),
+    -- 0002 — question bank.
+    ('question_banks',      true, true,  true,  true ),
+    ('questions',           true, true,  true,  true ),
+    ('question_versions',   true, true,  false, false),
+    ('media_assets',        true, true,  true,  true ),
+    -- 0004 — exam builder and scheduling.
+    ('exams',               true, true,  true,  true ),
+    ('exam_versions',       true, true,  true,  true ),
+    ('sections',            true, true,  true,  true ),
+    ('section_rules',       true, true,  true,  true ),
+    ('schedules',           true, true,  true,  true ),
+    ('assignments',         true, true,  true,  true ),
+    ('accommodations',      true, true,  true,  true ),
+    -- 0005 — delivery core.
+    ('attempts',            true, true,  true,  true ),
+    ('attempt_items',       true, true,  true,  true ),
+    ('responses',           true, true,  true,  false),
+    ('response_events',     true, true,  false, false),
+    -- 0007 — grading and results.
+    ('grades',              true, true,  true,  false),
+    ('results',             true, true,  true,  false),
+    ('result_deliveries',   true, true,  true,  true ),
+    ('schedule_analytics',  true, true,  true,  true ),
+    -- 0008 — integrity and invigilation.
+    ('integrity_events',    true, true,  false, false),
+    ('invigilator_actions', true, true,  false, false),
+    ('login_attempts',      true, true,  true,  false),
+    -- 0009 — import drafts.
+    ('import_drafts',       true, true,  true,  true ),
+    ('import_draft_files',  true, true,  false, true ),
+    -- 0011 — manual grading.
+    ('answer_artifacts',    true, true,  true,  true ),
+    ('grading_tasks',       true, true,  true,  true ),
+    ('grader_marks',        true, true,  true,  true ),
+    ('capture_tokens',      true, true,  true,  true ),
+    -- 0012 — proctoring and identity.
+    ('attempt_identity',    true, true,  true,  true ),
+    ('storage_purge_queue', true, true,  true,  true ),
+    -- 0013 — navigation and timing.
+    ('attempt_sections',    true, true,  true,  true ),
+    -- 0014 — SEB and SSO.
+    ('exam_seb_configs',    true, true,  true,  true ),
+    ('sso_identities',      true, true,  true,  true ),
+    ('sso_role_mappings',   true, true,  true,  true ),
+    -- 0015 — coding questions.
+    ('code_submissions',    true, true,  true,  true ),
+    ('code_test_results',   true, true,  true,  true )
+),
+live as (
+  select c.relname::text as tbl
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind in ('r', 'p')
+),
+flat as (
+  select e.tbl, v.priv, v.want
+  from expected e
+  cross join lateral (values
+    ('select', e.s), ('insert', e.i), ('update', e.u), ('delete', e.d)
+  ) as v(priv, want)
+)
+select
+  f.tbl                                                          as table_name,
+  f.priv                                                         as privilege,
+  f.want                                                         as expected,
+  has_table_privilege('service_role', 'public.' || f.tbl, f.priv) as actual,
+  case when f.want then 'MISSING GRANT' else 'EXTRA GRANT' end    as verdict
+from flat f
+join live l on l.tbl = f.tbl
+where has_table_privilege('service_role', 'public.' || f.tbl, f.priv) <> f.want
+
+union all
+-- A table the migrations grant that does not exist would be a stranger problem
+-- than a missing grant, so it is reported rather than skipped by the join.
+select e.tbl, '(all)', null, null, 'TABLE NOT PRESENT'
+from expected e
+where e.tbl not in (select tbl from live)
+
+union all
+select l.tbl, '(all)', null, null, 'UNDECLARED TABLE — add it to this audit'
+from live l
+where l.tbl not in (select tbl from expected)
+
+order by verdict, table_name, privilege;
 
 
 -- -----------------------------------------------------------------------------

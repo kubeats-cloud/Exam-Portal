@@ -198,6 +198,12 @@ alter table public.exam_seb_configs enable row level security;
 grant select on public.sso_identities    to authenticated;
 grant select on public.sso_role_mappings to authenticated;
 
+-- `service_role` stated explicitly, for the same reason the `exam_seb_configs`
+-- grant above is: the OIDC callback provisions an identity and reads the role
+-- mappings with the service client, before any session exists. See 0021.
+grant select, insert, update, delete on public.sso_identities    to service_role;
+grant select, insert, update, delete on public.sso_role_mappings to service_role;
+
 alter table public.sso_identities    enable row level security;
 alter table public.sso_role_mappings enable row level security;
 

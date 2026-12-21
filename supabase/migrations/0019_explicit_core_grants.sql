@@ -130,8 +130,16 @@ revoke update, delete, truncate       on public.audit_log from authenticated, se
 -- behave as though no Browser Exam Key were configured — a security control
 -- reading as "not switched on" because of a missing grant. Stated explicitly.
 --
--- `public.result_deliveries` carries the same 0007 revoke and is deliberately
--- left alone: nothing reads or writes it outside the SECURITY DEFINER RPCs that
--- own it, so it keeps the "function-only table" shape on purpose.
+-- `public.result_deliveries` carries the same 0007 revoke and is left alone
+-- here, on the reading that nothing touches it outside the SECURITY DEFINER RPCs
+-- that own it.
+--
+-- CORRECTED BY 0021: that reading was wrong in two ways. The E2E and integration
+-- suites read the ledger directly with the service client, and — more to the
+-- point — the `service_role` half of this whole defect was never checked at all.
+-- 0019's claim that the blast radius is "exactly the seven tables 0001 creates
+-- and nothing else, because 0002 onward all grant explicitly" holds for
+-- `authenticated` and NOT for `service_role`: twenty-eight tables, this one
+-- included, left that role to the same default privileges. See 0021.
 grant select, insert, update, delete on public.exam_seb_configs to service_role;
 revoke all                           on public.exam_seb_configs from anon, authenticated;

@@ -382,6 +382,18 @@ grant select on public.schedule_analytics to authenticated;
 -- A delivery ledger is operational data: staff read it through the API, a
 -- candidate has no business with it at all.
 
+-- `service_role` stated explicitly rather than left to Supabase's
+-- `alter default privileges … grant all on tables`, which does not apply when
+-- these files are applied by hand in the hosted SQL Editor. The grading job
+-- upserts `grades`/`results`, the analytics job writes `schedule_analytics`
+-- (its absence is the "permission denied for table schedule_analytics" a hosted
+-- worker reported), and `result_deliveries` is the email idempotency claim. See
+-- migration 0021.
+grant select, insert, update          on public.grades             to service_role;
+grant select, insert, update          on public.results            to service_role;
+grant select, insert, update, delete  on public.result_deliveries  to service_role;
+grant select, insert, update, delete  on public.schedule_analytics to service_role;
+
 -- Nobody deletes a mark. A correction is a new mark, not an erasure.
 revoke delete on public.grades  from authenticated, service_role;
 revoke delete on public.results from authenticated, service_role;

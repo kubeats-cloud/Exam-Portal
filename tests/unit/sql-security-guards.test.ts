@@ -290,10 +290,24 @@ describe('every migration ships a rollback', () => {
  * an invariant rather than a habit: a `create table` in `public` must be
  * followed, somewhere in the migration set, by an explicit GRANT naming it, or
  * by an explicit REVOKE ALL naming it — the second being how this schema says
- * "this table is reachable through SECURITY DEFINER functions only"
- * (`result_deliveries`, `sso_identities`, `sso_role_mappings`).
+ * "this table is reachable through SECURITY DEFINER functions only".
  *
  * Silence is the one thing a table may not say about its own privileges.
+ *
+ * ## The hole this guard had, and the second assertion that closes it
+ *
+ * "An explicit GRANT or REVOKE ALL naming the table" was satisfied by
+ * `revoke all on public.attempts from anon, authenticated` — which says nothing
+ * whatever about `service_role`. So the guard was green while twenty-eight
+ * tables left that role's privileges to the same Supabase default, and a
+ * hand-applied hosted database gave the worker REFERENCES, TRIGGER and TRUNCATE
+ * and no DML: `permission denied for table attempts` on pre-create and
+ * auto-submit, `permission denied for table schedule_analytics` on the analytics
+ * job, and nothing wrong anywhere in the request path, which runs as
+ * `authenticated`.
+ *
+ * The rule is therefore per ROLE, not per table: each table must be named by a
+ * statement that also names `service_role`. See migration 0021.
  */
 describe('a table never relies on default privileges', () => {
   const sql = migrationFiles()
@@ -330,6 +344,27 @@ describe('a table never relies on default privileges', () => {
           'Its privileges therefore come from Supabase default privileges, which ' +
           'do not apply when the migrations are run by hand in the hosted SQL ' +
           'Editor. State them (see migration 0019).',
+      ).toBe(true);
+    },
+  );
+
+  it.each([...new Set(created)].sort())(
+    'public.%s states its privileges for service_role by name',
+    (table) => {
+      // `to authenticated, service_role` and `from anon, service_role` both
+      // count: the role list is what matters, not which keyword introduces it.
+      const named = new RegExp(
+        `(?:grant|revoke)\\s+[a-z0-9_,()\\s]+\\s+on\\s+public\\.${table}\\s+` +
+          `(?:to|from)\\s+[a-z_0-9,\\s]*service_role`,
+        'i',
+      ).test(sql);
+
+      expect(
+        named,
+        `public.${table} is never named by a GRANT or REVOKE that also names ` +
+          'service_role, so the worker\'s privileges on it come from Supabase ' +
+          'default privileges — which do not apply to a database whose ' +
+          'migrations were applied by hand. State them (see migration 0021).',
       ).toBe(true);
     },
   );

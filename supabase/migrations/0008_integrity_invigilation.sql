@@ -340,9 +340,23 @@ revoke update, delete, truncate on public.invigilator_actions from authenticated
 revoke insert on public.integrity_events    from authenticated;
 revoke insert on public.invigilator_actions from authenticated;
 
+-- `service_role` stated explicitly rather than left to Supabase's
+-- `alter default privileges … grant all on tables`, which does not apply when
+-- these files are applied by hand in the hosted SQL Editor. Append-only for the
+-- worker too: the revokes above name `service_role` and the grant here is what
+-- they narrow. See migration 0021.
+grant select, insert on public.integrity_events    to service_role;
+grant select, insert on public.invigilator_actions to service_role;
+
 -- login_attempts is never read by a session, not even its own row: it would
 -- confirm which accounts exist and which are under attack.
-grant select, insert, update on public.login_attempts to service_role;
+--
+-- No DELETE: the counter is cleared by `login_throttle_reset()`, a SECURITY
+-- DEFINER function running as the table owner, so `service_role` never performs
+-- that delete itself. The revoke is explicit because Supabase's default
+-- privileges hand it out where nothing can use it (0021 section 4).
+grant  select, insert, update on public.login_attempts to service_role;
+revoke delete                 on public.login_attempts from service_role;
 
 -- -----------------------------------------------------------------------------
 -- 7. Row Level Security

@@ -140,6 +140,12 @@ create trigger attempt_sections_set_updated_at
 revoke all on public.attempt_sections from anon, authenticated;
 grant select on public.attempt_sections to authenticated;
 
+-- `service_role` stated explicitly rather than left to Supabase's
+-- `alter default privileges … grant all on tables`, which does not apply when
+-- these files are applied by hand in the hosted SQL Editor. `lock_due_sections()`
+-- and the per-section sweeper write these rows. See migration 0021.
+grant select, insert, update, delete on public.attempt_sections to service_role;
+
 alter table public.attempt_sections enable row level security;
 
 create policy attempt_sections_select_own on public.attempt_sections

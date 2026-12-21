@@ -201,6 +201,15 @@ grant select, insert, update, delete on public.question_banks to authenticated;
 grant select, insert, update, delete on public.questions      to authenticated;
 grant select, insert, update, delete on public.media_assets   to authenticated;
 
+-- `service_role` stated explicitly rather than left to Supabase's
+-- `alter default privileges … grant all on tables`. That default applies under
+-- `supabase db reset` and NOT when these files are applied by hand in the hosted
+-- SQL Editor, which is how twenty-eight tables came up with no DML grant for the
+-- worker at all. See migration 0021.
+grant select, insert, update, delete on public.question_banks to service_role;
+grant select, insert, update, delete on public.questions      to service_role;
+grant select, insert, update, delete on public.media_assets   to service_role;
+
 -- question_versions: column-level SELECT that deliberately OMITS answer_key_jsonb.
 -- A request for that column — including `select=*`, which PostgREST expands to
 -- every column — is refused by Postgres itself, before RLS is even consulted.
@@ -214,6 +223,11 @@ grant insert (
   id, question_id, version, type, stem_rich, payload_jsonb, answer_key_jsonb,
   default_marks, negative_marks, created_by, created_at
 ) on public.question_versions to authenticated;
+
+-- `service_role` is the trusted backend role and reads the whole row, the key
+-- included: grading is server-side by design, and the column-level grant above
+-- is what keeps the key away from a SESSION. Stated explicitly (see 0021).
+grant select, insert on public.question_versions to service_role;
 
 -- Immutable: no UPDATE or DELETE grant at all, for anyone.
 revoke update, delete, truncate on public.question_versions from authenticated, service_role;

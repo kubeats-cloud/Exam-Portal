@@ -485,6 +485,19 @@ grant select, insert, update, delete on public.schedules      to authenticated;
 grant select, insert, update, delete on public.assignments    to authenticated;
 grant select, insert, update, delete on public.accommodations to authenticated;
 
+-- `service_role` stated explicitly rather than left to Supabase's
+-- `alter default privileges … grant all on tables`, which does not apply when
+-- these files are applied by hand in the hosted SQL Editor. The pre-create and
+-- auto-submit jobs read every one of these to resolve a schedule's window, its
+-- frozen version and its assignments. See migration 0021.
+grant select, insert, update, delete on public.exams          to service_role;
+grant select, insert, update, delete on public.exam_versions  to service_role;
+grant select, insert, update, delete on public.sections       to service_role;
+grant select, insert, update, delete on public.section_rules  to service_role;
+grant select, insert, update, delete on public.schedules      to service_role;
+grant select, insert, update, delete on public.assignments    to service_role;
+grant select, insert, update, delete on public.accommodations to service_role;
+
 -- -----------------------------------------------------------------------------
 -- 7. Row Level Security
 -- -----------------------------------------------------------------------------

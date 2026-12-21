@@ -1,0 +1,41 @@
+-- =============================================================================
+-- Rollback 0021 — explicit `service_role` DML grants on every public table
+-- =============================================================================
+--
+-- 0021 did two things. Only one of them is reversible, and that asymmetry is the
+-- whole content of this file — exactly as it was for 0019.
+--
+-- 1. It RESTATED the `service_role` grants that 0002–0015 intended and left to
+--    Supabase's default privileges. Those are not undone here. The state 0021
+--    describes is the state the application requires: withdrawing
+--    `service_role`'s INSERT on `public.attempts` would not restore some earlier
+--    working configuration, it would reproduce the hosted worker failure 0021
+--    exists to fix, on purpose. A rollback that stops pre-create, auto-submit
+--    and grading is not a rollback.
+--
+--    On a database where the default privileges landed (anything created with
+--    `supabase db reset`) those statements were no-ops in the first place, so
+--    there is literally nothing for this file to put back.
+--
+-- 2. It WITHDREW two privileges Supabase's default had handed out that no code
+--    path uses, because in both cases the operation runs inside a SECURITY
+--    DEFINER function as the table owner: DELETE on `public.login_attempts` and
+--    UPDATE on `public.import_draft_files`, for `service_role`. That is the only
+--    net change on a correctly-defaulted database, so it is the only thing a
+--    rollback has to reverse.
+--
+-- Running this is therefore safe and close to pointless: it re-grants two
+-- privileges nothing calls. It exists because every migration in this repository
+-- has a rollback that has been EXECUTED rather than merely written, and because
+-- leaving the file out would make the next person wonder whether the omission
+-- was deliberate.
+--
+-- After running it, `tests/integration/security-posture.test.ts` should report
+-- exactly two failures — `service_role must not have delete on login_attempts`
+-- and `service_role must not have update on import_draft_files` — and nothing
+-- else. That is the check that this file and 0021 describe the same two
+-- privileges.
+-- =============================================================================
+
+grant delete on public.login_attempts     to service_role;
+grant update on public.import_draft_files to service_role;

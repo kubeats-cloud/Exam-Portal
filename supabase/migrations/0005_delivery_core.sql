@@ -293,6 +293,17 @@ grant select on public.attempt_items to authenticated;
 grant select, insert, update on public.responses to authenticated;
 grant select, insert on public.response_events   to authenticated;
 
+-- `service_role` stated explicitly rather than left to Supabase's
+-- `alter default privileges … grant all on tables`, which does not apply when
+-- these files are applied by hand in the hosted SQL Editor. `attempts` is the
+-- table the worker touches most — pre-create inserts, the sweeper reads
+-- `due_attempts()`, auto-submit finalises — and its absence is the
+-- "permission denied for table attempts" the hosted worker reported. See 0021.
+grant select, insert, update, delete on public.attempts      to service_role;
+grant select, insert, update, delete on public.attempt_items to service_role;
+grant select, insert, update          on public.responses      to service_role;
+grant select, insert                  on public.response_events to service_role;
+
 -- Nobody deletes delivery records.
 revoke delete on public.responses       from authenticated, service_role;
 revoke delete, update on public.response_events from authenticated, service_role;

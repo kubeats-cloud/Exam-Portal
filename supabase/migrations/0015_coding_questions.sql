@@ -166,6 +166,13 @@ revoke all on public.code_test_results from anon, authenticated;
 grant select on public.code_submissions  to authenticated;
 grant select on public.code_test_results to authenticated;
 
+-- `service_role` stated explicitly rather than left to Supabase's
+-- `alter default privileges … grant all on tables`, which does not apply when
+-- these files are applied by hand in the hosted SQL Editor. The grading run opens
+-- a submission and Judge0's per-test verdicts are written back. See 0021.
+grant select, insert, update, delete on public.code_submissions  to service_role;
+grant select, insert, update, delete on public.code_test_results to service_role;
+
 alter table public.code_submissions  enable row level security;
 alter table public.code_test_results enable row level security;
 

@@ -223,8 +223,20 @@ revoke all on public.import_draft_files from anon, authenticated;
 grant select, update on public.import_drafts to authenticated;
 revoke insert, delete, truncate on public.import_drafts from authenticated;
 
+-- `service_role` stated explicitly rather than left to Supabase's
+-- `alter default privileges … grant all on tables`, which does not apply when
+-- these files are applied by hand in the hosted SQL Editor. The parse job
+-- claims, reads and completes a draft. See migration 0021.
+grant select, insert, update, delete on public.import_drafts to service_role;
+
 -- The bytes are never reachable from a session. Not by policy — by grant.
-grant select, insert, delete on public.import_draft_files to service_role;
+--
+-- No UPDATE: staged bytes are written once and removed once parsed; rewriting an
+-- uploaded document in place is not an operation this pipeline has. The revoke
+-- is explicit because Supabase's default privileges hand UPDATE out where
+-- nothing can use it (0021 section 4).
+grant  select, insert, delete on public.import_draft_files to service_role;
+revoke update                 on public.import_draft_files from service_role;
 
 -- -----------------------------------------------------------------------------
 -- 5. Row Level Security
