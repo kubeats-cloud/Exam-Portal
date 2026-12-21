@@ -124,8 +124,11 @@ export function LiveBoard({
         </p>
       ) : null}
 
-      <section className="card">
-        <h2>{board.examTitle || 'Exam'}</h2>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>{board.examTitle || 'Exam'}</h2>
+          <span className="badge gray">{board.scheduleName}</span>
+        </div>
         <div className="tiles">
           <Stat label="Candidates" value={counts.total} />
           <Stat label="Sitting" value={counts.inProgress} />
@@ -179,7 +182,7 @@ export function LiveBoard({
           ) : null}
         </div>
 
-        <p className="muted" style={{ marginBottom: 0 }}>
+        <p className="small spaced" style={{ marginBottom: 0 }}>
           {board.integrityTier === 'T1' ? (
             <>
               Integrity tier <strong>T1</strong> · {board.maxWarnings} warning
@@ -210,20 +213,23 @@ export function LiveBoard({
             updating every {POLL_MS / 1000}s
           </label>{' '}
           ·{' '}
-          <button className="btn btn-secondary btn-small" type="button" onClick={() => void refresh()}>
+          <button className="btn outline btn-small" type="button" onClick={() => void refresh()}>
             Refresh now
           </button>
         </p>
       </section>
 
-      <section className="card">
-        <h2>Candidates</h2>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Candidates</h2>
+          <span className="badge gray">{board.rows.length} assigned</span>
+        </div>
 
         {board.rows.length === 0 ? (
-          <p className="muted">Nobody is assigned to this session yet.</p>
+          <div className="empty">Nobody is assigned to this session yet.</div>
         ) : (
-          <div className="table-scroll">
-            <table className="live-board" data-testid="live-table">
+          <div className="table-wrap">
+            <table className="table" data-testid="live-table">
               <thead>
                 <tr>
                   <th scope="col">Candidate</th>
@@ -412,7 +418,7 @@ function Row({
         <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
           {sitting && !row.paused ? (
             <button
-              className="btn btn-secondary btn-small"
+              className="btn outline btn-small"
               type="button"
               disabled={busy !== null}
               onClick={() => onAct('pause')}
@@ -424,7 +430,7 @@ function Row({
 
           {sitting && row.paused ? (
             <button
-              className="btn btn-small"
+              className="btn primary btn-small"
               type="button"
               disabled={busy !== null}
               onClick={() => onAct('resume')}
@@ -436,7 +442,7 @@ function Row({
 
           {sitting ? (
             <button
-              className="btn btn-secondary btn-small"
+              className="btn outline btn-small"
               type="button"
               disabled={busy !== null}
               onClick={() => onAct('extend')}
@@ -448,7 +454,7 @@ function Row({
 
           {finished ? (
             <button
-              className="btn btn-secondary btn-small"
+              className="btn outline btn-small"
               type="button"
               disabled={busy !== null}
               onClick={() => onAct('reopen')}
@@ -459,7 +465,7 @@ function Row({
           ) : null}
 
           <button
-            className="btn btn-secondary btn-small"
+            className="btn outline btn-small"
             type="button"
             disabled={busy !== null}
             onClick={() => onAct('unlock')}
@@ -514,7 +520,7 @@ function ConfirmAction({
   const needsMinutes = action === 'extend' || action === 'reopen';
 
   return (
-    <div className="modal-backdrop" role="presentation">
+    <div className="modal-back" role="presentation">
       <div
         className="modal"
         role="dialog"
@@ -522,9 +528,11 @@ function ConfirmAction({
         aria-labelledby="action-title"
         data-testid="confirm-action"
       >
-        <h2 id="action-title" style={{ textTransform: 'capitalize' }}>
-          {action} — {who}
-        </h2>
+        <div className="panel-head">
+          <h2 id="action-title" style={{ textTransform: 'capitalize' }}>
+            {action} — {who}
+          </h2>
+        </div>
 
         <p>{blurb[action]}</p>
 
@@ -556,12 +564,12 @@ function ConfirmAction({
           />
         </label>
 
-        <div className="modal-actions">
-          <button className="btn btn-secondary" type="button" onClick={onCancel} disabled={busy}>
+        <div className="modal-footer">
+          <button className="btn outline" type="button" onClick={onCancel} disabled={busy}>
             Cancel
           </button>
           <button
-            className="btn"
+            className="btn primary"
             type="button"
             onClick={onConfirm}
             disabled={busy}
@@ -617,17 +625,18 @@ function Stat({
   tone?: string | undefined;
 }) {
   /*
-    Pass 14. The shared `.tile` from the design system, keeping the caller's
-    `tone` as an inline colour override — the three callers pass CSS variables
-    (`var(--ok)`, `var(--danger)`), which are now KU values, so the tones moved
-    with the palette without any caller changing.
+    The reference's `metric()`, minus its icon: this board shows up to twelve of
+    them at once and an icon per tile would be noise rather than a signal. The
+    caller's `tone` stays an inline colour override — every caller passes a
+    semantic CSS variable (`var(--ok)`, `var(--danger)`), so the tones moved with
+    the palette without any caller changing.
   */
   return (
-    <div className="tile">
-      <span className="tile-label">{label}</span>
-      <span className="tile-value" style={tone ? { color: tone } : undefined}>
+    <div className="panel metric">
+      <span className="muted">{label}</span>
+      <div className="num" style={tone ? { color: tone } : undefined}>
         {value}
-      </span>
+      </div>
     </div>
   );
 }

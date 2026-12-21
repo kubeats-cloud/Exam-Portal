@@ -1,17 +1,44 @@
-import Link from 'next/link';
 import { requireGroup } from '@/lib/auth/guard';
 import { createClient } from '@/lib/db/server';
 import { AppShell } from '@/app/_components/app-shell';
+import {
+  ActionLink,
+  ButtonLink,
+  Card,
+  CellStack,
+  DataTable,
+  EventItem,
+  StatCard,
+  StatRow,
+  StatusBadge,
+} from '@/app/_components/kit';
+import { Icon } from '@/app/_components/icons';
+import { SittingPicker } from './sitting-picker';
+import {
+  boardFor,
+  listSittings,
+  presenceLabel,
+  resolveSitting,
+  sessionStateOf,
+  timeIn,
+} from './_data';
 
-export const metadata = { title: 'Invigilator' };
+export const metadata = { title: 'Live overview' };
 export const dynamic = 'force-dynamic';
 
 /**
- * The invigilator's console: which sittings are happening, and a way into each.
+ * Live overview — the prototype's `proctor()`.
  *
- * A Server Component that reads through RLS as the signed-in invigilator —
- * `schedules_select_staff` limits it to their own org — and decides nothing of
- * its own. The live board itself is the client component one level down.
+ * Four tiles (Active · Flagged · Suspended · Submitted), then a split: the
+ * candidate cards with the sitting picker in the panel head, and the recent
+ * integrity events beside them. The reference's own layout.
+ *
+ * Every figure comes from `schedule_live_view()`, which is the same function the
+ * live board polls — so this page and the board it links to cannot disagree
+ * about how many candidates are flagged.
+ *
+ * It decides nothing. The actions are on the board one level down, each of
+ * which re-checks `app.can_invigilate_attempt()` in Postgres.
  */
 export default async function InvigilatorPage({
   searchParams,
@@ -21,141 +48,215 @@ export default async function InvigilatorPage({
   const profile = await requireGroup('invigilator');
   const params = await searchParams;
   const denied = typeof params.denied === 'string' ? params.denied : undefined;
+  const requested = typeof params.schedule === 'string' ? params.schedule : undefined;
 
+  // eslint-disable-next-line react-hooks/purity
+  const nowMs = Date.now();
   const supabase = await createClient();
 
-  // One clock reading for the whole render, taken outside it: this page is
-  // force-dynamic, so reading a clock is legitimate, but doing it twice would
-  // let the "open now" column disagree with the rows the query returned.
-  const { nowIso, recentFloorIso } = windowBounds();
+  const sittings = await listSittings(supabase, nowMs);
+  const sitting = resolveSitting(sittings, requested);
+  const board = sitting ? await boardFor(supabase, sitting.id) : null;
 
-  const { data: schedules } = await supabase
-    .from('schedules')
-    .select('id, name, opens_at, closes_at, timezone, status, exam_version_id')
-    .neq('status', 'cancelled')
-    // A window that closed within the last day is still worth reaching: results
-    // get queried, and a reopen is most often needed just after a sitting ends.
-    .gte('closes_at', recentFloorIso)
-    .order('opens_at')
-    .limit(50);
+  const rows = board?.rows ?? [];
+  const counts = board?.counts;
 
-  const rows = schedules ?? [];
-
-  const openNow = rows.filter(
-    (schedule) => schedule.opens_at <= nowIso && schedule.closes_at > nowIso,
-  ).length;
-  const upcoming = rows.filter((schedule) => schedule.opens_at > nowIso).length;
+  /*
+    The events rail. The board carries each candidate's LAST counted event,
+    which is what an invigilator scanning a hall needs — "who most recently did
+    something" — without a second query per candidate.
+  */
+  const recent = rows
+    .filter((row) => row.lastEventAt)
+    .sort((a, b) => (a.lastEventAt! < b.lastEventAt! ? 1 : -1))
+    .slice(0, 6);
 
   return (
     <AppShell
-      title="Invigilator console"
-      subtitle="Sittings open now, and those that opened or closed recently."
+      title="Live proctoring centre"
+      subtitle="Monitor candidate session states and prioritise integrity incidents."
       profile={profile}
       denied={denied}
+      pageLabel="Live overview"
+      actions={
+        <>
+          {sitting ? (
+            <ButtonLink
+              href={`/invigilator/schedules/${sitting.id}`}
+              variant="primary"
+              icon={(p) => <Icon {...p} name="monitor" />}
+            >
+              Open live board
+            </ButtonLink>
+          ) : null}
+          <ButtonLink
+            href={`/invigilator/incidents${sitting ? `?schedule=${sitting.id}` : ''}`}
+            variant="secondary"
+            icon={(p) => <Icon {...p} name="alert" />}
+          >
+            Incident review
+          </ButtonLink>
+        </>
+      }
     >
-      {/* Counted from the rows already fetched, against the one clock reading
-          taken for this render — so the tiles cannot disagree with the table. */}
-      <div className="tiles">
-        <div className="tile" data-tone="accent">
-          <span className="tile-icon" aria-hidden="true">
-            ●
-          </span>
-          <span className="tile-value">{openNow}</span>
-          <span className="tile-label">Open now</span>
-        </div>
-        <div className="tile" data-tone="info">
-          <span className="tile-icon" aria-hidden="true">
-            📅
-          </span>
-          <span className="tile-value">{upcoming}</span>
-          <span className="tile-label">Scheduled</span>
-        </div>
-        <div className="tile">
-          <span className="tile-icon" aria-hidden="true">
-            🗂
-          </span>
-          <span className="tile-value">{rows.length}</span>
-          <span className="tile-label">Sessions in view</span>
-        </div>
-      </div>
-
-      <section className="card">
-        <h2>Exam sessions</h2>
-
-        {rows.length === 0 ? (
-          <p className="muted">
-            No sessions are open or recently closed. Scheduled sittings appear here from the
-            moment they are created.
+      {sittings.length === 0 ? (
+        <Card title="Nothing to watch">
+          <p>
+            No sitting is open or recently closed. A scheduled sitting appears here from the moment
+            it is created, and its board goes live when the window opens.
           </p>
-        ) : (
-          <div className="table-scroll">
-            <table className="live-board">
-              <thead>
-                <tr>
-                  <th scope="col">Session</th>
-                  <th scope="col">Opens</th>
-                  <th scope="col">Closes</th>
-                  <th scope="col">State</th>
-                  <th scope="col" />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((schedule) => {
-                  const open = schedule.opens_at <= nowIso && schedule.closes_at > nowIso;
+        </Card>
+      ) : (
+        <>
+          <StatRow>
+            <StatCard
+              label="Active sessions"
+              value={String(counts?.inProgress ?? 0).padStart(2, '0')}
+              caption="Candidates writing now"
+              tone="ok"
+              icon={(p) => <Icon {...p} name="monitor" />}
+            />
+            <StatCard
+              label="Flagged"
+              value={String(counts?.flaggedForIntegrity ?? 0).padStart(2, '0')}
+              caption="Carrying counted warnings"
+              tone="warn"
+              icon={(p) => <Icon {...p} name="alert" />}
+            />
+            <StatCard
+              label="Suspended"
+              value={String(counts?.suspended ?? 0).padStart(2, '0')}
+              caption="Pending review"
+              tone="danger"
+              icon={(p) => <Icon {...p} name="shield" />}
+            />
+            <StatCard
+              label="Submitted"
+              value={String(counts?.submitted ?? 0).padStart(2, '0')}
+              caption="Finalised attempts"
+              tone="ok"
+              icon={(p) => <Icon {...p} name="check" />}
+            />
+          </StatRow>
+
+          <div className="grid split spaced">
+            <Card
+              title="Candidate sessions"
+              aside={<SittingPicker sittings={sittings} current={sitting?.id ?? null} />}
+            >
+              {rows.length === 0 ? (
+                <div className="empty">Nobody has been assigned to this sitting yet.</div>
+              ) : (
+                <div className="grid g3">
+                  {rows.map((row) => {
+                    const state = sessionStateOf(row);
+                    const presence = presenceLabel(row.presence);
+                    return (
+                      <a
+                        className="panel"
+                        style={{ padding: 11, textAlign: 'left' }}
+                        href={`/invigilator/attempts/${row.attemptId}`}
+                        key={row.attemptId}
+                        data-testid={`session-${row.attemptId}`}
+                      >
+                        <div className="sample-profile">
+                          <Icon name="user" size={40} />
+                          <small>{presence.label}</small>
+                        </div>
+                        <div className="row between spaced" style={{ marginTop: 10 }}>
+                          <b>{row.fullName || row.email}</b>
+                        </div>
+                        <small>
+                          {row.answered} / {row.totalItems} answered
+                        </small>
+                        <div className="row between" style={{ marginTop: 7 }}>
+                          <StatusBadge variant={state.variant}>{state.label}</StatusBadge>
+                          <small>
+                            {row.countedEvents} / {board?.maxWarnings ?? 0} warnings
+                          </small>
+                        </div>
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+            </Card>
+
+            <Card
+              title="Recent integrity events"
+              aside={
+                <ActionLink
+                  href={`/invigilator/incidents${sitting ? `?schedule=${sitting.id}` : ''}`}
+                >
+                  All incidents
+                </ActionLink>
+              }
+            >
+              {recent.length === 0 ? (
+                <div className="empty">No integrity event has been recorded.</div>
+              ) : (
+                recent.map((row) => {
+                  const state = sessionStateOf(row);
                   return (
-                    <tr key={schedule.id}>
-                      <th scope="row">{schedule.name || 'Untitled session'}</th>
-                      <td>{formatIn(schedule.opens_at, schedule.timezone)}</td>
-                      <td>{formatIn(schedule.closes_at, schedule.timezone)}</td>
-                      <td>
-                        {open ? (
-                          <strong style={{ color: 'var(--ok)' }}>Open now</strong>
-                        ) : schedule.closes_at <= nowIso ? (
-                          <span className="muted">Closed</span>
-                        ) : (
-                          <span className="muted">Scheduled</span>
-                        )}
-                      </td>
-                      <td>
-                        <Link
-                          className="btn btn-small"
-                          href={`/invigilator/schedules/${schedule.id}`}
-                          data-testid={`watch-${schedule.id}`}
-                        >
-                          Watch
-                        </Link>
-                      </td>
-                    </tr>
+                    <EventItem
+                      key={row.attemptId}
+                      tone={state.variant === 'danger' ? 'danger' : 'warn'}
+                      title={row.fullName || row.email}
+                      detail={row.lastEventType?.replace(/_/gu, ' ') ?? 'Integrity event'}
+                      time={
+                        row.lastEventAt && sitting
+                          ? timeIn(row.lastEventAt, sitting.timezone)
+                          : undefined
+                      }
+                    >
+                      <StatusBadge variant={state.variant}>{state.label}</StatusBadge>
+                    </EventItem>
                   );
-                })}
-              </tbody>
-            </table>
+                })
+              )}
+            </Card>
           </div>
-        )}
-      </section>
+
+          <div className="spaced">
+            <DataTable
+              title="Sittings"
+              head={['Sitting', 'Examination', 'Opens', 'Closes', 'State', '']}
+              empty="Nothing scheduled."
+            >
+              {sittings.map((row) => (
+                <tr key={row.id}>
+                  <td>
+                    <CellStack primary={row.name} secondary={row.timezone} />
+                  </td>
+                  <td>{row.examTitle}</td>
+                  <td>{row.opensLabel}</td>
+                  <td>{row.closesLabel}</td>
+                  <td>
+                    {row.state === 'open' ? (
+                      <StatusBadge variant="danger" dot>
+                        Open now
+                      </StatusBadge>
+                    ) : row.state === 'closed' ? (
+                      <StatusBadge>Closed</StatusBadge>
+                    ) : (
+                      <StatusBadge variant="success">Scheduled</StatusBadge>
+                    )}
+                  </td>
+                  <td>
+                    <ActionLink
+                      href={`/invigilator/schedules/${row.id}`}
+                      icon={(p) => <Icon {...p} name="monitor" />}
+                      data-testid={`watch-${row.id}`}
+                    >
+                      Watch
+                    </ActionLink>
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
+          </div>
+        </>
+      )}
     </AppShell>
   );
-}
-
-const RECENTLY_CLOSED_MS = 24 * 3600_000;
-
-function windowBounds(): { nowIso: string; recentFloorIso: string } {
-  const now = new Date();
-  return {
-    nowIso: now.toISOString(),
-    recentFloorIso: new Date(now.getTime() - RECENTLY_CLOSED_MS).toISOString(),
-  };
-}
-
-/** Rendered in the schedule's own timezone — the lab's clock, not the server's. */
-function formatIn(iso: string, timezone: string): string {
-  try {
-    return new Intl.DateTimeFormat('en-GB', {
-      timeZone: timezone,
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(iso));
-  } catch {
-    return new Date(iso).toISOString();
-  }
 }

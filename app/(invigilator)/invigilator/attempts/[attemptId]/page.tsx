@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireGroup } from '@/lib/auth/guard';
 import { createClient } from '@/lib/db/server';
@@ -86,14 +85,20 @@ export default async function AttemptProctoringPage({
   const events = await listIntegrityEvents(supabase, attemptId, 200);
 
   return (
-    <AppShell title={candidate?.full_name || 'Candidate'} profile={profile}>
-      <p>
-        {schedule ? (
-          <Link href={`/invigilator/schedules/${schedule.id}`}>← {schedule.name}</Link>
-        ) : (
-          <Link href="/invigilator">← All sessions</Link>
-        )}
-      </p>
+    <AppShell
+      title={candidate?.full_name || 'Candidate'}
+      subtitle={schedule?.name ? `${schedule.name} · proctoring record` : 'Proctoring record'}
+      profile={profile}
+      breadcrumb={
+        schedule
+          ? [
+              { label: 'Live overview', href: '/invigilator' },
+              { label: schedule.name, href: `/invigilator/schedules/${schedule.id}` },
+            ]
+          : [{ label: 'Live overview', href: '/invigilator' }]
+      }
+      pageLabel="Identity & captures"
+    >
 
       <CapturePanel
         attemptId={attemptId}

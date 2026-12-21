@@ -957,6 +957,83 @@ html {
   max-width: 32rem;
 }
 
+/* The live board's own cells: presence, the flag count, a mini progress track. */
+.presence[data-presence='online'] {
+  color: var(--green);
+}
+
+.presence[data-presence='slow'] {
+  color: var(--amber);
+}
+
+.presence[data-presence='stale'] {
+  color: var(--red);
+}
+
+.presence[data-presence='never_seen'] {
+  color: var(--muted);
+}
+
+.flag-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface-sunken);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.flag-count[data-tone='warn'] {
+  border-color: #edd4a1;
+  background: #fff1ce;
+  color: #8c5e00;
+}
+
+.flag-count[data-tone='danger'] {
+  border-color: #ecc3c7;
+  background: #fce8e8;
+  color: #a71e28;
+}
+
+.progress-mini {
+  display: block;
+  width: 7rem;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #efefef;
+}
+
+.progress-mini > span {
+  display: block;
+  height: 100%;
+  border-radius: 10px;
+  background: #b89a55;
+}
+
+/* The live board's dozen small metrics. The reference's own `.grid.g4` would
+   put four 29px figures on a row; a board showing twelve counts at once needs
+   them smaller and denser, so this is the one grid the prototype has no
+   equivalent for. The tiles inside it are ordinary `.panel.metric`s. */
+.tiles {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+
+.tiles .metric {
+  gap: 4px;
+  padding: 13px 15px;
+}
+
+.tiles .metric .num {
+  font-size: 23px;
+}
+
 /* --- institutional sign-in (Pass 11) -------------------------------------- */
 .sso-provider-list {
   display: grid;

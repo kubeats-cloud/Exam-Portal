@@ -157,7 +157,7 @@ export function CapturePanel({
       ) : null}
 
       {!view.proctoring.identityCheck && !view.proctoring.liveSnapshots ? (
-        <section className="card" data-testid="proctoring-off">
+        <section className="panel" data-testid="proctoring-off">
           <h2>Proctoring is off for this exam</h2>
           <p className="muted" style={{ marginBottom: 0 }}>
             This exam version has no identity check and takes no snapshots, so there is nothing
@@ -168,7 +168,7 @@ export function CapturePanel({
       ) : null}
 
       {view.proctoring.identityCheck ? (
-        <section className="card" data-testid="identity-panel">
+        <section className="panel" data-testid="identity-panel">
           <h2>Identity check</h2>
 
           {identity === null ? (
@@ -238,7 +238,7 @@ export function CapturePanel({
 
           <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
             <button
-              className="btn"
+              className="btn primary"
               type="button"
               disabled={busy !== null || !identity?.capturedAt || Boolean(identity?.purgedAt)}
               data-testid="identity-verify"
@@ -250,7 +250,7 @@ export function CapturePanel({
               Confirm identity
             </button>
             <button
-              className="btn btn-danger"
+              className="btn danger"
               type="button"
               disabled={busy !== null || !identity?.capturedAt || Boolean(identity?.purgedAt)}
               data-testid="identity-reject"
@@ -262,7 +262,7 @@ export function CapturePanel({
               Reject
             </button>
             <button
-              className="btn btn-secondary"
+              className="btn outline"
               type="button"
               disabled={busy !== null}
               data-testid="identity-bypass"
@@ -284,7 +284,7 @@ export function CapturePanel({
       ) : null}
 
       {view.proctoring.liveSnapshots ? (
-        <section className="card" data-testid="snapshot-timeline">
+        <section className="panel" data-testid="snapshot-timeline">
           <h2>
             Snapshots{' '}
             <span className="muted" style={{ fontWeight: 400, fontSize: '0.9rem' }}>
@@ -338,12 +338,12 @@ export function CapturePanel({
         </section>
       ) : null}
 
-      <section className="card">
+      <section className="panel">
         <h2>Timeline</h2>
         {events.length === 0 ? (
           <p className="muted">Nothing recorded for this attempt.</p>
         ) : (
-          <div className="table-scroll">
+          <div className="table-wrap">
             <table data-testid="attempt-timeline">
               <thead>
                 <tr>
@@ -367,7 +367,7 @@ export function CapturePanel({
       </section>
 
       {pending ? (
-        <div className="modal-backdrop" role="presentation">
+        <div className="modal-back" role="presentation">
           <div
             className="modal"
             role="dialog"
@@ -412,9 +412,9 @@ export function CapturePanel({
               />
             </label>
 
-            <div className="modal-actions">
+            <div className="modal-footer">
               <button
-                className="btn btn-secondary"
+                className="btn outline"
                 type="button"
                 onClick={() => setPending(null)}
                 disabled={busy !== null}
@@ -422,7 +422,7 @@ export function CapturePanel({
                 Cancel
               </button>
               <button
-                className="btn"
+                className="btn primary"
                 type="button"
                 /**
                  * A rejection and a waiver both require a reason, and the button

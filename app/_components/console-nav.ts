@@ -68,8 +68,18 @@ const EXAMINER: NavItem[] = [
   { href: '/examiner/grading', label: 'Evaluation', icon: 'edit' },
 ];
 
+/*
+  The reference's Invigilator menu, item for item:
+  Live overview · Incident review · Identity verification · Student sessions ·
+  Proctoring policies · Help centre.
+*/
 const INVIGILATOR: NavItem[] = [
-  { href: '/invigilator', label: 'Live overview', icon: 'monitor', exact: true },
+  { href: '/invigilator', label: 'Live overview', icon: 'home', exact: true },
+  { href: '/invigilator/incidents', label: 'Incident review', icon: 'alert' },
+  { href: '/invigilator/identity', label: 'Identity verification', icon: 'id' },
+  { href: '/invigilator/sessions', label: 'Candidate sessions', icon: 'users' },
+  { href: '/invigilator/policies', label: 'Proctoring policies', icon: 'shield' },
+  { href: '/invigilator/help', label: 'Help centre', icon: 'help' },
 ];
 
 /*

@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireGroup } from '@/lib/auth/guard';
 import { createClient } from '@/lib/db/server';
@@ -37,10 +36,13 @@ export default async function LiveSessionPage({
   if ('error' in outcome) notFound();
 
   return (
-    <AppShell title={outcome.board.scheduleName || 'Exam session'} profile={profile}>
-      <p>
-        <Link href="/invigilator">← All sessions</Link>
-      </p>
+    <AppShell
+      title={outcome.board.examTitle || 'Exam session'}
+      subtitle={outcome.board.scheduleName || undefined}
+      profile={profile}
+      breadcrumb={[{ label: 'Live overview', href: '/invigilator' }]}
+      pageLabel="Live board"
+    >
       <LiveBoard scheduleId={scheduleId} initial={outcome.board} />
     </AppShell>
   );
