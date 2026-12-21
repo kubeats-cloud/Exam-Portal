@@ -54,18 +54,51 @@ export interface NavSection {
   items: NavItem[];
 }
 
+/*
+  The reference's Administrator menu, item for item.
+
+  Three of its fourteen — Proctoring policies, Live proctoring and Identity
+  reviews — are the INVIGILATION console, which in this portal is a workspace of
+  its own with six screens of its own (a hall, a live board, five audited
+  actions). An administrator holds the invigilator group, so these link straight
+  into it rather than being duplicated behind `/admin/`: the reference merges
+  them only because it has one flat page list and no notion of a hall.
+*/
 const ADMIN: NavItem[] = [
   { href: '/admin', label: 'Overview', icon: 'home', exact: true },
+  { href: '/admin/exams', label: 'Examinations', icon: 'file' },
+  { href: '/admin/exams/new', label: 'Create examination', icon: 'plus' },
+  { href: '/admin/banks', label: 'Question bank', icon: 'book' },
+  { href: '/admin/import', label: 'Import questions', icon: 'upload' },
+  { href: '/admin/students', label: 'Student management', icon: 'users' },
+  { href: '/admin/schedules', label: 'Schedules & batches', icon: 'calendar' },
+  { href: '/invigilator/policies', label: 'Proctoring policies', icon: 'shield' },
+  { href: '/invigilator', label: 'Live proctoring', icon: 'monitor' },
+  { href: '/invigilator/identity', label: 'Identity reviews', icon: 'id' },
+  { href: '/admin/grading', label: 'Evaluation', icon: 'edit' },
+  { href: '/admin/results', label: 'Results & analytics', icon: 'chart' },
+  { href: '/admin/settings', label: 'System settings', icon: 'settings' },
   { href: '/admin/audit', label: 'Audit logs', icon: 'lock' },
 ];
 
+/*
+  The reference's Faculty menu, item for item:
+  Faculty overview · Question bank · Create examination · Import questions ·
+  Answer evaluation · Results & analytics · Examinations.
+
+  Schedules is here too, which the reference's Faculty menu lacks: in this
+  portal an examiner is the person who schedules their own sitting, and a menu
+  that hid it would mean a published paper nobody could sit.
+*/
 const EXAMINER: NavItem[] = [
-  { href: '/examiner', label: 'Overview', icon: 'home', exact: true },
-  { href: '/examiner/exams', label: 'Examinations', icon: 'file' },
+  { href: '/examiner', label: 'Faculty overview', icon: 'home', exact: true },
   { href: '/examiner/banks', label: 'Question bank', icon: 'book' },
+  { href: '/examiner/exams/new', label: 'Create examination', icon: 'plus' },
   { href: '/examiner/import', label: 'Import questions', icon: 'upload' },
+  { href: '/examiner/grading', label: 'Answer evaluation', icon: 'edit' },
+  { href: '/examiner/results', label: 'Results & analytics', icon: 'chart' },
+  { href: '/examiner/exams', label: 'Examinations', icon: 'file' },
   { href: '/examiner/schedules', label: 'Schedules & batches', icon: 'calendar' },
-  { href: '/examiner/grading', label: 'Evaluation', icon: 'edit' },
 ];
 
 /*

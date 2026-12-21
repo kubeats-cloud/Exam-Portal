@@ -1,0 +1,201 @@
+import 'server-only';
+import type { SessionProfile } from '@/lib/contracts';
+import { AppShell } from '@/app/_components/app-shell';
+import { createClient } from '@/lib/db/server';
+import { ScheduleManager } from '@/app/(examiner)/examiner/schedules/schedule-manager';
+import {
+  ActionLink,
+  ButtonLink,
+  CellStack,
+  DataTable,
+  InfoNote,
+  StatCard,
+  StatRow,
+  StatusBadge,
+} from '@/app/_components/kit';
+import { Icon } from '@/app/_components/icons';
+import { CONSOLE_BASE, EDITOR_BASE, consoleCrumb, type ConsoleKind } from './console';
+
+/** Renders a UTC instant in the schedule's own zone, which is the point of storing one. */
+function inZone(iso: string, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date(iso));
+  } catch {
+    return new Date(iso).toISOString();
+  }
+}
+
+/**
+ * Schedules & batches — the prototype's `batches()`.
+ *
+ * `head()` with a Create examination button, three metric tiles, then the
+ * scheduled-sittings panel. The reference's own layout, with the schedule
+ * manager under it — a sitting has to be creatable from the screen that lists
+ * them, and the reference's version simply has nowhere to do it.
+ *
+ * ## Two facts the reference does not have to carry
+ *
+ * Windows are stored in UTC and rendered in each sitting's own zone, which is
+ * the point of storing one. And only PUBLISHED exam versions can be scheduled —
+ * a database trigger enforces it, so the picker offers only those: the paper
+ * must not change under an assigned candidate.
+ *
+ * Shared by the Administrator and Faculty workspaces; RLS decides the rows.
+ */
+export async function SchedulesScreen({
+  profile,
+  kind,
+}: {
+  profile: SessionProfile;
+  kind: ConsoleKind;
+}) {
+  const base = CONSOLE_BASE[kind];
+  const supabase = await createClient();
+
+  const { data: versions } = await supabase
+    .from('exam_versions')
+    .select(
+      `id, version, published_at,
+       exams!exam_versions_exam_id_fkey ( id, title )`,
+    )
+    .not('published_at', 'is', null)
+    .order('published_at', { ascending: false });
+
+  const { data: schedules } = await supabase
+    .from('schedules')
+    .select(
+      `id, name, opens_at, closes_at, timezone, late_start_limit_sec, status, centre_id,
+       exam_versions!schedules_exam_version_id_fkey (
+         version, exams!exam_versions_exam_id_fkey ( title )
+       ),
+       assignments!assignments_schedule_id_fkey ( id, cohort_id, user_id )`,
+    )
+    .order('opens_at', { ascending: false });
+
+  const { data: cohorts } = await supabase.from('cohorts').select('id, name').order('name');
+
+  const rows = schedules ?? [];
+  const campus = rows.filter((schedule) => schedule.centre_id !== null).length;
+
+  return (
+    <AppShell
+      title="Schedules & batches"
+      subtitle="Manage cohort eligibility and sitting arrangements."
+      profile={profile}
+      breadcrumb={[consoleCrumb(kind)]}
+      actions={
+        <ButtonLink
+          href={`${base}/exams/new`}
+          variant="primary"
+          icon={(p) => <Icon {...p} name="plus" />}
+        >
+          Create examination
+        </ButtonLink>
+      }
+    >
+      <StatRow>
+        <StatCard
+          label="Eligible cohorts"
+          value={String((cohorts ?? []).length).padStart(2, '0')}
+          caption="Across your organisation"
+          icon={(p) => <Icon {...p} name="users" />}
+        />
+        <StatCard
+          label="Campus sittings"
+          value={String(campus).padStart(2, '0')}
+          caption="Bound to a centre"
+          tone="info"
+          icon={(p) => <Icon {...p} name="monitor" />}
+        />
+        <StatCard
+          label="Remote sittings"
+          value={String(rows.length - campus).padStart(2, '0')}
+          caption="Taken online"
+          tone="purple"
+          icon={(p) => <Icon {...p} name="wifi" />}
+        />
+        <StatCard
+          label="Publishable versions"
+          value={String((versions ?? []).length).padStart(2, '0')}
+          caption="Frozen and schedulable"
+          tone="ok"
+          icon={(p) => <Icon {...p} name="file" />}
+        />
+      </StatRow>
+
+      <div className="spaced">
+        <DataTable
+          title="Scheduled sittings"
+          head={['Examination', 'Opens', 'Closes', 'Zone', 'Late start', 'Assigned', 'Status', '']}
+          empty="Nothing scheduled yet."
+        >
+          {rows.map((schedule) => {
+            const examVersion = schedule.exam_versions;
+            const exam = examVersion?.exams;
+            return (
+              <tr key={schedule.id} data-testid={`schedule-${schedule.id}`}>
+                <td>
+                  <CellStack
+                    primary={exam?.title ?? '—'}
+                    secondary={`v${examVersion?.version}${schedule.name ? ` · ${schedule.name}` : ''}`}
+                  />
+                </td>
+                <td>{inZone(schedule.opens_at, schedule.timezone)}</td>
+                <td>{inZone(schedule.closes_at, schedule.timezone)}</td>
+                <td className="muted">{schedule.timezone}</td>
+                <td className="muted">
+                  {schedule.late_start_limit_sec > 0
+                    ? `${Math.round(schedule.late_start_limit_sec / 60)} min`
+                    : 'none'}
+                </td>
+                <td className="muted">{(schedule.assignments ?? []).length} group(s)</td>
+                <td>
+                  <StatusBadge variant={schedule.status === 'open' ? 'success' : 'neutral'}>
+                    {schedule.status}
+                  </StatusBadge>
+                </td>
+                <td>
+                  <ActionLink
+                    href={`${EDITOR_BASE}/schedules/${schedule.id}/results`}
+                    icon={(p) => <Icon {...p} name="chart" />}
+                  >
+                    Marks &amp; analytics
+                  </ActionLink>
+                </td>
+              </tr>
+            );
+          })}
+        </DataTable>
+      </div>
+
+      <div className="spaced">
+        <ScheduleManager
+          versions={(versions ?? []).map((version) => ({
+            id: version.id,
+            label: `${version.exams?.title ?? 'Exam'} — v${version.version}`,
+          }))}
+          schedules={rows.map((schedule) => ({
+            id: schedule.id,
+            label: `${schedule.exam_versions?.exams?.title ?? 'Exam'} · ${inZone(
+              schedule.opens_at,
+              schedule.timezone,
+            )}`,
+          }))}
+          cohorts={cohorts ?? []}
+        />
+      </div>
+
+      <div className="spaced">
+        <InfoNote icon={(p) => <Icon {...p} name="clock" />}>
+          Every window is stored in UTC and rendered in its own sitting&rsquo;s zone. Only a
+          PUBLISHED exam version can be scheduled — a database trigger enforces it, so the picker
+          offers nothing else: a paper must not change under an assigned candidate.
+        </InfoNote>
+      </div>
+    </AppShell>
+  );
+}
