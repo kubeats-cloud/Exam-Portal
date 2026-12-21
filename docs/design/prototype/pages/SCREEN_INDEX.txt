@@ -1,0 +1,65 @@
+KU EXAM360 — SOURCE MAP
+Source: pages/app.js (verbatim deployed code; identical to dist/app.js).
+Single-page vanilla HTML/CSS/JS; all route content is rendered from JS functions. Route names are internal state, not individual HTML files.
+
+Shared / login
+--------------
+Examination portal sign-in, role selection, password preview, campus lab access [route/state: login] — pages/app.js:37 — login, togglePassword, labLogin, brand, changeRole
+Shared navigation/top bar/workspace/account/notifications/modal/toast [route/state: shell] — pages/app.js:31 — render, roles, nav, changeRole, notifications, modal, toast
+
+Student
+-------
+Dashboard [route/state: student] — pages/app.js:44 — student, examCards, metric, table, startReadiness
+My examinations [route/state: myexams] — pages/app.js:56 — myexams, examCards, openExam
+Exam schedule [route/state: schedule] — pages/app.js:58 — schedule, csv, openExam
+My results [route/state: myresults] — pages/app.js:59 — myresults, scorecard
+Practice test [route/state: practice] — pages/app.js:61 — practice, startAttempt, runner
+My profile [route/state: profile] — pages/app.js:62 — profile
+Help centre [route/state: help] — pages/app.js:63 — help
+Examination details [route/state: examdetail] — pages/app.js:57 — examdetail, startReadiness
+Examination readiness (six steps) [route/state: readiness] — pages/app.js:66 — readiness, startReadiness, step controls
+Exam runner / practice paper (all question types) [route/state: runner] — pages/app.js:83 — runner, diagram, startAttempt, goQ, answer, countAns, updateProgress, timeLeft
+Computer file, camera simulation, phone QR simulation, preview/remove answer pages [route/state: uploader] — pages/app.js:76 — uploader, qrMock, localUpload, addAttachment, removeAttachment, previewAttachment, phoneUpload
+Warning simulator and limit / auto-finalize [route/state: warning] — pages/app.js:86 — warningMenu, warning, finishAttempt
+Submission review and receipt [route/state: submission] — pages/app.js:88 — submitReview, finishAttempt, receipt
+
+Invigilator
+-----------
+Live overview [route/state: proctor] — pages/app.js:118 — proctor, incidentDetail
+Incident review [route/state: incidents] — pages/app.js:119 — incidents, incidentDetail, reviewAction
+Identity verification [route/state: identity] — pages/app.js:124 — identity, identityDetail
+Student sessions [route/state: sessions] — pages/app.js:120 — sessions, incidentDetail
+Proctoring policies [route/state: policies] — pages/app.js:117 — policies, warning
+Help centre [route/state: help] — pages/app.js:63 — help
+
+Administrator
+-------------
+Overview [route/state: admin] — pages/app.js:93 — dashboardAdmin(false), chart
+Examinations [route/state: exams] — pages/app.js:94 — adminExams, manageExam, beginBuilder
+Create examination wizard (8 steps) [route/state: builder] — pages/app.js:100 — beginBuilder, saveDraftFields, nextBuilder, builder, toggleBuildQuestion, toggleBuildUpload, publishExam
+Question bank [route/state: bank] — pages/app.js:107 — questionBank, previewQ, editQuestion, saveQuestion
+Import questions [route/state: import] — pages/app.js:112 — importQuestions
+Student management [route/state: students] — pages/app.js:113 — students, addStudent, personDetail
+Schedules & batches [route/state: batches] — pages/app.js:116 — batches
+Proctoring policies [route/state: policies] — pages/app.js:117 — policies
+Live proctoring [route/state: proctor] — pages/app.js:118 — proctor, incidentDetail, reviewAction
+Identity reviews [route/state: identity] — pages/app.js:124 — identity, identityDetail
+Evaluation [route/state: evaluation] — pages/app.js:126 — evaluation, samplePaper, saveGrade
+Results & analytics [route/state: results] — pages/app.js:128 — results, csv
+System settings [route/state: settings] — pages/app.js:130 — settings
+Audit logs [route/state: audit] — pages/app.js:131 — audit
+
+Faculty (also present in the deployed portal)
+---------------------------------------------
+Faculty overview [route/state: faculty] — pages/app.js:93 — dashboardAdmin(true), chart
+Question bank [route/state: bank] — pages/app.js:107 — questionBank, previewQ, editQuestion, saveQuestion
+Create examination [route/state: builder] — pages/app.js:100 — beginBuilder, builder, publishExam
+Import questions [route/state: import] — pages/app.js:112 — importQuestions
+Answer evaluation [route/state: evaluation] — pages/app.js:126 — evaluation, samplePaper, saveGrade
+Results & analytics [route/state: results] — pages/app.js:128 — results, csv
+Examinations [route/state: exams] — pages/app.js:94 — adminExams, manageExam
+
+Readiness steps: Instructions; System check; ID verification; Live photograph; Declaration; Ready to begin.
+Create examination wizard: Basic information; Question paper; Marking scheme; Schedule & eligibility; Proctoring settings; Answer upload settings; Results & release; Review & publish.
+Shared dialogs are implemented beside the owning screen: notices, password reset, lab access, notifications, question preview/editor, manage exam, student detail, incident review, identity review, answer preview, scorecard and submission review.
+All sample exams, question bank entries, student/session data, results, policy and local state are in pages/app.js. There are 27 registered workspace routes plus login and runner.

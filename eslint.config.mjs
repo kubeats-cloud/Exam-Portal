@@ -12,6 +12,16 @@ const config = [
       'next-env.d.ts',
       'supabase/.temp/**',
       'supabase/.branches/**',
+      /*
+        The KU Exam360 reference prototype, extracted verbatim from its source
+        package. It is the design SPECIFICATION this portal is ported from, not
+        code this repository maintains: it is framework-free ES5-ish script with
+        its own conventions, every function is reachable only through inline
+        `onclick` attributes (so every one of them reads as unused here), and the
+        whole point of keeping it is that the bytes are unmodified. Linting it
+        would either fail the build or invite somebody to "fix" the reference.
+      */
+      'docs/design/prototype/**',
     ],
   },
   ...nextCoreWebVitals,

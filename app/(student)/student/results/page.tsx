@@ -89,11 +89,11 @@ export default async function MyResultsPage() {
             score — your examination office decides when marks go out, and most exams hold them
             until the sitting window has closed for everybody.
           </p>
-          <p className="btn-row" style={{ marginBottom: 0 }}>
+          <div className="spaced">
             <ActionLink href="/student" icon={ClockIcon}>
               Back to my dashboard
             </ActionLink>
-          </p>
+          </div>
         </Card>
       ) : (
         <DataTable
@@ -110,15 +110,16 @@ export default async function MyResultsPage() {
                   <span className="muted">Not scored numerically</span>
                 ) : (
                   <span data-testid="result-total" data-total={result.total}>
-                    <strong>{formatMarks(result.total)}</strong> / {formatMarks(result.maxTotal)}
+                    <b>{formatMarks(result.total)}</b> / {formatMarks(result.maxTotal)}
                     {result.percent === null ? '' : ` · ${result.percent}%`}
                   </span>
                 )}
               </td>
               <td>
-                {inZone(result.submittedAt, result.timezone)}
-                <br />
-                <span className="cell-secondary">{result.timezone}</span>
+                <CellStack
+                  primary={inZone(result.submittedAt, result.timezone)}
+                  secondary={result.timezone}
+                />
               </td>
               <td>
                 {/*

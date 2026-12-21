@@ -3,33 +3,80 @@ import {
   AlertIcon,
   CheckIcon,
   ChevronRightIcon,
+  Icon,
+  type IconName,
   type IconProps,
   SearchIcon,
   UploadIcon,
 } from './icons';
 
 /**
- * The KU Exam360 component kit.
+ * The component kit — the deployed KU Exam360 prototype's components, as React.
  *
- * ## Why one file
+ * ## What each of these is
  *
- * Every page in the portal is built from these and adds no styling of its own.
- * Keeping them together is what makes that checkable: a reviewer can read the
- * whole visual vocabulary in one sitting, and a page reaching for a bespoke
- * `<div className="my-special-card">` is visible as an outlier rather than
- * hiding among its neighbours. The "AI/basic" look the rebuild replaces came
- * from each page styling itself.
+ * Every component below emits the markup and class names of one helper in
+ * `docs/design/prototype/pages/app.js`, so a screen assembled from the kit and
+ * the same screen in the reference are the same DOM:
  *
- * ## What is NOT here
+ *   PageHeader  → `head()`        Card       → `panel()`     StatCard → `metric()`
+ *   Button      → `btn()`         StatusBadge→ `badge()`     DataTable→ `table()`
+ *   FormField   → `field()`       SearchBox  → `search()`    Modal    → `modal()`
+ *   CheckRow    → `.check-row`    EventItem  → `.event`      Toggle   → `.toggle`
+ *   Hero        → `.hero` / `.campus-hero`  WizardRail → `.steps`
  *
- * Anything that makes a decision. These are presentational components: they
- * take values and render them. No session, no fetch, no access check, no
- * `lib/engine` import. Several are Server Components by default, which is only
- * possible because none of them holds state.
+ * The props are the application's, unchanged from Pass 14, so porting the
+ * drawings did not mean editing every call site; what changed is what comes out
+ * the other end. Where the prototype offers a visual variant our pages did not
+ * have a word for (`metric`'s icon colour, `badge`'s six grounds), the existing
+ * `tone` / `variant` vocabulary maps onto it in one place — the two tables at
+ * the top of this file.
+ *
+ * Pages compose these and style nothing of their own. That consistency is the
+ * whole point of the rebuild.
+ *
+ * Presentational only. Nothing here reads a session, makes an access decision,
+ * or talks to the network.
  */
 
 /* ---------------------------------------------------------------------------
- * Page furniture
+ * The two mapping tables
+ * ------------------------------------------------------------------------ */
+
+export type Tone = 'accent' | 'ok' | 'warn' | 'danger' | 'info' | 'purple' | 'neutral';
+
+/**
+ * Our tone → the prototype's `.metric-icon` / `.rail-icon` ground.
+ *
+ * `accent` and `neutral` both land on the default (a gold chip in the effective
+ * theme) because that is what the reference's unqualified `metric(...)` call
+ * draws — most tiles on most screens.
+ */
+const TONE_CLASS: Record<Tone, string> = {
+  accent: '',
+  neutral: '',
+  ok: 'green',
+  warn: 'amber',
+  danger: 'red',
+  info: 'teal',
+  purple: 'purple',
+};
+
+export type BadgeVariant = 'success' | 'warning' | 'danger' | 'neutral' | 'info';
+
+/** Our badge variant → the prototype's `.badge` ground. */
+const BADGE_CLASS: Record<BadgeVariant, string> = {
+  success: 'green',
+  warning: 'amber',
+  danger: 'red',
+  neutral: 'gray',
+  info: 'blue',
+};
+
+type IconComponent = (props: IconProps) => React.JSX.Element;
+
+/* ---------------------------------------------------------------------------
+ * Page furniture — `head()`, `panel()`, the grids
  * ------------------------------------------------------------------------ */
 
 /** Big title, muted subtitle, optional right-aligned actions. */
@@ -44,19 +91,17 @@ export function PageHeader({
 }) {
   return (
     <div className="page-head">
-      <div className="page-head-row">
-        <div className="page-head-text">
-          <h1>{title}</h1>
-          {subtitle ? <p>{subtitle}</p> : null}
-        </div>
-        {actions ? <div className="page-head-actions">{actions}</div> : null}
+      <div>
+        <h1>{title}</h1>
+        {subtitle ? <p>{subtitle}</p> : null}
       </div>
+      <div className="actions">{actions}</div>
     </div>
   );
 }
 
 /**
- * A white card: 16px radius, hairline border, the reference's shadow.
+ * A white card: the prototype's `panel()`.
  *
  * `title` renders an `<h2>`; `aside` sits opposite it on the same row, which is
  * where the reference puts a "View all" link, a filter select or an Export
@@ -69,17 +114,17 @@ export function Card({
   className,
   ...rest
 }: {
-  title?: string | undefined;
+  title?: React.ReactNode;
   aside?: React.ReactNode;
   children: React.ReactNode;
   className?: string | undefined;
 } & React.HTMLAttributes<HTMLElement>) {
   return (
-    <section className={className ? `card ${className}` : 'card'} {...rest}>
+    <section className={className ? `panel ${className}` : 'panel'} {...rest}>
       {title || aside ? (
-        <div className="card-head">
+        <div className="panel-head">
           {title ? <h2>{title}</h2> : <span />}
-          {aside ? <div className="card-head-aside">{aside}</div> : null}
+          {aside ?? null}
         </div>
       ) : null}
       {children}
@@ -88,19 +133,42 @@ export function Card({
 }
 
 /** Equal-width card row. `cols` caps it; it collapses on narrow viewports. */
-export function CardGrid({ cols = 2, children }: { cols?: 2 | 3 | 4; children: React.ReactNode }) {
-  return (
-    <div className="card-grid" data-cols={cols}>
-      {children}
-    </div>
-  );
+export function CardGrid({
+  cols = 2,
+  className,
+  children,
+}: {
+  cols?: 2 | 3 | 4;
+  className?: string | undefined;
+  children: React.ReactNode;
+}) {
+  return <div className={`grid g${cols}${className ? ` ${className}` : ''}`}>{children}</div>;
+}
+
+/** The reference's `.grid.split` — a wide column beside a narrow rail. */
+export function SplitGrid({
+  className,
+  children,
+}: {
+  className?: string | undefined;
+  children: React.ReactNode;
+}) {
+  return <div className={`grid split${className ? ` ${className}` : ''}`}>{children}</div>;
+}
+
+/** A vertical stack with the reference's gap. */
+export function Stack({ children }: { children: React.ReactNode }) {
+  return <div className="stack">{children}</div>;
+}
+
+/** The hairline divider the reference puts between a panel's halves. */
+export function Divider() {
+  return <div className="line" />;
 }
 
 /* ---------------------------------------------------------------------------
- * Stat cards
+ * Stat cards — `metric()`
  * ------------------------------------------------------------------------ */
-
-export type Tone = 'accent' | 'ok' | 'warn' | 'danger' | 'info' | 'purple' | 'neutral';
 
 /**
  * Label, tinted square icon, big number, caption.
@@ -115,50 +183,53 @@ export function StatCard({
   value,
   caption,
   tone = 'neutral',
-  icon: Icon,
+  icon: IconComp,
   ...rest
 }: {
-  label: string;
+  label: React.ReactNode;
   value: React.ReactNode;
-  caption?: string | undefined;
+  caption?: React.ReactNode;
   tone?: Tone;
-  icon?: ((props: IconProps) => React.JSX.Element) | undefined;
+  icon?: IconComponent | undefined;
 } & React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className="stat-card" data-tone={tone} {...rest}>
-      <div className="stat-card-top">
-        <span className="stat-label">{label}</span>
-        {Icon ? (
-          <span className="stat-icon" aria-hidden="true">
-            <Icon size="1.05rem" />
+    <div className="panel metric" {...rest}>
+      <div className="row between">
+        <span className="muted">{label}</span>
+        {IconComp ? (
+          <span className={`metric-icon ${TONE_CLASS[tone]}`.trim()} aria-hidden="true">
+            <IconComp />
           </span>
         ) : null}
       </div>
-      <div className="stat-value">{value}</div>
-      {caption ? <p className="stat-caption">{caption}</p> : null}
+      <div className="num">{value}</div>
+      {caption ? <small>{caption}</small> : null}
     </div>
   );
 }
 
 /** The four-across row the dashboards open with. */
-export function StatRow({ children }: { children: React.ReactNode }) {
-  return <div className="stat-row">{children}</div>;
+export function StatRow({
+  className,
+  children,
+}: {
+  className?: string | undefined;
+  children: React.ReactNode;
+}) {
+  return <div className={`grid g4${className ? ` ${className}` : ''}`}>{children}</div>;
 }
 
 /* ---------------------------------------------------------------------------
- * Status badge
+ * Status badge — `badge()`
  * ------------------------------------------------------------------------ */
 
-export type BadgeVariant = 'success' | 'warning' | 'danger' | 'neutral' | 'info';
-
 /**
- * A status chip.
+ * A status chip: tinted ground plus darker text, from the prototype's own
+ * `.badge` colours.
  *
- * Tinted ground plus darker text, both from the `--chip-*` token pairs, every
- * pair measured at AA. `dot` adds a filled circle before the label so the
- * variants differ by more than hue — the same rule the runner's palette follows
- * (§10): a chip is never distinguished by colour alone where the word in it
- * might be read quickly.
+ * `dot` adds a filled circle before the label so the variants differ by more
+ * than hue — the same rule the runner's palette follows (§10): a chip is never
+ * distinguished by colour alone where the word in it might be read quickly.
  */
 export function StatusBadge({
   variant = 'neutral',
@@ -171,7 +242,8 @@ export function StatusBadge({
   dot?: boolean;
 } & React.HTMLAttributes<HTMLSpanElement>) {
   return (
-    <span className="chip" data-variant={variant} data-dot={dot ? 'true' : undefined} {...rest}>
+    <span className={`badge ${BADGE_CLASS[variant]}`} {...rest}>
+      {dot ? <span className="status-dot" aria-hidden="true" /> : null}
       {children}
     </span>
   );
@@ -179,28 +251,39 @@ export function StatusBadge({
 
 /** A neutral meta tag — "30 questions", "Remote", "Semester V". */
 export function MetaTag({ children }: { children: React.ReactNode }) {
-  return <span className="meta-tag">{children}</span>;
+  return <span className="badge gray">{children}</span>;
 }
 
 /* ---------------------------------------------------------------------------
- * Buttons
+ * Buttons — `btn()`
  * ------------------------------------------------------------------------ */
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
+/** Our variant → the prototype's `.btn` modifier. */
+const BUTTON_CLASS: Record<ButtonVariant, string> = {
+  primary: 'primary',
+  secondary: 'outline',
+  danger: 'danger',
+  ghost: 'ghost',
+};
+
 type ButtonOwnProps = {
   variant?: ButtonVariant;
-  icon?: ((props: IconProps) => React.JSX.Element) | undefined;
+  icon?: IconComponent | undefined;
   size?: 'md' | 'sm';
 };
 
 function buttonClass(variant: ButtonVariant, size: 'md' | 'sm'): string {
-  return ['btn', `btn-${variant}`, size === 'sm' ? 'btn-small' : ''].filter(Boolean).join(' ');
+  /* The reference has no small button; a table's action buttons are shrunk by
+     `.table button.btn{min-height:32px}` in the stylesheet, so `size` sets the
+     hook that rule and the kit's own CSS read rather than a second variant. */
+  return ['btn', BUTTON_CLASS[variant], size === 'sm' ? 'btn-small' : ''].filter(Boolean).join(' ');
 }
 
 /**
- * Solid red (primary) or white-with-border (secondary), both with an optional
- * leading icon.
+ * Solid crimson (primary) or white-with-border (secondary), both with an
+ * optional leading icon.
  *
  * It renders a real `<button>`; `ButtonLink` below is the same thing shaped as
  * a link. They are deliberately two components rather than one with an `as`
@@ -210,7 +293,7 @@ function buttonClass(variant: ButtonVariant, size: 'md' | 'sm'): string {
  */
 export function Button({
   variant = 'primary',
-  icon: Icon,
+  icon: IconComp,
   size = 'md',
   className,
   children,
@@ -219,7 +302,7 @@ export function Button({
   const cls = buttonClass(variant, size);
   return (
     <button className={className ? `${cls} ${className}` : cls} type="button" {...rest}>
-      {Icon ? <Icon /> : null}
+      {IconComp ? <IconComp size={17} /> : null}
       {children}
     </button>
   );
@@ -246,17 +329,21 @@ interface LinkExtras {
 /** A link that looks like a Button. */
 export function ButtonLink({
   variant = 'primary',
-  icon: Icon,
+  icon: IconComp,
   size = 'md',
   className,
   children,
   href,
   ...rest
-}: ButtonOwnProps & { href: string; children: React.ReactNode; className?: string | undefined } & LinkExtras) {
+}: ButtonOwnProps & {
+  href: string;
+  children: React.ReactNode;
+  className?: string | undefined;
+} & LinkExtras) {
   const cls = buttonClass(variant, size);
   return (
     <Link className={className ? `${cls} ${className}` : cls} href={href} {...rest}>
-      {Icon ? <Icon /> : null}
+      {IconComp ? <IconComp size={17} /> : null}
       {children}
     </Link>
   );
@@ -265,32 +352,68 @@ export function ButtonLink({
 /** The quiet icon+label link the reference uses in a table's action column. */
 export function ActionLink({
   href,
-  icon: Icon,
+  icon: IconComp,
   children,
   ...rest
 }: {
   href: string;
-  icon?: ((props: IconProps) => React.JSX.Element) | undefined;
+  icon?: IconComponent | undefined;
   children: React.ReactNode;
 } & LinkExtras) {
   return (
-    <Link className="action-link" href={href} {...rest}>
-      {Icon ? <Icon /> : null}
+    <Link className="btn ghost" href={href} {...rest}>
+      {IconComp ? <IconComp size={17} /> : null}
       {children}
     </Link>
   );
 }
 
+/** An icon-only control. The accessible name lives on the button, never inside. */
+export function IconButton({
+  icon,
+  label,
+  className,
+  ...rest
+}: {
+  icon: IconName;
+  label: string;
+  className?: string | undefined;
+} & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      className={className ? `icon-btn ${className}` : 'icon-btn'}
+      type="button"
+      aria-label={label}
+      {...rest}
+    >
+      <Icon name={icon} />
+    </button>
+  );
+}
+
 /* ---------------------------------------------------------------------------
- * Data table
+ * Data table — `table()` and `search()`
  * ------------------------------------------------------------------------ */
 
+/** The reference's search box: an icon and a borderless input in one shell. */
+export function SearchBox({
+  placeholder = 'Search records',
+  ...rest
+}: { placeholder?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <div className="search">
+      <SearchIcon size={17} />
+      <input type="search" placeholder={placeholder} aria-label={placeholder} {...rest} />
+    </div>
+  );
+}
+
 /**
- * The card-wrapped table nearly every list page uses.
+ * The panel-wrapped table nearly every list page uses.
  *
- * `search` is a presentational input only — it renders the reference's search
- * box. Wiring it to a filter is each page's business and most pages have no
- * such endpoint, so it is opt-in and does nothing by itself.
+ * `search` renders the reference's search box. Wiring it to a filter is each
+ * page's business and most pages have no such endpoint, so it is opt-in and
+ * does nothing by itself.
  *
  * The table scrolls inside its own container rather than widening the page: a
  * result sheet with eight columns must not make the whole console scroll
@@ -300,15 +423,18 @@ export function DataTable({
   title,
   aside,
   search,
+  toolbar,
   head,
   children,
   empty,
   ...rest
 }: {
-  title?: string | undefined;
+  title?: React.ReactNode;
   aside?: React.ReactNode;
   /** Placeholder text; omit for no search box. */
   search?: string | undefined;
+  /** Rendered opposite the search box — the reference puts Export there. */
+  toolbar?: React.ReactNode;
   head: React.ReactNode[];
   children: React.ReactNode;
   /** Shown instead of the table when there are no rows. */
@@ -318,16 +444,16 @@ export function DataTable({
 
   return (
     <Card title={title} aside={aside} {...rest}>
-      {search ? (
-        <div className="table-search">
-          <SearchIcon size="1.05rem" />
-          <input type="search" placeholder={search} aria-label={search} />
+      {search || toolbar ? (
+        <div className="row between" style={{ marginBottom: 16 }}>
+          {search ? <SearchBox placeholder={search} /> : <span />}
+          {toolbar}
         </div>
       ) : null}
 
       {hasRows ? (
-        <div className="table-scroll table-scroll-plain">
-          <table className="data-table">
+        <div className="table-wrap">
+          <table className="table">
             <thead>
               <tr>
                 {/* The header cells are a fixed, page-authored list; there is
@@ -343,80 +469,190 @@ export function DataTable({
           </table>
         </div>
       ) : (
-        <p className="empty-note">{empty ?? 'Nothing to show yet.'}</p>
+        <div className="empty">{empty ?? 'Nothing to show yet.'}</div>
       )}
     </Card>
   );
 }
 
 /** A table cell's two-line form: a bold primary over a muted secondary. */
-export function CellStack({ primary, secondary }: { primary: React.ReactNode; secondary?: React.ReactNode }) {
+export function CellStack({
+  primary,
+  secondary,
+}: {
+  primary: React.ReactNode;
+  secondary?: React.ReactNode;
+}) {
   return (
-    <span className="cell-stack">
-      <span className="cell-primary">{primary}</span>
-      {secondary ? <span className="cell-secondary">{secondary}</span> : null}
-    </span>
+    <>
+      <b>{primary}</b>
+      {secondary ? (
+        <>
+          <br />
+          <small>{secondary}</small>
+        </>
+      ) : null}
+    </>
   );
 }
 
 /* ---------------------------------------------------------------------------
- * Hero
+ * Rows and events
+ * ------------------------------------------------------------------------ */
+
+/** The reference's `.check-row`: a label on the left, a value or control right. */
+export function CheckRow({
+  children,
+  ...rest
+}: { children: React.ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className="check-row" {...rest}>
+      {children}
+    </div>
+  );
+}
+
+/** `.check-row` in its commonest shape: a label and a bold value. */
+export function FactRow({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="check-row">
+      <span>{label}</span>
+      <b>{children}</b>
+    </div>
+  );
+}
+
+/** The reference's `.event`: an icon chip, a title, a line under it. */
+export function EventItem({
+  icon: IconComp = AlertIcon,
+  tone = 'warn',
+  title,
+  detail,
+  time,
+  children,
+}: {
+  icon?: IconComponent | undefined;
+  tone?: Tone;
+  title: React.ReactNode;
+  detail?: React.ReactNode;
+  time?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="event">
+      <span className={`metric-icon ${TONE_CLASS[tone]}`.trim()} aria-hidden="true">
+        <IconComp />
+      </span>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="row between">
+          <b>{title}</b>
+          {time ? <small>{time}</small> : null}
+        </div>
+        {detail ? <p className="small">{detail}</p> : null}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** The reference's alias for the same thing, kept so Pass 14 call sites resolve. */
+export const RailItem = EventItem;
+
+/** The calendar chip in the schedule rail: day number over the month. */
+export function DateChip({ day, month }: { day: React.ReactNode; month: React.ReactNode }) {
+  return (
+    <div className="calendar-date">
+      <b>{day}</b>
+      <small>{month}</small>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * Hero — `.hero` and `.campus-hero`
  * ------------------------------------------------------------------------ */
 
 /**
- * The red gradient banner: gold underline accent, eyebrow, big title, a meta
- * pill row and call-to-action buttons.
+ * The banner at the top of a dashboard.
  *
- * `media` is an optional decorative image blended into the right-hand side. It
- * sits UNDER a red wash whose opacity is fixed in the stylesheet, which is what
- * keeps the white text above AA no matter which photograph is dropped in — the
- * banner must not stop being readable because someone swapped the picture.
+ * Two variants, both the prototype's:
+ *
+ * `campus` is the student dashboard's — the aerial photograph with a crimson
+ * gradient over it and two coloured waves in the corner. The photograph is a
+ * CSS background, exactly as the reference has it, which is what keeps the
+ * white text above AA no matter which picture is dropped in: the wash's opacity
+ * is fixed in the stylesheet rather than being a property of the image.
+ *
+ * `solid` is the crimson gradient on its own, used everywhere else.
  */
 export function Hero({
+  variant = 'solid',
   eyebrow,
   title,
   meta,
   actions,
-  media,
+  aside,
   children,
 }: {
+  variant?: 'campus' | 'solid';
   eyebrow?: React.ReactNode;
   title: React.ReactNode;
   /** The row of date/time/mode items under the title. */
   meta?: React.ReactNode;
   actions?: React.ReactNode;
-  media?: React.ReactNode;
+  /** Rendered opposite the copy — the reference puts a big glyph or figure there. */
+  aside?: React.ReactNode;
   children?: React.ReactNode;
 }) {
+  if (variant === 'campus') {
+    return (
+      <section className="hero campus-hero">
+        <div className="hero-copy">
+          <div className="gold-rule" />
+          {eyebrow ? <small>{eyebrow}</small> : null}
+          <h2>{title}</h2>
+          {meta ? <p>{meta}</p> : null}
+          {children}
+          {actions ? <div className="row spaced">{actions}</div> : null}
+        </div>
+        <div className="hero-wave yellow-wave" />
+        <div className="hero-wave orange-wave" />
+      </section>
+    );
+  }
+
   return (
     <section className="hero">
-      {media}
-      <div className="hero-body">
-        <span className="hero-accent" aria-hidden="true" />
-        {eyebrow ? <span className="hero-eyebrow">{eyebrow}</span> : null}
-        <h2 className="hero-title">{title}</h2>
-        {meta ? <div className="hero-meta">{meta}</div> : null}
+      <div>
+        {eyebrow ? <small>{eyebrow}</small> : null}
+        <h2>{title}</h2>
+        {meta ? <p>{meta}</p> : null}
         {children}
-        {actions ? <div className="hero-actions">{actions}</div> : null}
+        {actions ? <div className="row spaced">{actions}</div> : null}
       </div>
+      {aside}
     </section>
   );
 }
 
 /** One item in a Hero's meta row. */
 export function HeroMeta({
-  icon: Icon,
+  icon: IconComp,
   children,
 }: {
-  icon?: ((props: IconProps) => React.JSX.Element) | undefined;
+  icon?: IconComponent | undefined;
   children: React.ReactNode;
 }) {
   return (
-    <span className="hero-meta-item">
-      {Icon ? <Icon /> : null}
-      {children}
-    </span>
+    <>
+      {IconComp ? <IconComp size={17} /> : null} {children}
+    </>
   );
+}
+
+/** The small white pill the campus hero carries beside its button. */
+export function HeroStatus({ children }: { children: React.ReactNode }) {
+  return <span className="hero-status">{children}</span>;
 }
 
 /* ---------------------------------------------------------------------------
@@ -424,66 +660,87 @@ export function HeroMeta({
  * ------------------------------------------------------------------------ */
 
 /**
- * The muted rounded box carrying a caveat or a limitation.
+ * The reference's `.notice`: the rounded box carrying a caveat or a limitation.
  *
- * `tone="warn"` is the amber version the reference uses for a policy preview.
  * This is where the portal states what a control does NOT do — a habit the
  * codebase has held since Pass 6, and it needs somewhere to live on screen.
  */
 export function InfoNote({
   tone = 'neutral',
-  icon: Icon,
+  icon: IconComp,
   children,
 }: {
   tone?: 'neutral' | 'warn' | 'ok' | 'danger';
-  icon?: ((props: IconProps) => React.JSX.Element) | undefined;
+  icon?: IconComponent | undefined;
   children: React.ReactNode;
 }) {
-  const Resolved = Icon ?? (tone === 'warn' ? AlertIcon : tone === 'ok' ? CheckIcon : undefined);
+  const Resolved = IconComp ?? (tone === 'warn' || tone === 'danger' ? AlertIcon : CheckIcon);
+  const cls = tone === 'warn' ? 'notice warn' : tone === 'danger' ? 'notice err' : 'notice';
   return (
-    <div className="info-note" data-tone={tone}>
-      {Resolved ? (
-        <span className="info-note-icon" aria-hidden="true">
-          <Resolved size="1.05rem" />
-        </span>
-      ) : null}
+    <div className={cls}>
+      <Resolved />
       <div>{children}</div>
     </div>
   );
 }
 
 /**
- * A labelled gold progress bar.
+ * A labelled progress bar.
  *
  * `value` is a percentage, clamped here so a caller's bad arithmetic produces a
  * full or empty bar rather than one that overflows its track. The number is
  * always printed beside the label: the bar is an illustration of a figure the
  * reader can also read, never the only way to get it.
  */
-export function ProgressRow({ label, value }: { label: string; value: number }) {
+export function ProgressRow({ label, value }: { label: React.ReactNode; value: number }) {
   const pct = Math.max(0, Math.min(100, Math.round(value)));
   return (
-    <div className="progress-row">
-      <div className="progress-row-head">
-        <span>{label}</span>
-        <strong>{pct}%</strong>
+    <div>
+      <div className="row between">
+        <b>{label}</b>
+        <span>{pct}%</span>
       </div>
       <div
-        className="progress-bar"
+        className="bar spaced"
         role="meter"
         aria-valuenow={pct}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-label={label}
+        aria-label={typeof label === 'string' ? label : 'Progress'}
       >
-        <span style={{ width: `${pct}%` }} />
+        <div style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
 }
 
+/** A bare progress track, for the wizard and the question palette. */
+export function ProgressBar({
+  value,
+  max = 100,
+  label,
+}: {
+  value: number;
+  max?: number;
+  label: string;
+}) {
+  const pct = Math.max(0, Math.min(100, Math.round((value / (max || 1)) * 100)));
+  return (
+    <div
+      className="bar"
+      role="meter"
+      aria-valuenow={value}
+      aria-valuemin={0}
+      aria-valuemax={max}
+      aria-label={label}
+    >
+      <div style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
 /**
- * The gold bar chart on the dashboards.
+ * The bar chart on the dashboards — the reference's `chart()`.
  *
  * Deliberately tiny: bars sized as a percentage of the largest value, with the
  * value in each bar's accessible name. It is a CSS chart, not a charting
@@ -503,30 +760,38 @@ export function BarChart({
 }) {
   const max = bars.reduce((best, bar) => Math.max(best, bar.value), 0) || 1;
   return (
-    <div className="bar-chart">
-      <ul className="bar-chart-plot">
+    <>
+      <div className="chart">
         {bars.map((bar) => (
-          <li key={bar.label}>
-            <span
-              className="bar"
+          <div className="chart-col" key={bar.label}>
+            <div
+              className="fill"
               style={{ height: `${Math.max(2, (bar.value / max) * 100)}%` }}
               role="img"
               aria-label={`${bar.label}: ${bar.value}`}
             />
-            <span className="bar-label">{bar.label}</span>
-          </li>
+            <span>{bar.label}</span>
+          </div>
         ))}
-      </ul>
-      {caption ? <p className="bar-chart-caption">{caption}</p> : null}
-    </div>
+      </div>
+      {caption ? <p className="small spaced">{caption}</p> : null}
+    </>
   );
 }
 
 /* ---------------------------------------------------------------------------
- * Forms
+ * Forms — `field()`, `select()`, `.upload`, `.toggle`
  * ------------------------------------------------------------------------ */
 
-/** Label over a control, with an optional hint under it. */
+/**
+ * Label over a control, with an optional hint under it — the reference's
+ * `field()`.
+ *
+ * The label WRAPS its control, as the reference does. That is legal and is the
+ * shortest route to an accessible name; it is also why a field may hold exactly
+ * one control and never a second interactive element (Pass 14's note about the
+ * password eye, which is a sibling tied by `htmlFor`, not a child).
+ */
 export function FormField({
   label,
   hint,
@@ -539,88 +804,127 @@ export function FormField({
   children: React.ReactNode;
 }) {
   return (
-    <div className="form-field">
-      <label htmlFor={htmlFor}>{label}</label>
+    <label className="field" htmlFor={htmlFor}>
+      {label}
       {children}
-      {hint ? <p className="field-hint">{hint}</p> : null}
-    </div>
+      {hint ? <span className="field-hint">{hint}</span> : null}
+    </label>
   );
 }
 
 /** The two-column form grid the wizard and the settings pages use. */
 export function FormGrid({ children }: { children: React.ReactNode }) {
-  return <div className="form-grid">{children}</div>;
+  return <div className="grid g2 spaced">{children}</div>;
 }
 
 /**
- * The upload card: cloud icon, a title, one line of guidance, the file input.
+ * The upload card: an icon, a title, one line of guidance, the file input.
  *
  * It renders the native file input rather than a styled drop zone standing in
  * for one. A custom dropper is a second keyboard interface to build and test,
- * and the reference's own screenshot shows the platform control — on exam day,
- * "the button everybody recognises" beats "it feels modern" (the same judgement
- * Pass 7 recorded about drag-and-drop answer controls).
+ * and the reference's own markup shows the platform control — on exam day, "the
+ * button everybody recognises" beats "it feels modern" (the same judgement Pass
+ * 7 recorded about drag-and-drop answer controls).
  */
 export function FileDrop({
   title,
   hint,
-  icon: Icon = UploadIcon,
+  icon: IconComp = UploadIcon,
   children,
 }: {
-  title: string;
+  title: React.ReactNode;
   hint?: React.ReactNode;
-  icon?: ((props: IconProps) => React.JSX.Element) | undefined;
+  icon?: IconComponent | undefined;
   children: React.ReactNode;
 }) {
   return (
-    <div className="file-drop">
-      <span className="file-drop-icon" aria-hidden="true">
-        <Icon size="1.75rem" />
-      </span>
-      <p className="file-drop-title">{title}</p>
-      {hint ? <p className="file-drop-hint">{hint}</p> : null}
-      <div className="file-drop-controls">{children}</div>
+    <div className="upload">
+      <div>
+        <IconComp size={35} />
+        <h3>{title}</h3>
+        {hint ? <p className="small">{hint}</p> : null}
+        {children}
+      </div>
     </div>
   );
 }
 
+/** The reference's switch. `role="switch"`, so the state is announced. */
+export function Toggle({
+  on,
+  label,
+  ...rest
+}: { on: boolean; label: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      className={on ? 'toggle on' : 'toggle'}
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      {...rest}
+    />
+  );
+}
+
 /* ---------------------------------------------------------------------------
- * Wizard
+ * Wizard — `.step-layout` and `.steps`
  * ------------------------------------------------------------------------ */
 
+/** The two-column wizard frame: the step rail beside the step's own panel. */
+export function StepLayout({ children }: { children: React.ReactNode }) {
+  return <div className="step-layout">{children}</div>;
+}
+
 /**
- * The left-hand numbered step rail, "Step n of m" and its progress bar.
+ * The numbered step rail.
  *
  * `current` is 1-based. Steps before it are marked done and steps after are
- * pending; both states carry a glyph as well as a colour, so the rail is
+ * pending; a completed step carries a tick as well as a colour, so the rail is
  * readable without colour perception.
+ *
+ * `onSelect` makes a step navigable. Without it the rail is a diagram of where
+ * you are — which is what the reference's readiness flow needs and what Pass 14
+ * established an informational rail should stay.
  */
 export function WizardRail({
   steps,
   current,
+  onSelect,
+  title,
 }: {
   steps: string[];
   current: number;
+  onSelect?: ((step: number) => void) | undefined;
+  title?: React.ReactNode;
 }) {
   return (
-    <ol className="wizard-rail">
-      {steps.map((step, index) => {
-        const n = index + 1;
-        const state = n === current ? 'current' : n < current ? 'done' : 'todo';
-        return (
-          <li key={step} data-state={state} aria-current={state === 'current' ? 'step' : undefined}>
-            <span className="wizard-num" aria-hidden="true">
-              {state === 'done' ? <CheckIcon size="0.85rem" /> : n}
-            </span>
-            <span className="wizard-step-label">{step}</span>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="panel">
+      {title ? <h3>{title}</h3> : null}
+      <div className={title ? 'steps spaced' : 'steps'}>
+        {steps.map((step, index) => {
+          const n = index + 1;
+          const state = n === current ? 'active' : n < current ? 'complete' : '';
+          return (
+            <button
+              className={`step ${state}`.trim()}
+              key={step}
+              type="button"
+              disabled={!onSelect || n > current}
+              aria-current={state === 'active' ? 'step' : undefined}
+              onClick={onSelect ? () => onSelect(n) : undefined}
+            >
+              <span className="circle">{state === 'complete' ? <CheckIcon size={15} /> : n}</span>
+              {step}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
-/** The header inside a wizard's content card: "Step n of m" plus a progress bar. */
+/** "Step n of m" plus its progress bar, inside a wizard's content panel. */
 export function WizardProgress({
   current,
   total,
@@ -630,26 +934,18 @@ export function WizardProgress({
   total: number;
   aside?: React.ReactNode;
 }) {
-  const pct = Math.round((current / total) * 100);
   return (
-    <div className="wizard-progress">
-      <div className="wizard-progress-head">
-        <span>
+    <>
+      <div className="row between">
+        <small>
           Step {current} of {total}
-        </span>
+        </small>
         {aside}
       </div>
-      <div
-        className="progress-bar"
-        role="meter"
-        aria-valuenow={current}
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-label={`Step ${current} of ${total}`}
-      >
-        <span style={{ width: `${pct}%` }} />
+      <div className="bar spaced">
+        <div style={{ width: `${Math.round((current / total) * 100)}%` }} />
       </div>
-    </div>
+    </>
   );
 }
 
@@ -670,7 +966,7 @@ export function FAQAccordion({ items }: { items: { q: string; a: React.ReactNode
       {items.map((item) => (
         <details key={item.q}>
           <summary>
-            <ChevronRightIcon size="0.9rem" />
+            <ChevronRightIcon size={13} />
             {item.q}
           </summary>
           <div className="faq-body">{item.a}</div>
@@ -681,47 +977,34 @@ export function FAQAccordion({ items }: { items: { q: string; a: React.ReactNode
 }
 
 /* ---------------------------------------------------------------------------
- * Misc
+ * Tabs
  * ------------------------------------------------------------------------ */
 
-/** A right-hand rail item: tinted icon, title, one line, optional timestamp. */
-export function RailItem({
-  icon: Icon = AlertIcon,
-  tone = 'warn',
-  title,
-  detail,
-  time,
-  children,
-}: {
-  icon?: ((props: IconProps) => React.JSX.Element) | undefined;
-  tone?: Tone;
-  title: React.ReactNode;
-  detail?: React.ReactNode;
-  time?: React.ReactNode;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div className="rail-item">
-      <span className="rail-icon" data-tone={tone} aria-hidden="true">
-        <Icon size="1rem" />
-      </span>
-      <div className="rail-body">
-        <div className="rail-head">
-          <strong>{title}</strong>
-          {time ? <span className="rail-time">{time}</span> : null}
-        </div>
-        {detail ? <p>{detail}</p> : null}
-        {children}
-      </div>
-    </div>
-  );
-}
-
-/** The tab strip: red underline on the selected tab. */
+/** The tab strip: crimson underline on the selected tab. */
 export function Tabs({ children }: { children: React.ReactNode }) {
   return (
     <div className="tabs" role="tablist">
       {children}
     </div>
+  );
+}
+
+/** One tab. A link, because a tab in this portal changes the URL. */
+export function TabLink({
+  href,
+  active,
+  children,
+  ...rest
+}: { href: string; active: boolean; children: React.ReactNode } & LinkExtras) {
+  return (
+    <Link
+      className={active ? 'tab active' : 'tab'}
+      href={href}
+      role="tab"
+      aria-selected={active}
+      {...rest}
+    >
+      {children}
+    </Link>
   );
 }

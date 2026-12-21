@@ -1,7 +1,8 @@
 import { LoginForm } from './login-form';
 import { providerViews } from '@/lib/services/sso';
 import { safeRedirectTarget } from '@/lib/engine';
-import { BRAND_ASSETS, BRAND_TEXT, NaacBadge } from '@/app/_components/brand';
+import { BrandLockup, BRAND_ASSETS, BRAND_TEXT } from '@/app/_components/brand';
+import { Icon } from '@/app/_components/icons';
 
 export const metadata = { title: 'Sign in' };
 
@@ -15,6 +16,18 @@ const SSO_MESSAGES: Record<string, string> = {
     'administrator to unlink it before signing in this way.',
 };
 
+/**
+ * The sign-in screen — the prototype's `login()`.
+ *
+ * A 51/49 split: the campus photograph at dusk with three CSS ribbons over its
+ * bottom-right corner on the left, the form on the right. The ribbons are
+ * `.login-wave` elements, not pixels in the photograph, so they stay sharp at
+ * any width and keep the gold/vermilion/crimson order the reference sets.
+ *
+ * Below 760px the photograph is dropped by CSS and the form becomes the whole
+ * page: a decorative column that pushes sign-in below the fold is a worse first
+ * screen than no column at all.
+ */
 export default async function LoginPage({
   searchParams,
 }: {
@@ -63,43 +76,28 @@ export default async function LoginPage({
     typeof ssoRaw === 'string' ? (SSO_MESSAGES[ssoRaw] ?? SSO_MESSAGES.failed) : null;
 
   return (
-    <div className="auth-layout">
-      {/*
-        The campus panel.
-
-        Hidden below 62rem by CSS, not dropped from the markup: the sign-in form
-        is the only thing a phone needs here, and a decorative column that
-        pushes it below the fold is a worse first screen than no column at all.
-        It carries no text — the reference's left panel is the photograph and
-        the gold corner sweep, and a heading over a photograph is one more
-        contrast guarantee to hold for nothing.
-      */}
-      <aside className="auth-aside" aria-hidden="true">
+    <div className="login">
+      <div className="login-side">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="hero-media" src={BRAND_ASSETS.campusLogin} alt="" />
-        <span className="auth-sweep" />
-      </aside>
+        <img
+          className="login-campus"
+          src={BRAND_ASSETS.campusEvening}
+          alt="Karnavati University campus at dusk"
+        />
+        <div className="login-wave wave-yellow" />
+        <div className="login-wave wave-orange" />
+        <div className="login-wave wave-red" />
+      </div>
 
-      <main className="auth-main">
-        <div className="auth-panel">
-          <div className="auth-brand">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              className="brand-logo"
-              src={BRAND_ASSETS.logo}
-              alt={BRAND_TEXT.institution}
-              width={92}
-              height={64}
-            />
-            <span className="brand-rule brand-rule-tall" aria-hidden="true" />
-            <NaacBadge />
+      <div className="login-form">
+        <div className="login-inner">
+          <BrandLockup />
+
+          <div className="login-heading">
+            <h1>{BRAND_TEXT.portal}</h1>
+            <div className="gold-rule" />
+            <p>Sign in to manage your examinations, schedules and academic results.</p>
           </div>
-
-          {/* The gold rule under the title is `.auth-title::after`. */}
-          <h1 className="auth-title">{BRAND_TEXT.portal}</h1>
-          <p className="auth-lead">
-            Sign in to manage your examinations, schedules and academic results.
-          </p>
 
           {ssoMessage ? (
             <p className="alert" role="alert" data-testid="sso-error">
@@ -118,7 +116,7 @@ export default async function LoginPage({
                 {providers.map((provider) => (
                   <a
                     key={provider.slug}
-                    className="btn btn-secondary btn-block"
+                    className="btn outline"
                     data-testid={`sso-start-${provider.slug}`}
                     href={`/api/v1/auth/sso/start?provider=${encodeURIComponent(provider.slug)}${
                       redirectTo ? `&redirectTo=${encodeURIComponent(redirectTo)}` : ''
@@ -128,17 +126,22 @@ export default async function LoginPage({
                   </a>
                 ))}
               </div>
-              <p className="muted" style={{ marginBottom: 0 }}>
+              <p className="small">
                 You will be taken to your institution to sign in, and brought straight back.
               </p>
             </div>
           ) : null}
 
-          <p className="auth-foot">
-            {BRAND_TEXT.institution} · {BRAND_TEXT.product}
-          </p>
+          <div className="login-foot">
+            <span>
+              <Icon name="shield" size={15} /> Secure examination workspace
+            </span>
+            <small>
+              {BRAND_TEXT.institution} · {BRAND_TEXT.product}
+            </small>
+          </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

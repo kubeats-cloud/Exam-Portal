@@ -38,10 +38,14 @@ const BRAND_MODULE = join(ROOT, 'app', '_components', 'brand.tsx');
 const RASTER = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif']);
 
 /**
- * The marks, which are deliberately vector. Everything else in the folder that
- * is an image must be raster.
+ * Vector files permitted in the brand folder.
+ *
+ * There are none. The deployed portal's emblem, wordmark and NAAC badge are a
+ * single composite RASTER (`ku-naac.webp`) — that is the official artwork, not
+ * a stand-in for it — so the folder holds no line art at all and the drawn-SVG
+ * exemption this set used to carry is gone.
  */
-const VECTOR_ALLOWED = new Set(['ku-flame-logo.svg', 'naac-a-plus-badge.svg']);
+const VECTOR_ALLOWED = new Set<string>();
 
 function brandFiles(): string[] {
   return readdirSync(BRAND_DIR).filter((name) => statSync(join(BRAND_DIR, name)).isFile());
@@ -83,9 +87,10 @@ describe('brand assets · campus imagery is photography', () => {
     const campusKeys = Object.keys(paths).filter((key) => key.toLowerCase().startsWith('campus'));
 
     // A positive control: if the keys are ever renamed, this test must fail
-    // loudly rather than quietly assert nothing. Three surfaces use campus
-    // imagery — the login panel, the dashboard hero and the help banner.
-    expect(campusKeys.length, 'BRAND_ASSETS declares no campus* slots any more').toBe(3);
+    // loudly rather than quietly assert nothing. Four surfaces use campus
+    // imagery — the sign-in panel, the dashboard hero, the help banner and the
+    // readiness collage.
+    expect(campusKeys.length, 'BRAND_ASSETS declares no campus* slots any more').toBe(4);
 
     const nonRaster = campusKeys.filter((key) => !RASTER.has(extname(paths[key]!).toLowerCase()));
     expect(nonRaster, 'campus slots must name a .jpg/.png/.webp/.avif, never a drawing').toEqual(
@@ -135,14 +140,12 @@ describe('brand assets · campus imagery is photography', () => {
     expect(wrong, 'these files do not begin with image magic bytes').toEqual([]);
   });
 
-  it('the temporary stock photography is recorded in NOTICE-ASSETS.md', () => {
+  it('every shipped image is recorded in NOTICE-ASSETS.md', () => {
     /*
-      The photographs currently in the repository are stock stand-ins for other
-      institutions' campuses. That is a decision with an expiry date, so it has
-      to be written down somewhere a release checklist will find it — a comment
-      in a TSX file is not that place. This asserts the NOTICE still names every
-      campus file it is tracking, so deleting the record is as hard as deleting
-      the images.
+      Provenance has to be written down somewhere a release checklist will find
+      it — a comment in a TSX file is not that place. This asserts the NOTICE
+      still names every raster file in the folder, so deleting the record is as
+      hard as deleting the images.
     */
     const notice = readFileSync(join(ROOT, 'NOTICE-ASSETS.md'), 'utf8');
     const campusFiles = brandFiles().filter((name) => RASTER.has(extname(name).toLowerCase()));

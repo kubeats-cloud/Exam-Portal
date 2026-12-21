@@ -57,20 +57,20 @@ function numericOf(value: unknown): string | null {
 function Verdict({ item }: { item: AttemptReviewItem }) {
   if (!item.answered) {
     return (
-      <span className="pill" style={{ color: 'var(--muted)' }}>
+      <span className="badge gray" style={{ color: 'var(--muted)' }}>
         Not answered
       </span>
     );
   }
   if (item.correct) {
     return (
-      <span className="pill" style={{ color: 'var(--ok)' }}>
+      <span className="badge gray" style={{ color: 'var(--ok)' }}>
         Correct
       </span>
     );
   }
   return (
-    <span className="pill" style={{ color: 'var(--danger)' }}>
+    <span className="badge gray" style={{ color: 'var(--danger)' }}>
       Incorrect
     </span>
   );
@@ -140,7 +140,7 @@ function MatchingReview({ item }: { item: AttemptReviewItem }) {
   for (const pair of expected ?? []) key.set(pair.promptId, pair.targetId);
 
   return (
-    <table className="summary-table" style={{ marginTop: '0.5rem' }}>
+    <table className="table" style={{ marginTop: '0.5rem' }}>
       <thead>
         <tr>
           <th scope="col">Prompt</th>
@@ -187,7 +187,7 @@ function OrderingReview({ item }: { item: AttemptReviewItem }) {
   const right = (item.correctAnswer as { order?: string[] } | null)?.order ?? [];
 
   return (
-    <table className="summary-table" style={{ marginTop: '0.5rem' }}>
+    <table className="table" style={{ marginTop: '0.5rem' }}>
       <thead>
         <tr>
           <th scope="col">#</th>
@@ -224,7 +224,7 @@ function NumericReview({ item }: { item: AttemptReviewItem }) {
   const expected = numericOf(item.correctAnswer);
 
   return (
-    <table className="summary-table" style={{ marginTop: '0.5rem' }}>
+    <table className="table" style={{ marginTop: '0.5rem' }}>
       <tbody>
         <tr>
           <th>Your answer</th>
@@ -271,7 +271,7 @@ export function AnswerReview({
   items: AttemptReviewItem[];
 }) {
   return (
-    <section className="card" data-testid="answer-review">
+    <section className="panel" data-testid="answer-review">
       <h2>Answer review</h2>
       <p className="muted">
         Your paper, with the correct answers. Options are shown in the order you saw them.
@@ -402,7 +402,7 @@ function FillInBlankReview({ item }: { item: AttemptReviewItem }) {
         })}
       </p>
 
-      <table className="summary-table" style={{ marginTop: '0.5rem' }}>
+      <table className="table" style={{ marginTop: '0.5rem' }}>
         <thead>
           <tr>
             <th scope="col">Gap</th>

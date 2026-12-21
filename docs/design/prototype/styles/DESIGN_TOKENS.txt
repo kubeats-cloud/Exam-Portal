@@ -1,0 +1,473 @@
+KU EXAM360 — DESIGN TOKENS
+
+Effective custom properties (final cascade):
+--navy: #303a48
+--navy2: #FFFFFF
+--blue: #415d75
+--ink: #1c2129
+--muted: #65686e
+--line: #e5e5e5
+--bg: #f8f8f8
+--white: #fff
+--green: #237c40
+--red: #b51e29
+--amber: #9b6807
+--purple: #74519d
+--shadow: 0 2px 6px #14141406
+--orange: #ef4b29
+--gold: #ffc72c
+--teal: #227a74
+
+Complete literal hex color palette (original => normalized):
+#222 => #222222
+#666 => #666666
+#EEE => #EEEEEE
+#FFF => #FFFFFF
+#0001 => #00000011
+#0002 => #00000022
+#0004 => #00000044
+#0E223B => #0E223B
+#10243E => #10243E
+#102C4D => #102C4D
+#122B49 => #122B49
+#13764E => #13764E
+#137955 => #137955
+#15365C => #15365C
+#16865D => #16865D
+#172B45 => #172B45
+#17344D => #17344D
+#173758 => #173758
+#196E3B => #196E3B
+#1B426C => #1B426C
+#1C2129 => #1C2129
+#1D4677 => #1D4677
+#1E3755 => #1E3755
+#1E7440 => #1E7440
+#20242B => #20242B
+#203650 => #203650
+#203F60 => #203F60
+#214D78 => #214D78
+#21804C => #21804C
+#22272E => #22272E
+#22282D => #22282D
+#227A74 => #227A74
+#234EAA => #234EAA
+#237C40 => #237C40
+#23825D => #23825D
+#24262A => #24262A
+#24262B => #24262B
+#24272D => #24272D
+#246E35 => #246E35
+#25292E => #25292E
+#257A66 => #257A66
+#26292D => #26292D
+#26292E => #26292E
+#267F42 => #267F42
+#275AC0 => #275AC0
+#276E66 => #276E66
+#282A2D => #282A2D
+#2858BD => #2858BD
+#2859BC => #2859BC
+#292A30 => #292A30
+#292C32 => #292C32
+#294D78 => #294D78
+#303238 => #303238
+#303438 => #303438
+#303A48 => #303A48
+#306E53 => #306E53
+#31537B => #31537B
+#315887 => #315887
+#3267D5 => #3267D5
+#333741 => #333741
+#33485E => #33485E
+#345888 => #345888
+#393939 => #393939
+#3B4653 => #3B4653
+#3C4049 => #3C4049
+#3D3D3D => #3D3D3D
+#3E5876 => #3E5876
+#3F3D43 => #3F3D43
+#405570 => #405570
+#405774 => #405774
+#415D75 => #415D75
+#4274C5 => #4274C5
+#474747 => #474747
+#4879DA => #4879DA
+#4C8866 => #4C8866
+#4F5D61 => #4F5D61
+#5280DA => #5280DA
+#535860 => #535860
+#565860 => #565860
+#575486 => #575486
+#575B61 => #575B61
+#587292 => #587292
+#5B5B5B => #5B5B5B
+#5F6269 => #5F6269
+#60646A => #60646A
+#607086 => #607086
+#626875 => #626875
+#64758B => #64758B
+#65686E => #65686E
+#664D19 => #664D19
+#66676A => #66676A
+#67656A => #67656A
+#67696D => #67696D
+#685019 => #685019
+#68646A => #68646A
+#686B70 => #686B70
+#68809B => #68809B
+#69478F => #69478F
+#696E73 => #696E73
+#6A6F74 => #6A6F74
+#6F7F94 => #6F7F94
+#7044AD => #7044AD
+#7045AF => #7045AF
+#715014 => #715014
+#7288A1 => #7288A1
+#738297 => #738297
+#7388A0 => #7388A0
+#74519D => #74519D
+#746B69 => #746B69
+#747474 => #747474
+#7549B6 => #7549B6
+#757575 => #757575
+#75A78B => #75A78B
+#766B68 => #766B68
+#777477 => #777477
+#77747A => #77747A
+#77747B => #77747B
+#795040 => #795040
+#7A7A7A => #7A7A7A
+#807B7A => #807B7A
+#835B0C => #835B0C
+#83B2FF => #83B2FF
+#851322 => #851322
+#86503A => #86503A
+#8998AA => #8998AA
+#8B8684 => #8B8684
+#8C222C => #8C222C
+#8C5E00 => #8C5E00
+#8C6109 => #8C6109
+#8D6A28 => #8D6A28
+#8E5C13 => #8E5C13
+#8FA5BD => #8FA5BD
+#90631D => #90631D
+#91B8FF => #91B8FF
+#95610A => #95610A
+#96212A => #96212A
+#96918F => #96918F
+#99141C => #99141C
+#9A6206 => #9A6206
+#9A6207 => #9A6207
+#9B6807 => #9B6807
+#9C1721 => #9C1721
+#9C6A0A => #9C6A0A
+#9D6C0D => #9D6C0D
+#9E1D2D => #9E1D2D
+#9E670C => #9E670C
+#9EB3CE => #9EB3CE
+#9F1A26 => #9F1A26
+#9F1C27 => #9F1C27
+#A1B0C2 => #A1B0C2
+#A31E2B => #A31E2B
+#A32231 => #A32231
+#A39C99 => #A39C99
+#A41A27 => #A41A27
+#A42231 => #A42231
+#A56B12 => #A56B12
+#A6222D => #A6222D
+#A66B06 => #A66B06
+#A71925 => #A71925
+#A71E28 => #A71E28
+#A7222C => #A7222C
+#A72841 => #A72841
+#A72E24 => #A72E24
+#A76E05 => #A76E05
+#A81E29 => #A81E29
+#A8212B => #A8212B
+#A82330 => #A82330
+#A83D2C => #A83D2C
+#A91F2A => #A91F2A
+#A9222D => #A9222D
+#A9242E => #A9242E
+#A9BBD0 => #A9BBD0
+#AA760C => #AA760C
+#AD2A41 => #AD2A41
+#AE1E2B => #AE1E2B
+#B47908 => #B47908
+#B51E29 => #B51E29
+#B52330 => #B52330
+#B52842 => #B52842
+#B52C3F => #B52C3F
+#B6E3CE => #B6E3CE
+#B71621 => #B71621
+#B8232F => #B8232F
+#B89A55 => #B89A55
+#B8CBE1 => #B8CBE1
+#B8DDC5 => #B8DDC5
+#B92730 => #B92730
+#BAC8DC => #BAC8DC
+#BB8B29 => #BB8B29
+#BC272E => #BC272E
+#BD941F => #BD941F
+#BED0E4 => #BED0E4
+#BFCDDD => #BFCDDD
+#C33929 => #C33929
+#C49124 => #C49124
+#C49B3B => #C49B3B
+#C69727 => #C69727
+#C6C7C5 => #C6C7C5
+#C9C9C9 => #C9C9C9
+#C9D9EC => #C9D9EC
+#CAD3DF => #CAD3DF
+#CB3034 => #CB3034
+#CBD7E6 => #CBD7E6
+#CC6554 => #CC6554
+#D4DDE8 => #D4DDE8
+#D54B32 => #D54B32
+#D64530 => #D64530
+#D6DFEB => #D6DFEB
+#D7C8EE => #D7C8EE
+#D8A731 => #D8A731
+#D98B09 => #D98B09
+#D9A72E => #D9A72E
+#D9B8BD => #D9B8BD
+#D9D9D9 => #D9D9D9
+#D9E1EC => #D9E1EC
+#DAB5B7 => #DAB5B7
+#DAD8D9 => #DAD8D9
+#DAD9DA => #DAD9DA
+#DBAFA4 => #DBAFA4
+#DBE3ED => #DBE3ED
+#DCD7D4 => #DCD7D4
+#DCE4EE => #DCE4EE
+#DDDAD8 => #DDDAD8
+#DEDDDD => #DEDDDD
+#DEDEDE => #DEDEDE
+#DEE7F7 => #DEE7F7
+#DFDCDC => #DFDCDC
+#DFDEDD => #DFDEDD
+#DFF3E7 => #DFF3E7
+#DFF4E9 => #DFF4E9
+#E0DEDD => #E0DEDD
+#E0E0E0 => #E0E0E0
+#E0E6EE => #E0E6EE
+#E0EAF5 => #E0EAF5
+#E1DFDD => #E1DFDD
+#E1E7EF => #E1E7EF
+#E2E2E2 => #E2E2E2
+#E3B538 => #E3B538
+#E3E0DF => #E3E0DF
+#E3E1E0 => #E3E1E0
+#E3E2E1 => #E3E2E1
+#E3F1ED => #E3F1ED
+#E4E1DF => #E4E1DF
+#E4E4E4 => #E4E4E4
+#E4EAF1 => #E4EAF1
+#E4F5EB => #E4F5EB
+#E5E3E2 => #E5E3E2
+#E5E4E3 => #E5E4E3
+#E5E5E5 => #E5E5E5
+#E5F3E4 => #E5F3E4
+#E6E3E1 => #E6E3E1
+#E6EDF5 => #E6EDF5
+#E6F5EF => #E6F5EF
+#E7E7E7 => #E7E7E7
+#E8B7B9 => #E8B7B9
+#E8BCBA => #E8BCBA
+#E8E6E4 => #E8E6E4
+#E8E8E8 => #E8E8E8
+#E8EDF3 => #E8EDF3
+#E8EDF4 => #E8EDF4
+#E8F4E8 => #E8F4E8
+#E8F4EF => #E8F4EF
+#E8F6EA => #E8F6EA
+#E99B9E => #E99B9E
+#E9E7E6 => #E9E7E6
+#E9E7E7 => #E9E7E7
+#E9EEF5 => #E9EEF5
+#E9EFF8 => #E9EFF8
+#E9F0FF => #E9F0FF
+#E9F4EE => #E9F4EE
+#E9F6E9 => #E9F6E9
+#EAF0F4 => #EAF0F4
+#EAF0F7 => #EAF0F7
+#EAF1FF => #EAF1FF
+#EC5135 => #EC5135
+#ECC0C9 => #ECC0C9
+#ECC3C7 => #ECC3C7
+#ECE9E7 => #ECE9E7
+#ED5738 => #ED5738
+#EDD4A1 => #EDD4A1
+#EDEDED => #EDEDED
+#EDF0F4 => #EDF0F4
+#EDF3FC => #EDF3FC
+#EDF3FF => #EDF3FF
+#EEE6FA => #EEE6FA
+#EEEDF6 => #EEEDF6
+#EEEEEE => #EEEEEE
+#EEF1F5 => #EEF1F5
+#EEF2F6 => #EEF2F6
+#EEF8F4 => #EEF8F4
+#EF4B29 => #EF4B29
+#EFEDED => #EFEDED
+#EFEFEF => #EFEFEF
+#EFF5FF => #EFF5FF
+#F0D7A6 => #F0D7A6
+#F0DCD2 => #F0DCD2
+#F0E9FA => #F0E9FA
+#F0EAF6 => #F0EAF6
+#F0EAFA => #F0EAFA
+#F0ECEA => #F0ECEA
+#F0F0F0 => #F0F0F0
+#F1D8A2 => #F1D8A2
+#F1DBB6 => #F1DBB6
+#F1EDF7 => #F1EDF7
+#F1EFED => #F1EFED
+#F1F0EF => #F1F0EF
+#F1F1F1 => #F1F1F1
+#F1F1F2 => #F1F1F2
+#F1F5F9 => #F1F5F9
+#F1F5FA => #F1F5FA
+#F2F2F2 => #F2F2F2
+#F3F6FA => #F3F6FA
+#F4F3F3 => #F4F3F3
+#F4F4F4 => #F4F4F4
+#F5F4F4 => #F5F4F4
+#F5F5F5 => #F5F5F5
+#F5F8FC => #F5F8FC
+#F7F7F7 => #F7F7F7
+#F7F7F8 => #F7F7F8
+#F7F9FC => #F7F9FC
+#F7FAFF => #F7FAFF
+#F8F8F8 => #F8F8F8
+#F8FAFC => #F8FAFC
+#F8FAFF => #F8FAFF
+#F9EDC7 => #F9EDC7
+#F9FBFD => #F9FBFD
+#FAF9F6 => #FAF9F6
+#FAFAF8 => #FAFAF8
+#FAFAF9 => #FAFAF9
+#FAFAFA => #FAFAFA
+#FBE8EC => #FBE8EC
+#FBFAF9 => #FBFAF9
+#FCE8E8 => #FCE8E8
+#FCE9EB => #FCE9EB
+#FCE9ED => #FCE9ED
+#FCECE8 => #FCECE8
+#FCECED => #FCECED
+#FDE9EA => #FDE9EA
+#FDEDEF => #FDEDEF
+#FDEEE9 => #FDEEE9
+#FFC72C => #FFC72C
+#FFF0DB => #FFF0DB
+#FFF0E9 => #FFF0E9
+#FFF0EB => #FFF0EB
+#FFF0F3 => #FFF0F3
+#FFF1CE => #FFF1CE
+#FFF1EC => #FFF1EC
+#FFF2CF => #FFF2CF
+#FFF2D1 => #FFF2D1
+#FFF2EE => #FFF2EE
+#FFF3CE => #FFF3CE
+#FFF3CF => #FFF3CF
+#FFF3D1 => #FFF3D1
+#FFF3D2 => #FFF3D2
+#FFF3DD => #FFF3DD
+#FFF3ED => #FFF3ED
+#FFF4DC => #FFF4DC
+#FFF4EE => #FFF4EE
+#FFF6F3 => #FFF6F3
+#FFF7F1 => #FFF7F1
+#FFF7F3 => #FFF7F3
+#FFF8E5 => #FFF8E5
+#FFF8EA => #FFF8EA
+#FFF8F4 => #FFF8F4
+#FFF9E9 => #FFF9E9
+#FFFAF7 => #FFFAF7
+#FFFAF8 => #FFFAF8
+#FFFFFF => #FFFFFF
+#00000003 => #00000003
+#0C1D35A8 => #0C1D35A8
+#14141406 => #14141406
+#19315308 => #19315308
+#24212497 => #24212497
+#3267D520 => #3267D520
+#B51E2914 => #B51E2914
+#B51E2918 => #B51E2918
+#B8232F15 => #B8232F15
+#B8232F19 => #B8232F19
+#B92730DE => #B92730DE
+#C64A2B5C => #C64A2B5C
+#FFFFFF07 => #FFFFFF07
+#FFFFFF08 => #FFFFFF08
+#FFFFFF0A => #FFFFFF0A
+#FFFFFF0B => #FFFFFF0B
+#FFFFFF25 => #FFFFFF25
+#FFFFFFEB => #FFFFFFEB
+
+RGB/RGBA values (alpha normalized to 8-bit):
+rgba(211,65,42,.25) => #D3412A40
+rgba(211,65,42,.28) => #D3412A47
+rgba(211,65,42,.88) => #D3412AE0
+rgba(211,65,42,.92) => #D3412AEB
+rgba(39,31,28,.045) => #271F1C0B
+
+Other color values: white #FFFFFF, transparent #00000000, currentColor (context dependent).
+
+Spacing scale (px): 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 32, 34, 35, 36, 38, 40, 45, 46, 50, 55
+
+FONT FAMILIES:
+font-family: "Segoe Print","Comic Sans MS",cursive, Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif, inherit
+
+FONT SIZES:
+font-size: '+Math.max(19,attempt.font+2)+'px, '+attempt.font+'px, 11px, 12px, 13px, 14px, 15px, 16px, 18px, 20px, 21px, 22px, 25px, 26px, 27px, 28px, 29px, 30px, 31px, 32px, 36px, 37px, 42px, 48px, clamp(20px,1.8vw,27px)
+
+FONT WEIGHTS:
+font-weight: 500, 550, 600, 640, 650, 700, 720
+
+FONT SHORTHANDS:
+font: inherit
+
+LINE HEIGHTS:
+line-height: 1, 1.05, 1.12, 1.15, 1.19, 1.2, 1.45, 1.48, 1.55
+
+LETTER SPACING:
+letter-spacing: -.35px, -.4px, -.5px, -.65px, -.7px, -.8px, -1.1px, -1px, .6px, 1.15px, 1.1px, 1.3px, 1px
+
+SPACING AND LAYOUT:
+padding: 0, 0 11px, 0 18px, 0 26px, 0 28px, 0 30px, 0!important, 10px 12px, 10px 15px, 11px, 11px 0, 11px 12px, 11px 13px, 11px 28px, 11px 2px, 12px, 12px 13px, 12px 28px, 12px 30px, 12px 9px, 13px, 13px 12px, 13px 5px 0, 14px, 14px 0, 14px 16px, 14px 19px, 15px, 15px 0, 15px 13px, 16px, 16px 12px, 16px 12px 7px, 16px 18px, 17px, 17px 12px, 17px 8px, 18px, 18px 10px, 19px, 20px, 20px 24px, 22px, 22px 15px, 22px 26px 36px, 22px 30px, 23px 28px 38px, 24px 28px, 24px 29px 36px, 25px, 25px 32px, 25px 34px, 26px, 27px 29px, 27px 32px, 28px 30px 40px, 30px, 35px, 36px 50px, 3px 7px 12px, 45px, 4px 9px, 4px 9px 24px, 55px, 5px 0, 6px 10px, 7px, 8px, 8px 12px, 8px 12px 7px, 9px, 9px 13px
+padding-top: 10px, 12px, 15px
+padding-right: 30px, 46px
+padding-bottom: 10px
+padding-left: 0, 40px
+margin: 0, 0 auto, 10px 0, 10px auto, 12px 0 13px, 16px 0, 2px 0, 3px 0, 5px auto, 6px 0 0, 7px 0 12px, 8px 0, auto, auto auto 8px
+margin-top: 10px, 11px, 15px, 20px, 22px, 24px, 4px, 5px, 7px, 8px, auto
+margin-right: 6px
+margin-bottom: 13px, 14px, 15px, 16px, 17px, 18px, 20px, 22px, 23px, 7px, 8px
+gap: 0, 10px, 11px, 12px, 13px, 14px, 15px, 16px, 17px, 18px, 20px, 21px, 22px, 5px, 6px, 7px, 8px, 9px
+
+BORDER RADII:
+border-radius: 10px, 11px, 12px, 13px, 15px, 20px, 3px, 50%, 6px, 6px 6px 0 0, 75% 0 0 0, 7px, 8px, 90% 0 0 0, 9px
+
+SHADOWS:
+box-shadow: 0 0 0 40px #ffffff0a,0 0 0 80px #ffffff08, 0 0 0 40px #ffffff0b,0 0 0 80px #ffffff08, 0 0 0 55px #ffffff0b,0 0 0 110px #ffffff07, 0 1px 3px #0002, 0 28px 100px #0004, 0 2px 3px #3267d520, 0 2px 4px #b51e2914, 0 2px 5px #b51e2918, 0 2px 5px #b8232f15, 0 2px 7px #00000003, 0 3px 10px #0001, 0 3px 8px #b8232f19,inset 3px 0 #FFC72C, 0 8px 25px #0002, inset 3px 0 0 #83b2ff, none, var(--shadow)
+
+BORDERS:
+border: 0, 1.5px dashed #bac8dc, 1.5px solid #a1b0c2, 10px solid white, 1px solid #405570, 1px solid #68809b, 1px solid #7288a1, 1px solid #9eb3ce, 1px solid #DAB5B7, 1px solid #DAD9DA, 1px solid #E5E3E2, 1px solid #d4dde8, 1px solid #d6dfeb, 1px solid #d9e1ec, 1px solid #dbe3ed, 1px solid #dce4ee, 1px solid #dee7f7, 1px solid #e1e7ef, 1px solid #e5e5e5, 1px solid #ffffff25, 1px solid var(--line), 1px solid white, 2px solid #5280da, 2px solid #9eb3ce, 2px solid #B8232F, 2px solid #c49b3b, none
+border-top: 1px solid #33485e, 1px solid #E8E6E4, 1px solid var(--line)
+border-bottom: 1px solid #edf0f4, 1px solid var(--line), 2px solid transparent, none
+border-right: 0, 1px solid var(--line)
+border-color: #4879da, #75a78b, #B8232F, #B8DDC5, #CC6554, #DAD8D9, #DBAFA4, #DDDAD8, #DEDDDD, #DFDCDC, #DFDEDD, #E0DEDD, #E3E0DF, #E3E1E0, #E3E2E1, #E4E1DF, #E5E3E2, #E6E3E1, #E8B7B9, #E8BCBA, #E9E7E6, #E9E7E7, #ECC3C7, #EDD4A1, #EFEDED, #F0DCD2, #F1D8A2, #b51e29, #b6e3ce, #bb8b29, #c49124, #c6c7c5, #c9c9c9, #d7c8ee, #d9b8bd, #d9d9d9, #dedede, #e0e0e0, #e4e4e4, #e5e5e5, #e7e7e7, #e8e8e8, #ecc0c9, #ecc3c7, #ededed, #f0d7a6, #f1d8a2, #f1dbb6, var(--blue), var(--line), var(--red)
+outline: 1px solid #e6edf5, 2px solid #3267d5, 2px solid #B8232F, 2px solid #bb8b29, 3px solid #91b8ff, 3px solid #E99B9E, 3px solid #d9a72e, none!important
+outline-offset: 2px
+
+BREAKPOINTS:
+(max-width:1100px)
+(max-width:760px)
+(min-width:1101px)
+(min-width:1400px)
+(min-width:761px)
+print
+
+See design-tokens.json for structured inventory; style.css and app.js for actual selectors, responsive rules and dynamic values. Historical overrides are intentionally preserved exactly.

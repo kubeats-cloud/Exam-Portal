@@ -81,3 +81,7 @@ yarn-error.log*
 *.bak
 *.bak-*
 *.orig
+
+# The prototype source package is committed EXTRACTED (docs/design/prototype/),
+# which is what anyone reads; the archives beside it are the same bytes again.
+docs/design/*.zip

@@ -1,5 +1,6 @@
 import { ROUTE_GROUP_HOME, type RouteGroup, type SessionProfile } from '@/lib/contracts';
 import { allowedGroups, heldRoles } from '@/lib/auth/roles';
+import type { IconName } from './icons';
 
 /**
  * What the console sidebar offers.
@@ -17,35 +18,20 @@ import { allowedGroups, heldRoles } from '@/lib/auth/roles';
  *
  * ## Every item here is a route that exists
  *
- * The KU Exam360 reference prototype's sidebar lists pages the portal has no
- * data source for — a practice test, a help centre, a student profile editor.
- * They are deliberately NOT in this file. A nav item is a promise that there is
- * something at the other end of it, and a link to a 404 is a worse experience
- * than a shorter menu. Labels and ordering follow the reference wherever a real
- * route corresponds to one of its screens.
+ * A nav item is a promise that there is something at the other end of it, and a
+ * link to a 404 is a worse experience than a shorter menu. The menus below are
+ * the reference prototype's, label for label and in its order; an item appears
+ * here only once its route has been built.
  *
  * Pure. No I/O, no React — it is a list of links.
  */
 
 /**
- * Which drawing sits beside a label.
- *
- * A key rather than a component, because this module is imported by a Server
- * Component and must stay free of JSX; `sidebar-nav.tsx` resolves the key.
+ * Which drawing sits beside a label — a key into the icon set rather than a
+ * component, because this module is imported by a Server Component and must
+ * stay free of JSX. `sidebar-nav.tsx` resolves it.
  */
-export type NavIcon =
-  | 'home'
-  | 'file'
-  | 'calendar'
-  | 'chart'
-  | 'book'
-  | 'upload'
-  | 'pencil'
-  | 'monitor'
-  | 'lock'
-  | 'users'
-  | 'shield'
-  | 'id';
+export type NavIcon = IconName;
 
 export interface NavItem {
   href: string;
@@ -79,16 +65,26 @@ const EXAMINER: NavItem[] = [
   { href: '/examiner/banks', label: 'Question bank', icon: 'book' },
   { href: '/examiner/import', label: 'Import questions', icon: 'upload' },
   { href: '/examiner/schedules', label: 'Schedules & batches', icon: 'calendar' },
-  { href: '/examiner/grading', label: 'Evaluation', icon: 'pencil' },
+  { href: '/examiner/grading', label: 'Evaluation', icon: 'edit' },
 ];
 
 const INVIGILATOR: NavItem[] = [
   { href: '/invigilator', label: 'Live overview', icon: 'monitor', exact: true },
 ];
 
+/*
+  The reference's Student menu, item for item:
+  Dashboard · My examinations · Exam schedule · My results · Practice test ·
+  My profile · Help centre.
+*/
 const STUDENT: NavItem[] = [
   { href: '/student', label: 'Dashboard', icon: 'home', exact: true },
+  { href: '/student/exams', label: 'My examinations', icon: 'file' },
+  { href: '/student/schedule', label: 'Exam schedule', icon: 'calendar' },
   { href: '/student/results', label: 'My results', icon: 'chart' },
+  { href: '/student/practice', label: 'Practice test', icon: 'book' },
+  { href: '/student/profile', label: 'My profile', icon: 'user' },
+  { href: '/student/help', label: 'Help centre', icon: 'help' },
 ];
 
 const BY_GROUP: Record<RouteGroup, NavItem[]> = {

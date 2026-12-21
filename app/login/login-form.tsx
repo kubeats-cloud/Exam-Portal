@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { EyeIcon, LockIcon, UserIcon } from '@/app/_components/icons';
+import { Icon } from '@/app/_components/icons';
+import { Modal } from '@/app/_components/overlay';
 
 /**
  * Presentation only. It posts credentials to /api/v1/auth/login, which validates
@@ -14,19 +15,30 @@ import { EyeIcon, LockIcon, UserIcon } from '@/app/_components/icons';
  * clicks — and it toggles the input's own `type`, so the browser's password
  * manager and autofill behave normally.
  *
- * The reference prototype also shows a "Preview role" select above the ID
- * field. It is not here: a role is granted in `user_roles` and resolved by
- * `requireGroup()`, so a control that appeared to let somebody choose one at
- * the login screen would be describing an authorisation model this portal does
- * not have. The same reasoning retires the reference's "Forgot password?"
- * link — there is no reset route to send anyone to, and a dead link on the
- * sign-in page is worse than its absence.
+ * ## Two reference controls are deliberately absent
+ *
+ * The prototype shows a "Preview role" select above the ID field. A role is
+ * granted in `user_roles` and resolved by `requireGroup()`, so a control that
+ * appeared to let somebody choose one at the sign-in screen would be describing
+ * an authorisation model this portal does not have — and the one thing a login
+ * form must not misdescribe is who you are about to be.
+ *
+ * The same reasoning retires the reference's "Campus lab access code" button:
+ * there is no lab-code grant in this portal, and a button that opens a dialog
+ * which cannot sign anybody in is worse than its absence. "Forgot password?" is
+ * kept, because there IS something true to say — the university IT help desk
+ * handles resets — and the reference's own dialog says exactly that.
+ *
+ * The markup is otherwise the reference's: `.input-with-icon` with the glyph
+ * absolutely positioned inside the field and the reveal button on its right
+ * edge.
  */
 export function LoginForm({ redirectTo }: { redirectTo?: string | undefined }) {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [revealed, setRevealed] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -79,16 +91,23 @@ export function LoginForm({ redirectTo }: { redirectTo?: string | undefined }) {
         siblings inside the input shell and are decorative — the label is what
         is announced.
       */}
-      <div className="auth-field">
+      {/*
+        A <label> may not contain interactive content other than its own
+        control, so the password field is an element-agnostic `.field` wrapper
+        holding an explicit <label> and the input shell — the reveal button then
+        sits inside `.input-with-icon`, where `.password-eye` positions it over
+        the field's right edge exactly as the reference does. The icons are
+        decorative siblings; the label is what is announced.
+      */}
+      <div className="field">
         <label htmlFor="email">University email</label>
-        <div className="input-shell">
-          <span className="input-icon" aria-hidden="true">
-            <UserIcon size="1.1rem" />
-          </span>
+        <div className="input-with-icon">
+          <Icon name="user" size={18} />
           <input
             id="email"
             name="email"
             type="email"
+            placeholder="Enter your university email"
             autoComplete="username"
             required
             value={email}
@@ -97,16 +116,15 @@ export function LoginForm({ redirectTo }: { redirectTo?: string | undefined }) {
         </div>
       </div>
 
-      <div className="auth-field">
+      <div className="field">
         <label htmlFor="password">Password</label>
-        <div className="input-shell">
-          <span className="input-icon" aria-hidden="true">
-            <LockIcon size="1.1rem" />
-          </span>
+        <div className="input-with-icon">
+          <Icon name="lock" size={18} />
           <input
             id="password"
             name="password"
             type={revealed ? 'text' : 'password'}
+            placeholder="Enter your password"
             autoComplete="current-password"
             required
             value={password}
@@ -118,26 +136,43 @@ export function LoginForm({ redirectTo }: { redirectTo?: string | undefined }) {
             half-typed credentials by being pressed on a phone.
           */}
           <button
-            className="input-affix"
+            className="icon-btn password-eye"
             type="button"
             onClick={() => setRevealed((shown) => !shown)}
             aria-pressed={revealed}
             aria-controls="password"
             aria-label={revealed ? 'Hide password' : 'Show password'}
           >
-            <EyeIcon size="1.1rem" />
+            <Icon name="eye" size={18} />
           </button>
         </div>
       </div>
 
-      <button
-        className="btn btn-primary btn-block"
-        type="submit"
-        disabled={pending}
-        aria-busy={pending}
-      >
+      <div className="right">
+        <button className="text-link" type="button" onClick={() => setResetOpen(true)}>
+          Forgot password?
+        </button>
+      </div>
+
+      <button className="btn primary" type="submit" disabled={pending} aria-busy={pending}>
         {pending ? 'Signing in…' : 'Sign in'}
       </button>
+
+      <Modal
+        title="Reset password"
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        footer={
+          <button className="btn outline" type="button" onClick={() => setResetOpen(false)}>
+            Close
+          </button>
+        }
+      >
+        <p>
+          Password resets are handled by the university IT help desk. Contact them with your
+          student or staff ID and they will issue a new one.
+        </p>
+      </Modal>
     </form>
   );
 }

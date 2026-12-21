@@ -1,0 +1,41 @@
+{
+  "site_url": "https://ku-exam360-desktop.vinousmonkey16.chatgpt.site",
+  "published_version": 4,
+  "source_commit": "fdf4708c0dd5b22e3066171d09abafd12203f0ad",
+  "original_hosting_manifest": "deployment/hosting.json",
+  "original_hosting_manifest_sha256": "945a11cc608aefdaed2d40f828cc78cb57059414322eed1c1d1c800093b7fafa",
+  "files": {
+    "pages/index.html": {
+      "target": "dist/index.html",
+      "sha256": "d934978eba34065f9dc1bc25ed655306b6336805024546650b10e5a477e6bc5e"
+    },
+    "pages/app.js": {
+      "target": "dist/app.js",
+      "sha256": "de7e7d9c693673f54907edffd2ca37af51021e671abb27c0318a7b584a2e2f84"
+    },
+    "styles/style.css": {
+      "target": "dist/style.css",
+      "sha256": "e2aaefdd220f932a86ad697225a9f7f21294fb78408057223bd066a19d47061e"
+    },
+    "assets/images/campus-aerial.webp": {
+      "target": "dist/assets/campus-aerial.webp",
+      "sha256": "02cb05db7dce19c4446cf57356f2adce3955149c1d617ac717c24ece3c75d334"
+    },
+    "assets/images/campus-collage.png": {
+      "target": "dist/assets/campus-collage.png",
+      "sha256": "68abdf5ca86e67d9ce348b8612f2425b9b500d184de73bdf2a05ba8ba0d27f2c"
+    },
+    "assets/images/campus-day.webp": {
+      "target": "dist/assets/campus-day.webp",
+      "sha256": "11990e918ee095cefd14ef935101985f65d5f5b6157d8444eecb554900fbc73c"
+    },
+    "assets/images/campus-evening.webp": {
+      "target": "dist/assets/campus-evening.webp",
+      "sha256": "925e73391649734ef0424220b9ace35f78bc56ade3bb7969e6576c1882382b3a"
+    },
+    "assets/images/ku-naac.webp": {
+      "target": "dist/assets/ku-naac.webp",
+      "sha256": "bde404e37bda72d3a00e3604dc2346a1ad1fdb8aaa50184af404d1c4fb1bb495"
+    }
+  }
+}

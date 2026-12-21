@@ -1,0 +1,30 @@
+KU EXAM360 — ORIGINAL FONT CONFIGURATION
+
+The deployed prototype contains no .woff, .woff2, .ttf or .otf assets. No fonts
+are fetched over the network at runtime. It uses local browser/OS font
+fallbacks. Bundling a new font would change the original rendering on devices
+where that font is not currently installed, so no new font is injected.
+
+Exact main UI stack:
+  Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif
+Exact sample handwritten response / paper stack:
+  "Segoe Print", "Comic Sans MS", cursive
+Inputs and buttons inherit the UI font. The sample paper headings inherit the paper font.
+Explicit CSS font weights: 500, 550, 600, 640, 650, 700, 720.
+Normal/bold from browser CSS defaults may apply to other elements.
+
+Official / reference sources:
+  Inter: https://rsms.me/inter/download/
+  -apple-system: https://developer.apple.com/fonts/
+  BlinkMacSystemFont: https://developer.apple.com/fonts/
+  Segoe UI: https://learn.microsoft.com/en-us/typography/font-list/segoe-ui
+  sans-serif: https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/font-family
+  Segoe Print: https://learn.microsoft.com/en-us/typography/font-list/segoe-print
+  Comic Sans MS: https://learn.microsoft.com/en-us/typography/font-list/comic-sans-ms
+  cursive: https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/font-family
+
+Inter is available from its official project under its provided license.
+System fonts should be used via the operating system or separately licensed
+access. The two generic families are browser aliases, not downloadable font files.
+For a pixel-for-pixel comparison use the same browser, OS, locally installed
+fonts, viewport size, zoom, and device-pixel ratio.

@@ -1,121 +1,92 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { currentSection, isCurrent, type NavIcon, type NavSection } from './console-nav';
+import { usePathname, useRouter } from 'next/navigation';
+import { currentSection, isCurrent, type NavSection } from './console-nav';
 import { BRAND_TEXT } from './brand';
-import {
-  BookIcon,
-  CalendarIcon,
-  ChartIcon,
-  FileTextIcon,
-  HomeIcon,
-  IdCardIcon,
-  type IconProps,
-  LockIcon,
-  LoginIcon,
-  MonitorIcon,
-  PencilIcon,
-  ShieldIcon,
-  UploadIcon,
-  UsersIcon,
-} from './icons';
+import { Icon } from './icons';
 
 /**
- * The console sidebar.
+ * The console sidebar — the prototype's `.sidebar`.
  *
- * A client component only because "which page am I on" needs `usePathname()`.
- * The sections themselves are computed on the server from the profile's roles
- * and handed down, so no role data is decided here.
+ * WORKSPACE label, the workspace `<select>`, the "<Role> workspace" rail label,
+ * the links, and a foot carrying the sign-in preview and the product note. The
+ * reference's own markup and its own order.
  *
- * `aria-current="page"` is the semantic signal; the solid red ground and the
- * heavier weight are the visual ones. Colour is never the only channel
- * (docs/BUILD-SPEC.md §10) — which is why the active item is also the only one
- * with a filled background, a difference visible with no colour perception at
- * all.
+ * A client component because "which page am I on" needs `usePathname()` and the
+ * workspace switcher navigates. The sections themselves are computed on the
+ * server from the profile's roles and handed down, so no role data is decided
+ * here.
+ *
+ * ## The switcher is a real control, and it only offers real workspaces
+ *
+ * The reference's select changes a demo variable between all four roles. Here
+ * it lists the consoles THIS user's roles actually reach — one option for most
+ * people — and navigating to any of them lands on a route the group guard
+ * already allows. It cannot be used to acquire a console: `requireGroup()` and
+ * RLS answer that question, and this is navigation (see `console-nav.ts`).
+ *
+ * `aria-current="page"` is the semantic signal for the active link; the solid
+ * crimson ground and the heavier weight are the visual ones. Colour is never
+ * the only channel (docs/BUILD-SPEC.md §10) — which is why the active item is
+ * also the only one with a filled background, a difference visible with no
+ * colour perception at all.
  */
-
-const ICONS: Record<NavIcon, (props: IconProps) => React.JSX.Element> = {
-  home: HomeIcon,
-  file: FileTextIcon,
-  calendar: CalendarIcon,
-  chart: ChartIcon,
-  book: BookIcon,
-  upload: UploadIcon,
-  pencil: PencilIcon,
-  monitor: MonitorIcon,
-  lock: LockIcon,
-  users: UsersIcon,
-  shield: ShieldIcon,
-  id: IdCardIcon,
-};
-
 export function SidebarNav({ sections }: { sections: NavSection[] }) {
   const pathname = usePathname();
+  const router = useRouter();
   const active = currentSection(sections, pathname);
-  const others = sections.filter((section) => section.group !== active?.group);
 
   return (
-    <nav className="sidebar" aria-label="Console sections">
-      <p className="sidebar-label">Workspace</p>
-
-      {/*
-        The switcher box. For the common case — one role, one console — it is
-        exactly what the reference shows: a bordered box naming where you are.
-        A user who genuinely holds several roles gets the other consoles listed
-        under it, because the alternative is a box that looks like a control and
-        is not one. Both shapes are links to routes the guard already allows.
-      */}
+    <aside className="sidebar" aria-label="Console sections">
       <div className="workspace-switch">
-        <span className="workspace-current">{active?.label ?? 'Portal'}</span>
-        {others.length > 0 ? (
-          <ul className="workspace-others">
-            {others.map((section) => (
-              <li key={section.group}>
-                <Link href={section.href}>Switch to {section.label}</Link>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        <small>WORKSPACE</small>
+        <select
+          className="role-select"
+          aria-label="Workspace"
+          value={active?.group ?? ''}
+          onChange={(event) => {
+            const next = sections.find((section) => section.group === event.target.value);
+            if (next) router.push(next.href);
+          }}
+        >
+          {sections.map((section) => (
+            <option key={section.group} value={section.group}>
+              {section.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       {active ? (
         <>
-          <p className="sidebar-label">{active.railLabel}</p>
-          <ul className="sidebar-nav">
-            {active.items.map((item) => {
-              const current = isCurrent(item, pathname);
-              const Icon = ICONS[item.icon];
-              return (
-                <li key={item.href}>
-                  <Link
-                    className="sidebar-link"
-                    href={item.href}
-                    aria-current={current ? 'page' : undefined}
-                  >
-                    <span className="sidebar-icon">
-                      <Icon />
-                    </span>
-                    {item.label}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="nav-title">{active.railLabel}</div>
+          {active.items.map((item) => {
+            const current = isCurrent(item, pathname);
+            return (
+              <Link
+                className={current ? 'nav active' : 'nav'}
+                href={item.href}
+                key={item.href}
+                aria-current={current ? 'page' : undefined}
+              >
+                <Icon name={item.icon} />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
         </>
       ) : null}
 
-      <div className="sidebar-foot">
-        <Link className="sidebar-link sidebar-link-quiet" href="/login">
-          <span className="sidebar-icon">
-            <LoginIcon />
-          </span>
-          Login preview
+      <div className="side-bottom">
+        <Link className="nav" href="/login">
+          <Icon name="logout" />
+          <span>Sign in screen</span>
         </Link>
-        <p className="sidebar-caption">
+        <span className="sidebar-note">
           {BRAND_TEXT.product} · {BRAND_TEXT.institution}
-        </p>
+        </span>
       </div>
-    </nav>
+    </aside>
   );
 }

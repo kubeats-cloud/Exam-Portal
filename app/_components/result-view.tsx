@@ -55,7 +55,7 @@ export function SectionBreakdown({ sections }: { sections: SectionScoreView[] })
   if (sections.length === 0) return null;
 
   return (
-    <div className="table-scroll" data-testid="result-sections">
+    <div className="table-wrap" data-testid="result-sections">
       <table>
         <caption className="muted" style={{ captionSide: 'top', textAlign: 'left' }}>
           Section breakdown

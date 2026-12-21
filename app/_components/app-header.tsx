@@ -1,24 +1,28 @@
-import Link from 'next/link';
 import type { SessionProfile } from '@/lib/contracts';
-import { BrandLockup, initialsOf } from './brand';
+import { BrandLockup, BRAND_TEXT, initialsOf } from './brand';
+import { NotificationsBell } from './notifications-bell';
 import { SignOutButton } from './sign-out-button';
 import { homeHrefFor } from './console-nav';
-import { BellIcon } from './icons';
+import Link from 'next/link';
 
 /**
- * The application header: the KU · NAAC · Exam360 lockup on the left, and who
- * is signed in on the right.
+ * The application header — the prototype's `.global-header`.
+ *
+ * Left: the KU · NAAC lockup, a hairline separator, the product name. Right:
+ * the workspace chip, the notification bell, a separator, the avatar and who is
+ * signed in. That is the reference's own order and its own markup.
  *
  * Presentational. It receives an already-authorised profile and renders it; it
  * makes no access decision, exactly as it never did.
  *
- * The NAAC badge, the workspace pill and the user's name/role text are hidden
- * below 52rem by CSS rather than by a prop, so the markup — and therefore the
- * accessibility tree and every test selector — is the same at every width.
+ * The account text and the separators disappear below 52rem through a media
+ * query, not a prop, so the markup — and therefore the accessibility tree and
+ * every test selector — is the same at every width.
  */
 export function AppHeader({
   profile,
   workspaceName,
+  notifications = [],
 }: {
   profile: SessionProfile;
   /**
@@ -27,6 +31,8 @@ export function AppHeader({
    * looked up here because this component does no I/O.
    */
   workspaceName: string;
+  /** What the bell opens. Empty is a legitimate answer and says so on screen. */
+  notifications?: { icon: 'calendar' | 'shield' | 'alert' | 'mail'; title: string; body: string }[];
 }) {
   const name = profile.full_name || profile.email;
   const roles = [...new Set(profile.roles.map((role) => role.role_key))];
@@ -49,41 +55,35 @@ export function AppHeader({
       : roles.join(' · ') || 'No role';
 
   return (
-    <header className="app-header">
-      <Link className="brand" href={homeHrefFor(profile)} aria-label="KU Exam360 home">
-        <BrandLockup />
-      </Link>
+    <header className="global-header">
+      <div className="identity-lockup">
+        <Link className="brand-link" href={homeHrefFor(profile)} aria-label="KU Exam360 home">
+          <BrandLockup />
+        </Link>
+        <span className="header-separator" />
+        <div className="product-name">
+          <b>{BRAND_TEXT.wordmark}</b>
+          <small>{BRAND_TEXT.portal}</small>
+        </div>
+      </div>
 
-      <div className="app-header-spacer" />
+      <div className="actions">
+        <span className="badge demo-label">{workspaceName}</span>
 
-      <span className="workspace-pill">{workspaceName}</span>
+        <NotificationsBell items={notifications} />
 
-      {/*
-        The bell is the one icon-only control in the portal, so the accessible
-        name lives on the button. It is not yet a notification centre — there is
-        no such feature — so it is a link to the page that actually carries what
-        a user would be notified about, rather than a button that does nothing.
-      */}
-      <Link className="bell" href={homeHrefFor(profile)} aria-label="Notifications">
-        <BellIcon size="1.2rem" />
-        <span className="bell-dot" aria-hidden="true" />
-      </Link>
+        <div className="header-separator" />
 
-      <span className="header-rule" aria-hidden="true" />
+        {/* Initials, not a photograph: the portal holds candidate images under a
+            retention policy (Pass 9) and the header is not a place to spend one. */}
+        <div className="profile" aria-hidden="true">
+          {initialsOf(profile.full_name, profile.email)}
+        </div>
+        <div className="account">
+          <b>{name}</b>
+          <div className="small">{meta}</div>
+        </div>
 
-      <div className="app-header-user">
-        <span className="app-user">
-          {/* Initials, not a photograph: the portal holds candidate images
-              under a retention policy (Pass 9) and the header is not a place to
-              spend one. */}
-          <span className="avatar" aria-hidden="true">
-            {initialsOf(profile.full_name, profile.email)}
-          </span>
-          <span className="app-user-text">
-            <span className="app-user-name">{name}</span>
-            <span className="app-user-meta">{meta}</span>
-          </span>
-        </span>
         <SignOutButton />
       </div>
     </header>
