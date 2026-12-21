@@ -142,12 +142,12 @@ export function MarkingScreen({ item }: { item: GradingItemView }) {
 
       {/* --- the question and the answer ---------------------------------- */}
 
-      <section className="card">
+      <section className="panel">
         <h2>The question</h2>
         <p className="question-stem">{item.stemRich}</p>
       </section>
 
-      <section className="card">
+      <section className="panel">
         <h2>The answer</h2>
 
         {item.responseText !== null ? (
@@ -189,7 +189,7 @@ export function MarkingScreen({ item }: { item: GradingItemView }) {
                   </a>
                 ) : (
                   <a
-                    className="btn btn-secondary btn-small"
+                    className="btn outline btn-small"
                     href={`/api/v1/grading/artifacts/${artifact.id}`}
                     target="_blank"
                     rel="noreferrer"
@@ -218,7 +218,7 @@ export function MarkingScreen({ item }: { item: GradingItemView }) {
       {/* --- the rubric and the mark -------------------------------------- */}
 
       <form
-        className="card"
+        className="panel"
         onSubmit={(event) => {
           event.preventDefault();
           void save();
@@ -310,7 +310,7 @@ export function MarkingScreen({ item }: { item: GradingItemView }) {
           />
         </label>
 
-        <button className="btn" type="submit" disabled={busy} data-testid="save-mark">
+        <button className="btn primary" type="submit" disabled={busy} data-testid="save-mark">
           {busy ? 'Saving…' : reconciling ? 'Settle this item' : mine ? 'Update my mark' : 'Record my mark'}
         </button>
       </form>

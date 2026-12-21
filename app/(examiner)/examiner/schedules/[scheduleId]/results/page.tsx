@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireGroup } from '@/lib/auth/guard';
 import { AppShell } from '@/app/_components/app-shell';
@@ -73,7 +72,16 @@ export default async function ScheduleResultsPage({
   } | null;
 
   return (
-    <AppShell title={`Results · ${version?.exams?.title ?? 'Exam'}`} profile={profile}>
+    <AppShell
+      title={version?.exams?.title ?? 'Exam'}
+      subtitle={`${schedule.name} · marks, release and analytics`}
+      profile={profile}
+      breadcrumb={[
+        { label: 'Faculty overview', href: '/examiner' },
+        { label: 'Schedules & batches', href: '/examiner/schedules' },
+      ]}
+      pageLabel="Results"
+    >
       <p className="muted">
         {schedule.name ? `${schedule.name} · ` : ''}window closes{' '}
         {new Date(schedule.closes_at).toISOString()} ({schedule.timezone}) · release policy{' '}
@@ -87,9 +95,6 @@ export default async function ScheduleResultsPage({
         analyticsError={'error' in analyticsOutcome ? analyticsOutcome.error : null}
       />
 
-      <p>
-        <Link href="/examiner/schedules">← Schedules</Link>
-      </p>
     </AppShell>
   );
 }

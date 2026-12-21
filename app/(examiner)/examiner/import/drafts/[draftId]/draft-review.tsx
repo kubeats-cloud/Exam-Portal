@@ -209,7 +209,7 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
         </p>
       ) : null}
 
-      <section className="card">
+      <section className="panel">
         <h2>Check every question</h2>
 
         <p>
@@ -261,7 +261,7 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
           </label>
 
           <button
-            className="btn btn-secondary btn-small"
+            className="btn outline btn-small"
             type="button"
             onClick={() => void save()}
             disabled={busy !== null || !dirty}
@@ -281,7 +281,7 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
         />
       ))}
 
-      <section className="card" style={{ borderColor: blocked ? 'var(--warn)' : 'var(--ok)' }}>
+      <section className="panel" style={{ borderColor: blocked ? 'var(--warn)' : 'var(--ok)' }}>
         <h2>Confirm the import</h2>
 
         {blocked ? (
@@ -320,7 +320,7 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
             </p>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
               <button
-                className="btn btn-secondary"
+                className="btn outline"
                 type="button"
                 onClick={() => setConfirming(false)}
                 disabled={busy !== null}
@@ -328,7 +328,7 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
                 Back
               </button>
               <button
-                className="btn"
+                className="btn primary"
                 type="button"
                 onClick={() => void commit()}
                 disabled={busy !== null}
@@ -341,7 +341,7 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
         ) : (
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             <button
-              className="btn"
+              className="btn primary"
               type="button"
               onClick={() => setConfirming(true)}
               disabled={blocked || busy !== null || rows.length === 0}
@@ -350,7 +350,7 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
               Confirm and import
             </button>
             <button
-              className="btn btn-secondary"
+              className="btn outline"
               type="button"
               onClick={() => void cancel()}
               disabled={busy !== null}
@@ -454,7 +454,7 @@ function DraftQuestionCard({
 
   return (
     <section
-      className="card"
+      className="panel"
       style={{
         borderColor: row.excluded ? undefined : problems.length > 0 ? 'var(--warn)' : undefined,
         opacity: row.excluded ? 0.55 : undefined,
@@ -572,7 +572,7 @@ function DraftQuestionCard({
       </div>
 
       <button
-        className="btn btn-secondary btn-small"
+        className="btn outline btn-small"
         type="button"
         onClick={() => setShowSource((current) => !current)}
         data-testid={`toggle-edit-${row.ordinal}`}
@@ -598,7 +598,7 @@ function DraftQuestionCard({
             <span>Type</span>
             <select
               id={`type-${row.ordinal}`}
-              className="btn btn-secondary"
+              className="btn outline"
               style={{ width: '100%', textAlign: 'left' }}
               value={row.type}
               onChange={(event) => onChange({ type: event.target.value as QuestionType })}
@@ -778,7 +778,7 @@ function DraftQuestionCard({
                 <span>Tolerance mode</span>
                 <select
                   id={`tolerance-mode-${row.ordinal}`}
-                  className="btn btn-secondary"
+                  className="btn outline"
                   style={{ width: '100%', textAlign: 'left' }}
                   value={row.toleranceMode === 'relative' ? 'relative' : 'absolute'}
                   onChange={(event) => onChange({ toleranceMode: event.target.value })}

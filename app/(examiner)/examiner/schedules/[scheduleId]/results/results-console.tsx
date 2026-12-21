@@ -109,7 +109,7 @@ export function ResultsConsole({ scheduleId, summary, analytics, analyticsError 
         </p>
       ) : null}
 
-      <section className="card">
+      <section className="panel">
         <h2>Marking</h2>
         <div className="tiles">
           <Stat label="Attempts" value={summary.attempts} />
@@ -156,7 +156,7 @@ export function ResultsConsole({ scheduleId, summary, analytics, analyticsError 
             </label>
             <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.75rem' }}>
               <button
-                className="btn"
+                className="btn primary"
                 type="button"
                 disabled={busy}
                 onClick={() => void release()}
@@ -165,7 +165,7 @@ export function ResultsConsole({ scheduleId, summary, analytics, analyticsError 
                 {busy ? 'Releasing…' : 'Yes, release now'}
               </button>
               <button
-                className="btn btn-secondary"
+                className="btn outline"
                 type="button"
                 disabled={busy}
                 onClick={() => setConfirming(false)}
@@ -176,7 +176,7 @@ export function ResultsConsole({ scheduleId, summary, analytics, analyticsError 
           </div>
         ) : (
           <button
-            className="btn"
+            className="btn primary"
             type="button"
             disabled={busy || summary.held === 0}
             onClick={() => setConfirming(true)}
@@ -209,7 +209,7 @@ function AnalyticsPanel({
 }) {
   if (error) {
     return (
-      <section className="card">
+      <section className="panel">
         <h2>Analytics</h2>
         <p className="alert" role="alert">
           {error}
@@ -220,7 +220,7 @@ function AnalyticsPanel({
 
   if (!analytics || analytics.status !== 'ready') {
     return (
-      <section className="card" data-testid="analytics-pending">
+      <section className="panel" data-testid="analytics-pending">
         <h2>Analytics</h2>
         <p className="muted" style={{ marginBottom: 0 }}>
           {analytics?.status === 'failed'
@@ -236,7 +236,7 @@ function AnalyticsPanel({
   return (
     <>
       {distribution ? (
-        <section className="card" data-testid="analytics-distribution">
+        <section className="panel" data-testid="analytics-distribution">
           <h2>Score distribution</h2>
           <p className="muted">
             {distribution.count} graded {distribution.count === 1 ? 'result' : 'results'} · mean{' '}
@@ -245,7 +245,7 @@ function AnalyticsPanel({
             {distribution.max}
           </p>
 
-          <table>
+          <table className="table">
             <thead>
               <tr>
                 <th>Marks</th>
@@ -281,15 +281,15 @@ function AnalyticsPanel({
         </section>
       ) : null}
 
-      <section className="card" data-testid="analytics-difficulty">
+      <section className="panel" data-testid="analytics-difficulty">
         <h2>Question difficulty</h2>
         <p className="muted">
           Percent correct across every candidate who sat the item. Hardest first. Showing{' '}
           {analytics.items.length} of {analytics.page.total}.
         </p>
 
-        <div className="table-scroll">
-          <table>
+        <div className="table-wrap">
+          <table className="table">
             <thead>
               <tr>
                 <th>Q</th>

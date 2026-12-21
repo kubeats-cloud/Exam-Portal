@@ -44,17 +44,36 @@ export default async function BankPage({
     .order('created_at');
 
   return (
-    <AppShell title={bank.name} profile={profile}>
+    <AppShell
+      title={bank.name}
+      subtitle={bank.description || 'Question bank'}
+      profile={profile}
+      breadcrumb={[
+        { label: 'Faculty overview', href: '/examiner' },
+        { label: 'Question bank', href: '/examiner/banks' },
+      ]}
+      pageLabel="Browse questions"
+      actions={
+        <>
+          <Link className="btn outline" href="/examiner/import">
+            Import questions
+          </Link>
+          <Link className="btn primary" href={`/examiner/banks/${bankId}/new`}>
+            Add question
+          </Link>
+        </>
+      }
+    >
       <p className="muted">
         {bank.description || 'No description.'} · {questions?.length ?? 0} questions ·{' '}
         {bank.owner_id === profile.id ? 'owned by you' : 'owned by a colleague'}
       </p>
 
       <p>
-        <Link className="btn" href={`/examiner/banks/${bankId}/new`}>
+        <Link className="btn primary" href={`/examiner/banks/${bankId}/new`}>
           Write a question
         </Link>{' '}
-        <Link className="btn btn-secondary" href="/examiner/import">
+        <Link className="btn outline" href="/examiner/import">
           Import from a file
         </Link>{' '}
         {/*
@@ -64,7 +83,7 @@ export default async function BankPage({
           A fetch-and-blob would add a spinner and lose the browser's own
           download handling.
         */}
-        <a className="btn btn-secondary" href={`/api/v1/banks/${bankId}/qti-export`}>
+        <a className="btn outline" href={`/api/v1/banks/${bankId}/qti-export`}>
           Export as QTI 2.1
         </a>
       </p>
@@ -77,11 +96,11 @@ export default async function BankPage({
         README lists everything else the format cannot carry.
       </p>
 
-      <section className="card">
+      <section className="panel">
         <h2>Questions</h2>
         {questions && questions.length > 0 ? (
-          <div className="table-scroll">
-            <table>
+          <div className="table-wrap">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Ref</th>
@@ -139,7 +158,7 @@ export default async function BankPage({
                         {imageCount > 0 ? (
                           <>
                             {' '}
-                            <span className="pill">
+                            <span className="badge gray">
                               {imageCount} image{imageCount === 1 ? '' : 's'}
                             </span>
                           </>
@@ -167,9 +186,6 @@ export default async function BankPage({
         )}
       </section>
 
-      <p>
-        <Link href="/examiner/banks">← All banks</Link>
-      </p>
     </AppShell>
   );
 }

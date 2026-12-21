@@ -36,7 +36,7 @@ export default async function NoAccessPage({
         <h1>No access</h1>
         {profile ? <SignOutButton /> : null}
       </div>
-      <section className="card">
+      <section className="panel">
         <p>{REASONS[reason] ?? 'You do not have access to this area.'}</p>
         {profile ? (
           <p className="muted">

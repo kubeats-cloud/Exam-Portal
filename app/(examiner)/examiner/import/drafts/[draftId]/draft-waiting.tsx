@@ -56,7 +56,7 @@ export function DraftWaiting({ draftId, status }: { draftId: string; status: str
   const stalled = elapsed > GIVE_UP_MS;
 
   return (
-    <section className="card" data-testid="draft-waiting">
+    <section className="panel" data-testid="draft-waiting">
       <h2>{status === 'parsing' ? 'Reading the document…' : 'Waiting to be read…'}</h2>
 
       {stalled ? (

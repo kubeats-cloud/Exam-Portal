@@ -66,7 +66,7 @@ export function ScheduleManager({
         </p>
       ) : null}
 
-      <section className="card">
+      <section className="panel">
         <h2>New window</h2>
 
         {versions.length === 0 ? (
@@ -79,7 +79,7 @@ export function ScheduleManager({
               <span>Exam version</span>
               <select
                 id="schedule-version"
-                className="btn btn-secondary"
+                className="btn outline"
                 style={{ width: '100%', textAlign: 'left' }}
                 value={versionId}
                 onChange={(e) => setVersionId(e.target.value)}
@@ -151,7 +151,7 @@ export function ScheduleManager({
             </div>
 
             <button
-              className="btn"
+              className="btn primary"
               type="button"
               disabled={busy !== null || !versionId || !opensAt || !closesAt}
               onClick={async () => {
@@ -178,7 +178,7 @@ export function ScheduleManager({
         )}
       </section>
 
-      <section className="card">
+      <section className="panel">
         <h2>Assign a cohort</h2>
 
         {schedules.length === 0 || cohorts.length === 0 ? (
@@ -193,7 +193,7 @@ export function ScheduleManager({
               <span>Schedule</span>
               <select
                 id="assign-schedule"
-                className="btn btn-secondary"
+                className="btn outline"
                 style={{ width: '100%', textAlign: 'left' }}
                 value={scheduleId}
                 onChange={(e) => setScheduleId(e.target.value)}
@@ -210,7 +210,7 @@ export function ScheduleManager({
               <span>Cohort</span>
               <select
                 id="assign-cohort"
-                className="btn btn-secondary"
+                className="btn outline"
                 style={{ width: '100%', textAlign: 'left' }}
                 value={cohortId}
                 onChange={(e) => setCohortId(e.target.value)}
@@ -224,7 +224,7 @@ export function ScheduleManager({
             </label>
 
             <button
-              className="btn"
+              className="btn primary"
               type="button"
               disabled={busy !== null || !scheduleId || !cohortId}
               onClick={() =>

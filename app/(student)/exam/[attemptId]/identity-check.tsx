@@ -109,7 +109,7 @@ export function IdentityCheck({
 
         <PreExamSteps current="identity" identityStep />
 
-        <section className="card">
+        <section className="panel">
           <h2>You have declined the camera check</h2>
           <p>
             <strong>Nothing has been captured.</strong> No photograph of you or of your ID card has
@@ -142,7 +142,7 @@ export function IdentityCheck({
 
         <PreExamSteps current="identity" identityStep />
 
-        <section className="card">
+        <section className="panel">
           <h2>Before you begin: identity check</h2>
           <p>
             This exam asks you to confirm who you are before the timer starts. Please read this
@@ -217,9 +217,9 @@ export function IdentityCheck({
             </p>
           ) : null}
 
-          <div className="modal-actions" style={{ marginTop: '1.5rem' }}>
+          <div className="modal-footer" style={{ marginTop: '1.5rem' }}>
             <button
-              className="btn btn-secondary"
+              className="btn outline"
               type="button"
               disabled={busy !== null}
               data-testid="consent-decline"
@@ -228,7 +228,7 @@ export function IdentityCheck({
               {busy === 'declined' ? 'Recording…' : 'No — I do not consent'}
             </button>
             <button
-              className="btn"
+              className="btn primary"
               type="button"
               disabled={busy !== null}
               data-testid="consent-accept"
@@ -284,7 +284,7 @@ export function IdentityCheck({
       ) : null}
 
       {proctoring.requireIdCard ? (
-        <section className="card" data-testid="capture-id-card" data-done={proctoring.idCardCaptured}>
+        <section className="panel" data-testid="capture-id-card" data-done={proctoring.idCardCaptured}>
           <h2>1. Your ID card {proctoring.idCardCaptured ? '✓' : ''}</h2>
           {proctoring.idCardCaptured ? (
             <p className="muted">
@@ -320,7 +320,7 @@ export function IdentityCheck({
               }}
             />
             <button
-              className="btn btn-secondary"
+              className="btn outline"
               type="button"
               disabled={busy !== null}
               data-testid="idcard-choose"
@@ -333,7 +333,7 @@ export function IdentityCheck({
       ) : null}
 
       {proctoring.requireFace ? (
-        <section className="card" data-testid="capture-face" data-done={proctoring.faceCaptured}>
+        <section className="panel" data-testid="capture-face" data-done={proctoring.faceCaptured}>
           <h2>
             {proctoring.requireIdCard ? '2. ' : '1. '}A photograph of you{' '}
             {proctoring.faceCaptured ? '✓' : ''}
@@ -357,7 +357,7 @@ export function IdentityCheck({
         </section>
       ) : null}
 
-      <section className="card">
+      <section className="panel">
         <h2>{done ? 'Ready' : 'Not finished yet'}</h2>
         {done ? (
           <p>
@@ -372,7 +372,7 @@ export function IdentityCheck({
         )}
 
         <button
-          className="btn"
+          className="btn primary"
           type="button"
           disabled={!done || starting || busy !== null}
           data-testid="identity-continue"

@@ -37,6 +37,7 @@ import {
   SuspendedScreen,
   SupersededScreen,
 } from './integrity-components';
+import { Icon } from '@/app/_components/icons';
 
 /**
  * The student runner (docs/BUILD-SPEC.md §10).
@@ -333,7 +334,7 @@ export function ExamRunner({
                 )} minutes. Only the invigilators can see them.`
               }
             >
-              {snapshots.capturing ? '◉' : '◎'} {snapshots.taken}
+              <Icon name="camera" size={15} /> {snapshots.taken}
             </span>
           ) : null}
           {session.integrity ? <IntegrityChip state={session.integrity} /> : null}
@@ -469,7 +470,7 @@ export function ExamRunner({
                   outside the open section. The engine decides; this renders.
                 */}
                 <button
-                  className="btn btn-secondary"
+                  className="btn outline"
                   type="button"
                   disabled={
                     session.position <= 1 ||
@@ -482,7 +483,7 @@ export function ExamRunner({
                 </button>
 
                 <button
-                  className="btn btn-secondary"
+                  className="btn outline"
                   type="button"
                   onClick={() => void session.toggleFlag(current.attemptItemId)}
                   data-testid="mark-review"
@@ -493,7 +494,7 @@ export function ExamRunner({
                 </button>
 
                 <button
-                  className="btn btn-secondary"
+                  className="btn outline"
                   type="button"
                   disabled={!session.isLive || session.paused}
                   onClick={() => void session.answer(current.attemptItemId, null)}
@@ -503,7 +504,7 @@ export function ExamRunner({
                 </button>
 
                 <button
-                  className="btn"
+                  className="btn primary"
                   type="button"
                   disabled={
                     session.position >= session.items.length ||
@@ -519,7 +520,7 @@ export function ExamRunner({
               {/* Submit is kept away from the navigation row on purpose (§10). */}
               <div className="exam-submit-row">
                 <button
-                  className="btn btn-danger"
+                  className="btn danger"
                   type="button"
                   onClick={() => setShowSummary(true)}
                   data-testid="open-submit"
@@ -664,7 +665,7 @@ function ReadyScreen({
 
       <PreExamSteps current="ready" identityStep={identityStep} />
 
-      <section className="card">
+      <section className="panel">
         <h2>System check</h2>
         {checks === null ? (
           <p className="muted">Checking…</p>
@@ -682,7 +683,7 @@ function ReadyScreen({
         )}
       </section>
 
-      <section className="card">
+      <section className="panel">
         <h2>Instructions</h2>
         <ul>
           <li>
@@ -715,7 +716,7 @@ function ReadyScreen({
         to learn that switching tabs was ever counted.
       */}
       {integrity?.enforced ? (
-        <section className="card" data-testid="integrity-rules">
+        <section className="panel" data-testid="integrity-rules">
           <h2>Exam conditions</h2>
           <ul>
             {integrity.fullscreenRequired ? (
@@ -769,7 +770,7 @@ function ReadyScreen({
         properly, with the detail and the alternative.
       */}
       {proctoring?.identityCheck ? (
-        <section className="card" data-testid="proctoring-notice">
+        <section className="panel" data-testid="proctoring-notice">
           <h2>Identity check</h2>
           <ul>
             <li>
@@ -801,7 +802,7 @@ function ReadyScreen({
         </section>
       ) : null}
 
-      <section className="card">
+      <section className="panel">
         <h2>Declaration</h2>
         {fatal ? (
           <p className="alert" role="alert">
@@ -822,7 +823,7 @@ function ReadyScreen({
         </label>
 
         <button
-          className="btn"
+          className="btn primary"
           type="button"
           disabled={!declared || starting}
           data-testid="i-am-ready"

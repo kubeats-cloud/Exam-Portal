@@ -78,7 +78,7 @@ export default async function SebRequiredPage({
         <h1>Safe Exam Browser is required</h1>
       </div>
 
-      <section className="card">
+      <section className="panel">
         <ul>
           {lines.map((line) => (
             <li key={line}>{line}</li>
@@ -100,7 +100,7 @@ export default async function SebRequiredPage({
           Your answers so far are safe. Nothing you have already saved is affected by this.
         </p>
 
-        <Link className="btn btn-secondary" href="/student">
+        <Link className="btn outline" href="/student">
           Back to my exams
         </Link>
       </section>

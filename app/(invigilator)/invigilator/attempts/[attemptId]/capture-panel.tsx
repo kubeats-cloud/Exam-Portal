@@ -344,7 +344,7 @@ export function CapturePanel({
           <p className="muted">Nothing recorded for this attempt.</p>
         ) : (
           <div className="table-wrap">
-            <table data-testid="attempt-timeline">
+            <table className="table" data-testid="attempt-timeline">
               <thead>
                 <tr>
                   <th scope="col">When</th>

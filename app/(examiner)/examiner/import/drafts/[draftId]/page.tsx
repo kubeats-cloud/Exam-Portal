@@ -48,12 +48,18 @@ export default async function DraftReviewPage({
   const dead = draft.status === 'unparseable' || draft.status === 'failed';
 
   return (
-    <AppShell title="Review imported questions" profile={profile}>
-      <p>
-        <Link href="/examiner/import">← Import</Link>
-      </p>
+    <AppShell
+      title="Review imported questions"
+      subtitle="Nothing is written until you confirm. Check every question first."
+      profile={profile}
+      breadcrumb={[
+        { label: 'Faculty overview', href: '/examiner' },
+        { label: 'Import questions', href: '/examiner/import' },
+      ]}
+      pageLabel="Review draft"
+    >
 
-      <section className="card">
+      <section className="panel">
         <h2>{draft.sourceFilename}</h2>
         <p className="muted" style={{ marginBottom: 0 }}>
           {draft.bankName ? (
@@ -82,7 +88,7 @@ export default async function DraftReviewPage({
       {dead ? <Unparseable draft={draft} /> : null}
 
       {draft.status === 'committed' ? (
-        <section className="card" style={{ borderColor: 'var(--ok)' }}>
+        <section className="panel" style={{ borderColor: 'var(--ok)' }}>
           <h2 style={{ color: 'var(--ok)' }}>Imported</h2>
           <p data-testid="draft-committed">
             <strong>{draft.committedQuestions}</strong> question
@@ -97,7 +103,7 @@ export default async function DraftReviewPage({
       ) : null}
 
       {draft.status === 'cancelled' ? (
-        <section className="card">
+        <section className="panel">
           <h2>Cancelled</h2>
           <p className="muted" data-testid="draft-cancelled">
             This import was abandoned. Nothing was written to the question bank.
@@ -127,7 +133,7 @@ function Unparseable({ draft }: { draft: ImportDraftView }) {
         : ['This document could not be read.'];
 
   return (
-    <section className="card" style={{ borderColor: 'var(--warn)' }} data-testid="draft-unparseable">
+    <section className="panel" style={{ borderColor: 'var(--warn)' }} data-testid="draft-unparseable">
       <h2>This document could not be read</h2>
 
       <ul>

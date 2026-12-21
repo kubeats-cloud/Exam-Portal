@@ -77,7 +77,7 @@ export function DocumentUpload({
 
   return (
     <>
-      <form className="card" onSubmit={upload}>
+      <form className="panel" onSubmit={upload}>
         <h2>Import from a document or a QTI package</h2>
 
         {error ? (
@@ -97,7 +97,7 @@ export function DocumentUpload({
           <span>Question bank</span>
           <select
             id="draft-bank"
-            className="btn btn-secondary"
+            className="btn outline"
             style={{ width: '100%', textAlign: 'left' }}
             value={bankId}
             onChange={(event) => setBankId(event.target.value)}
@@ -127,7 +127,7 @@ export function DocumentUpload({
         </label>
 
         <button
-          className="btn"
+          className="btn primary"
           type="submit"
           disabled={busy || !file || !bankId}
           data-testid="draft-upload"
@@ -154,10 +154,10 @@ export function DocumentUpload({
       </form>
 
       {drafts.length > 0 ? (
-        <section className="card">
+        <section className="panel">
           <h2>Recent document and package imports</h2>
-          <div className="table-scroll">
-            <table data-testid="draft-list">
+          <div className="table-wrap">
+            <table className="table" data-testid="draft-list">
               <thead>
                 <tr>
                   <th scope="col">File</th>
@@ -194,7 +194,7 @@ export function DocumentUpload({
                       ) : null}
                     </td>
                     <td>
-                      <a className="btn btn-small" href={`/examiner/import/drafts/${draft.id}`}>
+                      <a className="btn primary btn-small" href={`/examiner/import/drafts/${draft.id}`}>
                         {draft.status === 'ready' ? 'Review' : 'Open'}
                       </a>
                     </td>

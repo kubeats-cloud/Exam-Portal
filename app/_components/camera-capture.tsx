@@ -150,7 +150,7 @@ export function CameraCapture({
 
       {stream === null ? (
         <button
-          className="btn btn-secondary"
+          className="btn outline"
           type="button"
           disabled={disabled}
           data-testid={`${testIdPrefix}-open`}
@@ -171,7 +171,7 @@ export function CameraCapture({
           />
           <div className="capture-actions">
             <button
-              className="btn"
+              className="btn primary"
               type="button"
               disabled={disabled || busy || !ready}
               data-testid={`${testIdPrefix}-shoot`}
@@ -180,7 +180,7 @@ export function CameraCapture({
               {busy ? 'Saving…' : ready ? shootLabel : 'Starting the camera…'}
             </button>
             <button
-              className="btn btn-secondary"
+              className="btn outline"
               type="button"
               data-testid={`${testIdPrefix}-close`}
               onClick={stop}

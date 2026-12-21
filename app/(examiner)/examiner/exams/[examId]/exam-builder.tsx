@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { resolveIntegrity } from '@/lib/engine';
+import { Icon } from '@/app/_components/icons';
 
 /**
  * The exam builder: sections, fixed questions, draw rules, and publish.
@@ -121,7 +122,7 @@ export function ExamBuilder({
         ))}
       </ol>
 
-      <section className="card">
+      <section className="panel">
         <h2>
           Version {version.version} · {frozen ? 'published' : 'draft'}
         </h2>
@@ -151,7 +152,7 @@ export function ExamBuilder({
         */}
         <p style={{ marginBottom: 0 }}>
           <a
-            className="btn btn-secondary btn-small"
+            className="btn outline btn-small"
             href={`/api/v1/exam-versions/${version.id}/qti-export`}
             data-testid="qti-export-exam"
           >
@@ -231,11 +232,13 @@ function PublishPanel({
       {validation.report.warnings.length > 0 ? (
         <ul className="muted">
           {validation.report.warnings.map((warning, index) => (
-            <li key={index}>⚠ {warning}</li>
+            <li key={index}>
+              <Icon name="alert" size={14} /> {warning}
+            </li>
           ))}
         </ul>
       ) : null}
-      <button className="btn" type="button" onClick={onPublish} disabled={busy}>
+      <button className="btn primary" type="button" onClick={onPublish} disabled={busy}>
         {busy ? 'Publishing…' : 'Publish this version'}
       </button>{' '}
       <span className="muted">Publishing freezes the version so it can be scheduled.</span>
@@ -261,7 +264,7 @@ function SectionCard({
     | null;
 
   return (
-    <section className="card">
+    <section className="panel">
       <h2>
         {section.ord}. {section.title}
       </h2>
@@ -276,8 +279,8 @@ function SectionCard({
       </p>
 
       {section.rules.length > 0 ? (
-        <div className="table-scroll">
-          <table>
+        <div className="table-wrap">
+          <table className="table">
             <thead>
               <tr>
                 <th>#</th>
@@ -324,7 +327,7 @@ function SectionCard({
                     {!frozen ? (
                       <td>
                         <button
-                          className="btn btn-secondary"
+                          className="btn outline"
                           type="button"
                           style={{ minHeight: '2rem', padding: '0.15rem 0.6rem', fontSize: '0.85rem' }}
                           disabled={busy !== null}
@@ -397,10 +400,10 @@ function AddRuleForms({
   if (mode === 'none') {
     return (
       <p style={{ marginBottom: 0 }}>
-        <button className="btn btn-secondary" type="button" onClick={() => setMode('fixed')}>
+        <button className="btn outline" type="button" onClick={() => setMode('fixed')}>
           + Fixed questions
         </button>{' '}
-        <button className="btn btn-secondary" type="button" onClick={() => setMode('draw')}>
+        <button className="btn outline" type="button" onClick={() => setMode('draw')}>
           + Draw from a pool
         </button>
       </p>
@@ -423,7 +426,7 @@ function AddRuleForms({
           />
         </label>
         <button
-          className="btn"
+          className="btn primary"
           type="button"
           disabled={busy !== null || questionIds.trim().length === 0}
           onClick={async () => {
@@ -441,7 +444,7 @@ function AddRuleForms({
         >
           Add
         </button>{' '}
-        <button className="btn btn-secondary" type="button" onClick={() => setMode('none')}>
+        <button className="btn outline" type="button" onClick={() => setMode('none')}>
           Cancel
         </button>
       </div>
@@ -455,7 +458,7 @@ function AddRuleForms({
           <span>Bank</span>
           <select
             id={`bank-${section.id}`}
-            className="btn btn-secondary"
+            className="btn outline"
             style={{ width: '100%', textAlign: 'left' }}
             value={bankId}
             onChange={(e) => setBankId(e.target.value)}
@@ -542,7 +545,7 @@ function AddRuleForms({
       </div>
 
       <p className="muted">
-        <button className="btn btn-secondary" type="button" onClick={countPool}>
+        <button className="btn outline" type="button" onClick={countPool}>
           Count matching questions
         </button>{' '}
         {poolSize !== null ? (
@@ -556,7 +559,7 @@ function AddRuleForms({
       </p>
 
       <button
-        className="btn"
+        className="btn primary"
         type="button"
         disabled={busy !== null || bankId === ''}
         onClick={async () => {
@@ -576,7 +579,7 @@ function AddRuleForms({
       >
         Add draw rule
       </button>{' '}
-      <button className="btn btn-secondary" type="button" onClick={() => setMode('none')}>
+      <button className="btn outline" type="button" onClick={() => setMode('none')}>
         Cancel
       </button>
     </div>
@@ -601,7 +604,7 @@ function AddSectionForm({
   const [negativeOverride, setNegativeOverride] = useState('');
 
   return (
-    <section className="card">
+    <section className="panel">
       <h2>Add a section</h2>
 
       <label className="field" htmlFor="section-title">
@@ -633,7 +636,7 @@ function AddSectionForm({
           <span>Partial credit</span>
           <select
             id="section-partial"
-            className="btn btn-secondary"
+            className="btn outline"
             style={{ width: '100%', textAlign: 'left' }}
             value={partialCredit}
             onChange={(e) =>
@@ -676,7 +679,7 @@ function AddSectionForm({
       </p>
 
       <button
-        className="btn"
+        className="btn primary"
         type="button"
         disabled={busy || title.trim().length === 0}
         onClick={async () => {
@@ -718,7 +721,7 @@ function PreviewPanel({ versionId, examId }: { versionId: string; examId: string
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <section className="card">
+    <section className="panel">
       <h2>Preview a candidate&apos;s paper</h2>
       <p className="muted">
         The same deterministic composition the delivery worker runs: one seed always produces one
@@ -736,7 +739,7 @@ function PreviewPanel({ versionId, examId }: { versionId: string; examId: string
       </label>
 
       <button
-        className="btn btn-secondary"
+        className="btn outline"
         type="button"
         onClick={async () => {
           setError(null);

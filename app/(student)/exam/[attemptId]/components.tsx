@@ -387,7 +387,7 @@ export function SummaryModal({
   onCancel: () => void;
 }) {
   return (
-    <div className="modal-backdrop" role="presentation">
+    <div className="modal-back" role="presentation">
       <div
         className="modal"
         role="dialog"
@@ -426,9 +426,9 @@ export function SummaryModal({
           Once submitted, your answers are final and cannot be changed.
         </p>
 
-        <div className="modal-actions">
+        <div className="modal-footer">
           <button
-            className="btn btn-secondary"
+            className="btn outline"
             type="button"
             onClick={onCancel}
             disabled={busy}
@@ -436,7 +436,7 @@ export function SummaryModal({
             Back to the exam
           </button>
           <button
-            className="btn"
+            className="btn primary"
             type="button"
             onClick={onConfirm}
             disabled={busy}
@@ -500,7 +500,7 @@ export function Receipt({
         Your answers have been submitted successfully.
       </p>
 
-      <section className="card">
+      <section className="panel">
         <p style={{ fontSize: '1.1rem' }} data-testid="receipt-reason">
           {submitReason === 'integrity_suspended'
             ? 'This exam was suspended and submitted automatically because the exam rules were breached more times than this paper allows. Your answers up to that point have been saved.'
@@ -538,7 +538,7 @@ export function Receipt({
       </section>
 
       {/* The score, when it is out. Held until then — see ReceiptResult. */}
-      <section className="card">
+      <section className="panel">
         <ReceiptResult attemptId={attemptId} timezone={timezone} />
       </section>
 

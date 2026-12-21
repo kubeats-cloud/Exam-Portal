@@ -91,7 +91,7 @@ export function ImageField({
 
   if (value) {
     return (
-      <div className="card" style={{ marginTop: '0.75rem' }}>
+      <div className="panel" style={{ marginTop: '0.75rem' }}>
         <h3 style={{ marginTop: 0, fontSize: '1rem' }}>{label}</h3>
         <figure className="question-figure" style={{ marginBottom: '0.75rem' }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- a signed,
@@ -100,7 +100,7 @@ export function ImageField({
           <figcaption className="muted">{value.alt}</figcaption>
         </figure>
         <button
-          className="btn btn-secondary btn-small"
+          className="btn outline btn-small"
           type="button"
           data-testid={`${inputId}-remove`}
           onClick={() => onChange(null)}
@@ -112,7 +112,7 @@ export function ImageField({
   }
 
   return (
-    <div className="card" style={{ marginTop: '0.75rem' }}>
+    <div className="panel" style={{ marginTop: '0.75rem' }}>
       <h3 style={{ marginTop: 0, fontSize: '1rem' }}>{label}</h3>
 
       {error ? (
@@ -163,7 +163,7 @@ export function ImageField({
       </p>
 
       <button
-        className="btn"
+        className="btn primary"
         type="button"
         disabled={!ready || busy}
         data-testid={`${inputId}-upload`}

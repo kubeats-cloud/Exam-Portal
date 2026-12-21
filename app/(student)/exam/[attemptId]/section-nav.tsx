@@ -125,7 +125,7 @@ export function SectionBar({
 
       {current && sectional && !state.mode.allowSectionReentry ? (
         <button
-          className="btn btn-secondary"
+          className="btn outline"
           type="button"
           disabled={busy}
           data-testid="finish-section"
@@ -161,7 +161,7 @@ export function LeaveSectionModal({
   onCancel: () => void;
 }) {
   return (
-    <div className="modal-backdrop" role="presentation">
+    <div className="modal-back" role="presentation">
       <div
         className="modal"
         role="dialog"
@@ -192,9 +192,9 @@ export function LeaveSectionModal({
             : 'This is the last section, so you will then be able to submit your exam.'}
         </p>
 
-        <div className="modal-actions">
+        <div className="modal-footer">
           <button
-            className="btn btn-secondary"
+            className="btn outline"
             type="button"
             disabled={busy}
             onClick={onCancel}
@@ -203,7 +203,7 @@ export function LeaveSectionModal({
             Stay in this section
           </button>
           <button
-            className="btn btn-danger"
+            className="btn danger"
             type="button"
             disabled={busy}
             onClick={onConfirm}
@@ -237,12 +237,12 @@ export function LockedSectionNotice({
   onContinue: (() => void) | null;
 }) {
   return (
-    <section className="card" role="status" data-testid="locked-section-notice">
+    <section className="panel" role="status" data-testid="locked-section-notice">
       <h2>{section.title} is closed</h2>
       <p>{lockSentence(section)}</p>
       {onContinue && nextTitle ? (
         <button
-          className="btn"
+          className="btn primary"
           type="button"
           disabled={busy}
           data-testid="locked-section-continue"
@@ -263,7 +263,7 @@ export function LockedSectionNotice({
 export function ExamModeNotice({ lines }: { lines: string[] }) {
   if (lines.length === 0) return null;
   return (
-    <section className="card" data-testid="exam-mode-rules">
+    <section className="panel" data-testid="exam-mode-rules">
       <h2>How this paper is answered</h2>
       <ul>
         {lines.map((line) => (

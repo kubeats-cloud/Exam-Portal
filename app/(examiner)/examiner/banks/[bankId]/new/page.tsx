@@ -37,7 +37,17 @@ export default async function NewQuestionPage({
   if (!bank) notFound();
 
   return (
-    <AppShell title={`New question · ${bank.name}`} profile={profile}>
+    <AppShell
+      title="New question"
+      subtitle={bank.name}
+      profile={profile}
+      breadcrumb={[
+        { label: 'Faculty overview', href: '/examiner' },
+        { label: 'Question bank', href: '/examiner/banks' },
+        { label: bank.name, href: `/examiner/banks/${bank.id}` },
+      ]}
+      pageLabel="New question"
+    >
       {bank.status !== 'active' ? (
         <p className="alert" role="alert">
           This bank is archived, so nothing can be added to it.

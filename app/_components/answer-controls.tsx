@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import type { ArtifactView, CaptureTokenView, ResponseValue } from '@/lib/contracts';
 import { CameraCapture } from './camera-capture';
 import { QrCode } from './qr-code';
+import { Icon } from './icons';
 
 /**
  * The three manually-marked answer controls (Pass 8 — §15.2).
@@ -299,7 +300,7 @@ function ArtifactList({
             />
           ) : (
             <span className="artifact-icon" aria-hidden="true">
-              📄
+              <Icon name="file" />
             </span>
           )}
 
@@ -318,7 +319,7 @@ function ArtifactList({
           </span>
 
           <button
-            className="btn btn-secondary btn-small"
+            className="btn outline btn-small"
             type="button"
             disabled={disabled}
             data-testid={`remove-${artifact.id}`}
@@ -404,7 +405,7 @@ function PhoneHandoff({
             expires in a few minutes.
           </p>
           <button
-            className="btn btn-secondary"
+            className="btn outline"
             type="button"
             disabled={disabled || busy}
             data-testid="qr-request"
@@ -428,7 +429,7 @@ function PhoneHandoff({
           </p>
           <div className="capture-actions">
             <button
-              className="btn"
+              className="btn primary"
               type="button"
               data-testid="qr-done"
               onClick={() => void onRefresh()}
@@ -436,7 +437,7 @@ function PhoneHandoff({
               I have taken the photo
             </button>
             <button
-              className="btn btn-secondary"
+              className="btn outline"
               type="button"
               disabled={busy}
               data-testid="qr-new"

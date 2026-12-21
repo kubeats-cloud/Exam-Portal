@@ -56,7 +56,7 @@ export function SectionBreakdown({ sections }: { sections: SectionScoreView[] })
 
   return (
     <div className="table-wrap" data-testid="result-sections">
-      <table>
+      <table className="table">
         <caption className="muted" style={{ captionSide: 'top', textAlign: 'left' }}>
           Section breakdown
         </caption>

@@ -41,7 +41,7 @@ export function IntegrityWarningOverlay({
   const left = Math.max(0, warning.max - warning.number);
 
   return (
-    <div className="modal-backdrop" role="presentation">
+    <div className="modal-back" role="presentation">
       <div
         className="modal integrity-modal"
         role="alertdialog"
@@ -83,9 +83,9 @@ export function IntegrityWarningOverlay({
           reloading the page or closing the browser does not reset them.
         </p>
 
-        <div className="modal-actions">
+        <div className="modal-footer">
           <button
-            className="btn"
+            className="btn primary"
             type="button"
             onClick={onAcknowledge}
             data-testid="integrity-acknowledge"
@@ -123,7 +123,7 @@ export function SuspendedScreen({
         <h1 style={{ color: 'var(--danger)' }}>Exam suspended</h1>
       </div>
 
-      <section className="card" style={{ borderColor: 'var(--danger)' }}>
+      <section className="panel" style={{ borderColor: 'var(--danger)' }}>
         <p style={{ fontSize: '1.1rem' }}>
           Your exam was suspended and submitted automatically because the exam rules were
           breached more times than this paper allows.
@@ -179,7 +179,7 @@ export function SupersededScreen() {
         <h1>This exam is open somewhere else</h1>
       </div>
 
-      <section className="card" style={{ borderColor: 'var(--warn)' }}>
+      <section className="panel" style={{ borderColor: 'var(--warn)' }}>
         <p style={{ fontSize: '1.05rem' }}>
           Your exam has been opened in another window, another browser or on another device, so
           this one is no longer active. Answers cannot be saved from here.
@@ -189,7 +189,7 @@ export function SupersededScreen() {
           to take the exam back over — and tell your invigilator if you did not open it
           yourself.
         </p>
-        <button className="btn" type="button" onClick={() => window.location.reload()}>
+        <button className="btn primary" type="button" onClick={() => window.location.reload()}>
           Reload and take over
         </button>
       </section>
@@ -207,7 +207,7 @@ export function SupersededScreen() {
  */
 export function PausedOverlay() {
   return (
-    <div className="modal-backdrop" role="presentation">
+    <div className="modal-back" role="presentation">
       <div
         className="modal"
         role="alertdialog"

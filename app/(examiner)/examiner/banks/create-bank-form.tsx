@@ -44,7 +44,7 @@ export function CreateBankForm() {
   }
 
   return (
-    <form className="card" onSubmit={onSubmit}>
+    <form className="panel" onSubmit={onSubmit}>
       <h2>New bank</h2>
 
       {error ? (
@@ -79,7 +79,7 @@ export function CreateBankForm() {
         />
       </label>
 
-      <button className="btn" type="submit" disabled={pending || name.trim().length === 0}>
+      <button className="btn primary" type="submit" disabled={pending || name.trim().length === 0}>
         {pending ? 'Creating…' : 'Create bank'}
       </button>
     </form>

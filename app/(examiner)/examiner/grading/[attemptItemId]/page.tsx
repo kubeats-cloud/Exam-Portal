@@ -41,7 +41,16 @@ export default async function MarkingPage({
   }
 
   return (
-    <AppShell title={`Question ${outcome.item.position}`} profile={profile}>
+    <AppShell
+      title={`Question ${outcome.item.position}`}
+      subtitle="Mark against the rubric. You are not shown whose work this is."
+      profile={profile}
+      breadcrumb={[
+        { label: 'Faculty overview', href: '/examiner' },
+        { label: 'Answer evaluation', href: '/examiner/grading' },
+      ]}
+      pageLabel="Marking"
+    >
       <MarkingScreen item={outcome.item} />
     </AppShell>
   );

@@ -225,7 +225,7 @@ export function CodeAnswer({
       <div className="code-actions">
         {onRun ? (
           <button
-            className="btn btn-secondary"
+            className="btn outline"
             type="button"
             disabled={disabled || running || source.trim().length === 0}
             data-testid="run-tests"

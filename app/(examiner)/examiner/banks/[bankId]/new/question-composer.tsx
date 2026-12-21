@@ -372,7 +372,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
   return (
     <>
       <form
-        className="card"
+        className="panel"
         onSubmit={(event) => {
           event.preventDefault();
           void save();
@@ -691,7 +691,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
 
               <div style={{ display: 'flex', gap: '0.5rem' }}>
                 <button
-                  className="btn btn-secondary btn-small"
+                  className="btn outline btn-small"
                   type="button"
                   disabled={criteria.length >= 20}
                   data-testid="add-criterion"
@@ -705,7 +705,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                   Add a criterion
                 </button>
                 <button
-                  className="btn btn-secondary btn-small"
+                  className="btn outline btn-small"
                   type="button"
                   disabled={criteria.length <= 1}
                   onClick={() => setCriteria(criteria.slice(0, -1))}
@@ -804,7 +804,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                 ))}
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                   <button
-                    className="btn btn-secondary btn-small"
+                    className="btn outline btn-small"
                     type="button"
                     disabled={prompts.length >= 20}
                     data-testid="add-prompt"
@@ -815,7 +815,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                     Add a prompt
                   </button>
                   <button
-                    className="btn btn-secondary btn-small"
+                    className="btn outline btn-small"
                     type="button"
                     disabled={prompts.length <= 2}
                     onClick={() => {
@@ -858,7 +858,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
               ))}
               <div style={{ display: 'flex', gap: '0.5rem' }}>
                 <button
-                  className="btn btn-secondary btn-small"
+                  className="btn outline btn-small"
                   type="button"
                   disabled={options.length >= LETTERS.length || type === 'true_false'}
                   data-testid="add-option"
@@ -871,7 +871,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                   Add {listNoun.toLowerCase()}
                 </button>
                 <button
-                  className="btn btn-secondary btn-small"
+                  className="btn outline btn-small"
                   type="button"
                   disabled={options.length <= 2 || type === 'true_false'}
                   onClick={() => {
@@ -989,7 +989,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                         </span>
                         <span className="ordering-controls">
                           <button
-                            className="btn btn-secondary btn-small"
+                            className="btn outline btn-small"
                             type="button"
                             disabled={index === 0}
                             aria-label={`Move ${entry.text} up`}
@@ -1003,10 +1003,10 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                               setSequence(ids);
                             }}
                           >
-                            ↑
+                            Up
                           </button>
                           <button
-                            className="btn btn-secondary btn-small"
+                            className="btn outline btn-small"
                             type="button"
                             disabled={index === list.length - 1}
                             aria-label={`Move ${entry.text} down`}
@@ -1020,7 +1020,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                               setSequence(ids);
                             }}
                           >
-                            ↓
+                            Down
                           </button>
                         </span>
                       </li>
@@ -1035,14 +1035,14 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
           </>
         )}
 
-        <button className="btn" type="submit" disabled={busy} data-testid="save-question">
+        <button className="btn primary" type="submit" disabled={busy} data-testid="save-question">
           {busy ? 'Saving…' : 'Save question'}
         </button>
       </form>
 
       {/* --- images -------------------------------------------------------- */}
 
-      <section className="card">
+      <section className="panel">
         <h2>Images</h2>
         <p className="muted">
           Every image needs alternative text. That text is read aloud to a candidate using a screen
@@ -1097,7 +1097,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
 
       {/* --- the candidate's view ------------------------------------------ */}
 
-      <section className="card">
+      <section className="panel">
         <h2>As the candidate will see it</h2>
         <p className="muted">
           Rendered by the exam runner&rsquo;s own component. Shown in the authored order — a real
@@ -1234,9 +1234,9 @@ export function FillInBlankFields({
         each answer goes
       </legend>
 
-      <div className="btn-row" style={{ marginBottom: '0.75rem' }}>
+      <div className="row wrap spaced" style={{ marginBottom: '0.75rem' }}>
         <button
-          className="btn btn-secondary btn-small"
+          className="btn outline btn-small"
           type="button"
           onClick={onInsert}
           data-testid="add-blank"
@@ -1289,7 +1289,7 @@ export function FillInBlankFields({
               </strong>
               {blanks.length > 1 ? (
                 <button
-                  className="btn btn-secondary btn-small"
+                  className="btn outline btn-small"
                   type="button"
                   onClick={() => remove(index)}
                   data-testid={`remove-blank-${index + 1}`}

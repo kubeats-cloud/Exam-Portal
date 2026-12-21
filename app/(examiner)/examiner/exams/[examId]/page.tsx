@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireGroup } from '@/lib/auth/guard';
 import { AppShell } from '@/app/_components/app-shell';
@@ -58,7 +57,22 @@ export default async function ExamPage({ params }: { params: Promise<{ examId: s
   const validation = current && !current.published_at ? await validateDraft(supabase, current.id) : null;
 
   return (
-    <AppShell title={exam.title} profile={profile}>
+    <AppShell
+      title={exam.title}
+      subtitle={exam.description || 'No description.'}
+      profile={profile}
+      breadcrumb={[
+        { label: 'Faculty overview', href: '/examiner' },
+        { label: 'Examinations', href: '/examiner/exams' },
+      ]}
+      pageLabel="Section builder"
+      actions={
+        <span className="row">
+          <span className="badge gray">{exam.status}</span>
+          <span className="badge blue">{exam.mode_key}</span>
+        </span>
+      }
+    >
       <p className="muted">
         {exam.description || 'No description.'} · status <strong>{exam.status}</strong> · mode{' '}
         <code>{exam.mode_key}</code>
@@ -104,10 +118,10 @@ export default async function ExamPage({ params }: { params: Promise<{ examId: s
       )}
 
       {versions && versions.length > 1 ? (
-        <section className="card">
+        <section className="panel">
           <h2>Version history</h2>
-          <div className="table-scroll">
-            <table>
+          <div className="table-wrap">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Version</th>
@@ -140,9 +154,6 @@ export default async function ExamPage({ params }: { params: Promise<{ examId: s
         </section>
       ) : null}
 
-      <p>
-        <Link href="/examiner/exams">← All exams</Link>
-      </p>
     </AppShell>
   );
 }

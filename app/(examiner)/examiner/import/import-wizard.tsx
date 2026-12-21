@@ -89,7 +89,7 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
 
   if (banks.length === 0) {
     return (
-      <section className="card">
+      <section className="panel">
         <h2>No question banks</h2>
         <p className="muted">
           Create a bank before importing questions. A bank is the authorisation root: you own it,
@@ -101,14 +101,14 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
 
   return (
     <>
-      <form className="card" onSubmit={runDryRun}>
+      <form className="panel" onSubmit={runDryRun}>
         <h2>1 · Upload</h2>
 
         <label className="field" htmlFor="bank">
           <span>Question bank</span>
           <select
             id="bank"
-            className="btn btn-secondary"
+            className="btn outline"
             style={{ width: '100%', textAlign: 'left' }}
             value={bankId}
             onChange={(e) => {
@@ -151,10 +151,10 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
           />
         </label>
 
-        <button className="btn" type="submit" disabled={busy !== null || !file}>
+        <button className="btn primary" type="submit" disabled={busy !== null || !file}>
           {busy === 'preview' ? 'Checking…' : 'Preview import'}
         </button>{' '}
-        <a className="btn btn-secondary" href="/api/v1/imports/template">
+        <a className="btn outline" href="/api/v1/imports/template">
           Download template
         </a>
       </form>
@@ -166,7 +166,7 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
       ) : null}
 
       {committed ? (
-        <section className="card">
+        <section className="panel">
           <h2>Imported</h2>
           <p>
             <strong>{committed.questionsCreated}</strong> questions and{' '}
@@ -196,7 +196,7 @@ function Preview({
 }) {
   return (
     <>
-      <section className="card">
+      <section className="panel">
         <h2>2 · Preview</h2>
 
         <p>
@@ -227,8 +227,8 @@ function Preview({
         {Object.keys(preview.columnMap).length > 0 ? (
           <details>
             <summary className="muted">How the columns were matched (by header, not position)</summary>
-            <div className="table-scroll" style={{ marginTop: '0.75rem' }}>
-              <table>
+            <div className="table-wrap" style={{ marginTop: '0.75rem' }}>
+              <table className="table">
                 <thead>
                   <tr>
                     <th>Header in your sheet</th>
@@ -252,10 +252,10 @@ function Preview({
       </section>
 
       {preview.rows.length > 0 ? (
-        <section className="card">
+        <section className="panel">
           <h2>Rows</h2>
-          <div className="table-scroll">
-            <table>
+          <div className="table-wrap">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Row</th>
@@ -304,7 +304,7 @@ function Preview({
         </section>
       ) : null}
 
-      <section className="card">
+      <section className="panel">
         <h2>3 · Confirm</h2>
         {preview.clean ? (
           <>
@@ -312,7 +312,7 @@ function Preview({
               All {preview.totalRows} rows are valid. Importing writes {preview.totalRows} questions,
               each with version 1, to the bank.
             </p>
-            <button className="btn" type="button" onClick={onConfirm} disabled={busy !== null}>
+            <button className="btn primary" type="button" onClick={onConfirm} disabled={busy !== null}>
               {busy === 'commit' ? 'Importing…' : `Import ${preview.totalRows} questions`}
             </button>
           </>

@@ -743,7 +743,7 @@ function OrderingAnswer({
           </span>
           <span className="ordering-controls">
             <button
-              className="btn btn-secondary btn-small"
+              className="btn outline btn-small"
               type="button"
               disabled={disabled || index === 0}
               aria-label={`Move ${item.text} up`}
@@ -753,7 +753,7 @@ function OrderingAnswer({
               ↑
             </button>
             <button
-              className="btn btn-secondary btn-small"
+              className="btn outline btn-small"
               type="button"
               disabled={disabled || index === sequence.length - 1}
               aria-label={`Move ${item.text} down`}

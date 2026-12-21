@@ -46,7 +46,7 @@ export function RevealAnswerKey({ versionId }: { versionId: string }) {
 
   return (
     <button
-      className="btn btn-secondary"
+      className="btn outline"
       type="button"
       style={{ minHeight: '2rem', padding: '0.15rem 0.6rem', fontSize: '0.85rem' }}
       onClick={reveal}
