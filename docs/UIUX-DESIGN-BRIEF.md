@@ -1,19 +1,21 @@
 # UI/UX design brief — KU Exam360
 
-The design system Pass 14 built, and the rules a future change has to keep.
-
-> **Provenance.** The structural source for this pass is the three reference
-> sheets in `docs/design/` (`ref-1.png`, `ref-2.png`, `ref-3.png`), which define
-> every screen, the component library, the question-type views, the overlays and
-> the responsive layouts. The theme source is Karnavati University's palette and
-> marks. This file was written *during* Pass 14 as the record of what was built
-> — it did not exist beforehand, and where it and the sheets disagree, the
-> sheets are the design and this is the implementation note.
+> **SUPERSEDED for tokens, assets, icons and the class vocabulary.**
 >
-> The reference sheets are drawn in an indigo/violet palette. **That palette was
-> not adopted.** The sheets were read for STRUCTURE — layout, hierarchy,
-> component inventory, state inventory — and the KU tokens below supply every
-> colour.
+> This file records the design system Pass 14 built from the reference sheets in
+> `docs/design/ref-*.png`. Those sheets were drawings of a design; the deployed
+> portal's own source package is now in `docs/design/prototype/`, and
+> `app/globals.css` is its `style.css` reproduced verbatim.
+>
+> Where this brief and the prototype disagree — and on every colour, every
+> class name and every asset path they now do — **the prototype is the design**.
+> See `docs/PROTOTYPE-PORT-VERIFICATION.md` for what was ported, what was
+> deliberately not, and why.
+>
+> What is still worth reading here: the ACCESSIBILITY rules (§10's three
+> channels per state, the focus ring, the 44px targets, the A−/A/A+ control) and
+> the judgements behind them. Those survived the port intact and are the part of
+> this document the prototype does not restate.
 
 ---
 
