@@ -253,9 +253,13 @@ describeDb('Pass 1 · XLSX import', () => {
       if ('error' in outcome) throw new Error(outcome.error);
 
       expect(outcome.result.clean).toBe(false);
-      expect(outcome.result.fileIssues.some((i) => i.message.includes('not an .xlsx file'))).toBe(
-        true,
-      );
+      /* The wording moved when CSV became a second accepted format: the gate now
+         names both. The claim is unchanged — a .txt is refused by extension,
+         before a byte is parsed. `tests/integration/import-csv.test.ts` §3 pins
+         the rest of the vocabulary, .xlsm and .xls included. */
+      expect(
+        outcome.result.fileIssues.some((i) => i.message.includes('not an .xlsx or .csv file')),
+      ).toBe(true);
     });
 
     it('rejects an empty upload', async () => {

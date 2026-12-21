@@ -164,7 +164,7 @@ option labels and the three type sizes — structure and copy, not rows.
 | Compose a preview paper | `GET /api/v1/exam-versions/:id/preview?seed=…` |
 | Publish a version | `POST /api/v1/exam-versions/:id/publish` |
 | Export QTI 2.1 | `GET /api/v1/banks/:id/qti-export`, `/exam-versions/:id/qti-export` |
-| Import: template · dry run · commit | `GET /api/v1/imports/template`, `POST /imports/dry-run`, `/imports/commit` |
+| Import: template · dry run · commit | `GET /api/v1/imports/template[?format=csv]`, `POST /imports/dry-run`, `/imports/commit` — CSV **or** XLSX, one schema and one pipeline |
 | Import: stage · review · commit · discard a draft | `POST /api/v1/imports/drafts`, `GET`/`PUT`/`DELETE …/:id`, `POST …/:id/commit` |
 | Record a mark | `PUT /api/v1/grading/items/:id` |
 | Open an answer file | `GET /api/v1/grading/artifacts/:id` |
@@ -260,14 +260,19 @@ profile), instead of saying only that it is empty.
 
 ---
 
-## E. Add-later list — prototype features with no backend, NOT built
+## E. Add-later list — prototype features with no backend
 
-Each would need real backend work. None was built in this pass.
+Each would need real backend work. None was built in **this** pass.
+
+**#2 and #10 have since been built** — see
+`docs/PARITY-BACKLOG-VERIFICATION.md`. Their rows below are kept as written,
+with the outcome recorded beside each, because what they SAID was needed is the
+record of why they were on this list.
 
 | # | Feature | What it would do | Backend it would need |
 | --- | --- | --- | --- |
 | 1 | **Candidate provisioning from the console** | Create a candidate account and enrol them, without the directory | Auth admin API behind an audited org-admin RPC; an invite/first-password flow; a duplicate-identity policy. Deliberately refused so far — inventing accounts from an examination console is not a capability it should grow. |
-| 2 | **Cohort management** | Create a cohort, add and remove members | `cohorts` and `cohort_members` exist with full grants and policies; there is no create/update endpoint and no screen. `deleteAssignment()` is a **service with no route** — the nearest thing to shovel-ready on this list. |
+| 2 | ~~**Cohort management**~~ **BUILT** | Create a cohort, add and remove members | `cohorts` and `cohort_members` exist with full grants and policies; there is no create/update endpoint and no screen. `deleteAssignment()` is a **service with no route** — the nearest thing to shovel-ready on this list. → Five routes, a service, a screen in both consoles and migration `0020` (ONE column: `status`). No policy or grant changed. There is deliberately no DELETE endpoint: `assignments.cohort_id` cascades, so archiving retires a cohort instead. |
 | 3 | **Campus centres and seat allocation** | Bind a sitting to a lab, allocate seats, print a seating plan | `schedules.centre_id` exists and is read; there is no `centres` table, no seat model and no allocation. |
 | 4 | **Editing a published paper's policy** | Change duration or warnings after publication | Structurally refused: a trigger freezes a published version. A real version would be "clone to a new version and re-point the sitting", which is a scheduling and candidate-notification problem, not a form. |
 | 5 | **Alt-text correction on an existing figure** | Fix a description without re-uploading | `PATCH /api/v1/media/:assetId` **exists** and has no control. Not wired here because content addressing makes alt text per-IMAGE (Pass 7) and editing one changes it for every question using it — that needs a decision about frozen versions first. |
@@ -275,7 +280,7 @@ Each would need real backend work. None was built in this pass.
 | 7 | **Notifications as records** | Real per-user notifications with read state | The bell renders exactly what the layout already loaded (next sitting, identity check outstanding) and says so when empty. Real ones need a `notifications` table, a fan-out and a read-state write. |
 | 8 | **Candidate-facing exam chat / raise hand** | A candidate asks an invigilator a question mid-paper | No messaging model at all. Needs a table, a live channel, and a policy on what an invigilator may say to one candidate. |
 | 9 | **Reinstating a cancelled sitting** | Un-cancel | Not offered: candidates and invigilators have been told it is off, so bringing it back is a new sitting with a new window. A real version needs a notification trail. |
-| 10 | **Per-sitting exports** | Marksheet / attendance / incident CSV per sitting | The four existing exports are console-wide. Per-sitting ones are small server routes but need a decision on what a marksheet may contain before release. |
+| 10 | ~~**Per-sitting exports**~~ **BUILT** | Marksheet / attendance / incident CSV per sitting | The four existing exports are console-wide. Per-sitting ones are small server routes but need a decision on what a marksheet may contain before release. → **The decision: nothing.** The marksheet carries released rows only and is REFUSED with a 409 when nothing on the sitting is released. Attendance lists every assigned candidate (`ASSIGNED_NO_ATTEMPT`, never "absent"); incidents are `integrity_events`, counted and uncounted. Audited as `schedule.export`. |
 | 11 | **Analytics beyond two reports** | Cohort comparison, item drift over sittings, grade boundaries | `schedule_analytics` caches `score_distribution` and `item_difficulty` only. Anything cross-sitting is a new `kind`, a new worker computation and a new payload contract. |
 | 12 | **Third-party proctoring providers** | Commercial proctoring as a plugin | Explicitly out of scope in BUILD-SPEC §14; they extend the same engine as plugins. |
 

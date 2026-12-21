@@ -327,6 +327,25 @@ html {
  * it does not read as a second design system.
  * ======================================================================== */
 
+/* --- a dialog never inherits the page's text layout ----------------------
+   `.table` sets `white-space: nowrap`, which is right for a data grid and is
+   inherited by everything inside a cell. Every per-row action in this portal
+   opens its dialog from a button inside a `<td>` — Roles, Window / Cancel,
+   Members, Rename / archive — so the dialog, although `position: fixed` and
+   visually outside the table, inherits the cell's nowrap and refuses to wrap
+   its own paragraphs: a 620px panel with 2 000px of content and a horizontal
+   scrollbar.
+
+   Found by rendering the page, which is the third time this codebase has
+   learned that lesson (Pass 14's campus hero, the port's `.shell`). Fixed on
+   the backdrop so it covers every dialog, present and future, rather than on
+   the one that showed it. `text-align` is reset for the same reason: `.table`
+   sets `left`, and a future cell alignment must not reach a dialog either. */
+.modal-back {
+  white-space: normal;
+  text-align: initial;
+}
+
 /* --- fields outside a <label> --------------------------------------------
    The reference's `field()` wraps its control in the label. Where a field
    carries a SECOND interactive element — the password reveal — the label must

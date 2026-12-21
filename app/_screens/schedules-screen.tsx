@@ -77,7 +77,16 @@ export async function SchedulesScreen({
     )
     .order('opens_at', { ascending: false });
 
-  const { data: cohorts } = await supabase.from('cohorts').select('id, name').order('name');
+  /*
+    ACTIVE cohorts only. That is what archiving is for: a retired section stays
+    in the record of who sat last year's paper and stops being offered for next
+    year's. The tile above counts every cohort, which is a different question.
+  */
+  const { data: cohorts } = await supabase
+    .from('cohorts')
+    .select('id, name')
+    .eq('status', 'active')
+    .order('name');
 
   const rows = schedules ?? [];
   const campus = rows.filter((schedule) => schedule.centre_id !== null).length;
@@ -89,21 +98,35 @@ export async function SchedulesScreen({
       profile={profile}
       breadcrumb={[consoleCrumb(kind)]}
       actions={
-        <ButtonLink
-          href={`${base}/exams/new`}
-          variant="primary"
-          icon={(p) => <Icon {...p} name="plus" />}
-        >
-          Create examination
-        </ButtonLink>
+        <>
+          {/*
+            A sitting is assigned to a COHORT, and until §E #2 there was no
+            screen that could make one — so the picker below could be empty with
+            nowhere to go from it.
+          */}
+          <ButtonLink
+            href={`${base}/cohorts`}
+            variant="secondary"
+            icon={(p) => <Icon {...p} name="id" />}
+          >
+            Manage cohorts
+          </ButtonLink>
+          <ButtonLink
+            href={`${base}/exams/new`}
+            variant="primary"
+            icon={(p) => <Icon {...p} name="plus" />}
+          >
+            Create examination
+          </ButtonLink>
+        </>
       }
     >
       <StatRow>
         <StatCard
           label="Eligible cohorts"
           value={String((cohorts ?? []).length).padStart(2, '0')}
-          caption="Across your organisation"
-          icon={(p) => <Icon {...p} name="users" />}
+          caption="Active, across your organisation"
+          icon={(p) => <Icon {...p} name="id" />}
         />
         <StatCard
           label="Campus sittings"

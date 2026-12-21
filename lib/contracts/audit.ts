@@ -11,6 +11,17 @@ export const AuditAction = z.enum([
   'auth.login_failed',
   'profile.update',
   'cohort.create',
+  /**
+   * A rename or an archive — the cohort-management surface (§E #2).
+   *
+   * `cohort.create`, `cohort.member_add` and `cohort.member_remove` have been in
+   * this enum since Pass 0 with nothing emitting them, because there was no
+   * endpoint. There was no `cohort.update` at all, which is the shape of the
+   * Pass 13 lesson: an action missing from the vocabulary is SILENTLY not
+   * audited — `recordAuditEvent()` validates against this enum and returns an
+   * error the caller logs and ignores.
+   */
+  'cohort.update',
   'cohort.member_add',
   'cohort.member_remove',
   'role.grant',
@@ -87,6 +98,20 @@ export const AuditAction = z.enum([
    * it; the N rows beside it say which keys were read to do it.
    */
   'qti.export',
+  /**
+   * A per-sitting CSV left the building (§E #10).
+   *
+   * Audited for the reason `qti.export` is, and the console-wide exports are
+   * not: a marksheet is one sitting's released marks against named candidates,
+   * which is the most disclosive file this portal can produce. One row per
+   * download says which sitting, which report, and how many rows — so "who took
+   * a copy of Section A's marks" is answerable.
+   *
+   * The export itself never depends on the row: `recordAuditEvent()` failing is
+   * logged, and the file is still served. An audit write must not become a way
+   * to deny somebody their own report.
+   */
+  'schedule.export',
 ]);
 export type AuditAction = z.infer<typeof AuditAction>;
 

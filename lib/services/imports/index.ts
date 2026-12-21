@@ -16,12 +16,14 @@ import { recordAuditEvent } from '../audit';
 import { resolveMediaReference } from '../media';
 import { buildColumnMap, cellText } from './header-map';
 import { mapRow, type MappedRow, type MediaLookup } from './row-mapper';
-import { buildTemplateWorkbook, readSheet } from './xlsx-reader';
+import { buildTemplateCsv } from './csv-reader';
+import { readTabular } from './tabular';
+import { buildTemplateWorkbook } from './xlsx-reader';
 
 type Client = SupabaseClient<Database>;
 
 /**
- * XLSX import (docs/BUILD-SPEC.md §8).
+ * Structured spreadsheet import (docs/BUILD-SPEC.md §8).
  *
  *   dryRunImport()  parses, validates every row, writes NOTHING, returns a
  *                   per-row preview with errors.
@@ -30,6 +32,18 @@ type Client = SupabaseClient<Database>;
  *
  * Both run the identical parse → map → validate pipeline, so a clean preview
  * cannot disagree with what the commit then accepts.
+ *
+ * ## Two input formats, one schema
+ *
+ * `.xlsx` and `.csv`, with the SAME template columns, the same header matching,
+ * the same three validation layers and the same commit transaction. The only
+ * thing that differs is which reader turns bytes into a grid — `./tabular.ts`,
+ * which is the whole of the difference. Everything below this line is format-
+ * blind, which is what makes "a .csv and the equivalent .xlsx import
+ * identically" a claim a test can check by comparing the rows that reach the
+ * RPC.
+ *
+ * `.xlsm` and `.xls` are deliberately NOT accepted — see `validateUpload()`.
  *
  * All writes go through the caller's own client, so RLS decides what may be
  * written — no service-role client appears anywhere in this file.
@@ -193,8 +207,21 @@ const TEMPLATE_EXAMPLES: readonly (readonly (string | number)[])[] = [
     'BI-001',
   ],
 ];
+/**
+ * The template, in whichever format the author wants to fill in.
+ *
+ * Both are generated from the SAME `TEMPLATE_HEADERS` and `TEMPLATE_EXAMPLES`,
+ * so "identical column meaning" is true by construction rather than by
+ * maintenance — there is no second list to forget to update when a pass adds a
+ * column. Generated rather than checked in as a binary, for the same reason the
+ * workbook always was: the template and the parser cannot drift apart.
+ */
 export function importTemplateBytes(): Uint8Array {
   return buildTemplateWorkbook(TEMPLATE_HEADERS, TEMPLATE_EXAMPLES);
+}
+
+export function importTemplateCsvBytes(): Uint8Array {
+  return buildTemplateCsv(TEMPLATE_HEADERS, TEMPLATE_EXAMPLES);
 }
 
 /** Documents the accepted headers, for the UI and the template sheet. */
@@ -234,15 +261,19 @@ interface ParseOutcome {
  * preview and the commit run ONE code path" guarantee. The caller resolves
  * every distinct reference once (`resolveSheetMedia`) and passes the answers in,
  * so both paths see the same resolutions from the same bytes.
+ *
+ * `fileName` is read ONLY to choose a reader (`./tabular.ts`); nothing below
+ * that call knows or cares which format the cells came from.
  */
-function parseWorkbook(
+function parseUpload(
   bytes: Uint8Array,
+  fileName: string,
   requestedSheet?: string,
   media?: MediaLookup,
 ): ParseOutcome {
   const fingerprint = fingerprintOf(bytes);
 
-  const sheet = readSheet(bytes, requestedSheet);
+  const sheet = readTabular(bytes, fileName, requestedSheet);
   if (!sheet.ok) {
     return {
       fingerprint,
@@ -269,8 +300,8 @@ function parseWorkbook(
 }
 
 /** The sheet's `stemImage` column, read without mapping the rest of the row. */
-function stemImageCells(bytes: Uint8Array, requestedSheet?: string): string[] {
-  const sheet = readSheet(bytes, requestedSheet);
+function stemImageCells(bytes: Uint8Array, fileName: string, requestedSheet?: string): string[] {
+  const sheet = readTabular(bytes, fileName, requestedSheet);
   if (!sheet.ok) return [];
 
   const [headerRow = [], ...dataRows] = sheet.data.rows;
@@ -412,8 +443,44 @@ export function validateUpload(file: ImportFile): ImportIssue[] {
       } MB`,
     });
   }
-  if (!/\.(xlsx|xlsm|xls)$/i.test(file.name)) {
-    issues.push({ column: null, message: `"${file.name}" is not an .xlsx file` });
+  /*
+    ## Which extensions are accepted, and why two were dropped
+
+    `.xlsx` and `.csv` — the two the prototype's own card has always advertised
+    and its file input has always accepted.
+
+    `.xlsm` and `.xls` were accepted by this regex from Pass 1 and are not any
+    more. That is a deliberate NARROWING, and the reasons are the same reasons
+    `./workbook-guard.ts` exists:
+
+      * `.xlsm` IS a macro-bearing workbook — `xl/vbaProject.bin` inside the
+        archive. The importer never runs a macro, but accepting the file means
+        accepting a payload we then pass to a parsing library, and the author
+        always has the lossless option of saving the same sheet as .xlsx.
+      * `.xls` is BIFF, not a zip, so NONE of the container limits apply to it:
+        the entry count, the expansion ratio and the inflate ceiling are all
+        about an archive, and a macro inside a compound document cannot be found
+        by looking for an entry path. It has been superseded for seventeen
+        years and every program that writes one can write .xlsx.
+
+    The refusal names the format and says what to do, because an author with a
+    .xls is one Save As away from a file that works.
+  */
+  if (/\.(xlsm|xlsb)$/i.test(file.name)) {
+    issues.push({
+      column: null,
+      message: `"${file.name}" is a macro-enabled workbook. Macros are never run by this importer, but the format is not accepted — open it and save the sheet as .xlsx or CSV UTF-8`,
+    });
+  } else if (/\.xls$/i.test(file.name)) {
+    issues.push({
+      column: null,
+      message: `"${file.name}" is a legacy Excel file (.xls). Open it and save the sheet as .xlsx or CSV UTF-8`,
+    });
+  } else if (!/\.(xlsx|csv)$/i.test(file.name)) {
+    issues.push({
+      column: null,
+      message: `"${file.name}" is not an .xlsx or .csv file`,
+    });
   }
   return issues;
 }
@@ -439,9 +506,9 @@ export async function dryRunImport(
 
   const media = await resolveSheetMedia(
     supabase,
-    stemImageCells(params.file.bytes, params.sheetName),
+    stemImageCells(params.file.bytes, params.file.name, params.sheetName),
   );
-  const parsed = parseWorkbook(params.file.bytes, params.sheetName, media);
+  const parsed = parseUpload(params.file.bytes, params.file.name, params.sheetName, media);
   const rows = parsed.mapped.map(toPreview);
   const validRows = rows.filter((row) => row.ok).length;
 
@@ -503,9 +570,9 @@ export async function commitImport(
 
   const media = await resolveSheetMedia(
     supabase,
-    stemImageCells(params.file.bytes, params.sheetName),
+    stemImageCells(params.file.bytes, params.file.name, params.sheetName),
   );
-  const parsed = parseWorkbook(params.file.bytes, params.sheetName, media);
+  const parsed = parseUpload(params.file.bytes, params.file.name, params.sheetName, media);
 
   if (parsed.fingerprint !== params.fingerprint) {
     return {

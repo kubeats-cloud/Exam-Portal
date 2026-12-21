@@ -11,6 +11,7 @@ export * from './primitives';
 export * from './auth';
 export * from './audit';
 export * from './rbac';
+export * from './cohorts';
 export * from './rubric';
 export * from './questions';
 export * from './media';

@@ -412,4 +412,26 @@ describeDb('security posture · core table grants', () => {
     // authorisation root for every policy in the schema.
     expect(row).toEqual(['true', 'true', 'false', 'false']);
   });
+
+  /**
+   * Migration 0020 adds `cohorts.status` and issues NO grant, on the claim that
+   * 0001/0019 granted at TABLE level so a new column is covered.
+   *
+   * That claim is exactly the sort that is true until it is not — `profiles`
+   * above is the counter-example in this very schema, where UPDATE is
+   * column-level and a new column would arrive unwritable. So it is asked of
+   * Postgres rather than reasoned about, and a future migration that switches
+   * `cohorts` to column-level privileges fails here instead of silently making
+   * the archive control a no-op.
+   */
+  it('a column added to cohorts is covered by the table grant, with no grant of its own', () => {
+    const [row] = querySql(`
+      select
+        has_column_privilege('authenticated','public.cohorts','status','select')::text,
+        has_column_privilege('authenticated','public.cohorts','status','update')::text,
+        has_column_privilege('authenticated','public.cohorts','status','insert')::text,
+        has_column_privilege('anon','public.cohorts','status','select')::text;
+    `);
+    expect(row).toEqual(['true', 'true', 'true', 'false']);
+  });
 });

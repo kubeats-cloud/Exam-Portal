@@ -68,6 +68,11 @@ export interface NavSection {
   actions). An administrator holds the invigilator group, so these link straight
   into it rather than being duplicated behind `/admin/`: the reference merges
   them only because it has one flat page list and no notion of a hall.
+
+  Cohorts is an ADDITION to the reference's list (§E #2). The reference has no
+  such screen because it has no eligibility model at all; this portal assigns a
+  sitting to a cohort, so the group has to be creatable by whoever schedules the
+  paper. It sits beside Student management, which is where somebody looks for it.
 */
 const ADMIN: NavItem[] = [
   { href: '/admin', label: 'Overview', icon: 'home', exact: true },
@@ -76,6 +81,7 @@ const ADMIN: NavItem[] = [
   { href: '/admin/banks', label: 'Question bank', icon: 'book' },
   { href: '/admin/import', label: 'Import questions', icon: 'upload' },
   { href: '/admin/students', label: 'Student management', icon: 'users' },
+  { href: '/admin/cohorts', label: 'Cohorts', icon: 'id' },
   { href: '/admin/schedules', label: 'Schedules & batches', icon: 'calendar' },
   { href: '/invigilator/policies', label: 'Proctoring policies', icon: 'shield' },
   { href: '/invigilator', label: 'Live proctoring', icon: 'monitor' },
@@ -94,6 +100,15 @@ const ADMIN: NavItem[] = [
   Schedules is here too, which the reference's Faculty menu lacks: in this
   portal an examiner is the person who schedules their own sitting, and a menu
   that hid it would mean a published paper nobody could sit.
+
+  Cohorts is the second such addition, and for the same reason: the sitting an
+  examiner schedules is assigned to a COHORT, `cohorts_insert_staff` names the
+  role, and until the §E #2 work there was no screen at all — so the group a
+  schedule needs could only be made by a developer. It sits after Schedules
+  because that is what sends people looking for it. Neither item appears for
+  `reviewer`, `grader` or `analyst`: FACULTY_SUBSET lists no `/examiner/cohorts`
+  for any of them, which is also what makes `canOffer()` withhold the controls
+  inside the screen's own body.
 */
 const EXAMINER: NavItem[] = [
   { href: '/examiner', label: 'Faculty overview', icon: 'home', exact: true },
@@ -104,6 +119,7 @@ const EXAMINER: NavItem[] = [
   { href: '/examiner/results', label: 'Results & analytics', icon: 'chart' },
   { href: '/examiner/exams', label: 'Examinations', icon: 'file' },
   { href: '/examiner/schedules', label: 'Schedules & batches', icon: 'calendar' },
+  { href: '/examiner/cohorts', label: 'Cohorts', icon: 'id' },
 ];
 
 /*

@@ -202,8 +202,18 @@ export type ImportCommitResult = z.infer<typeof ImportCommitResult>;
 /** Upload limits, enforced before a single cell is parsed. */
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 export const MAX_IMPORT_ROWS = 2_000;
+/**
+ * Content types a browser plausibly sends for the two accepted formats.
+ *
+ * Advisory only — `validateUpload()` decides from the EXTENSION and
+ * `readTabular()` from the BYTES, because `file.type` is whatever the browser
+ * chose and Windows reports a .csv as `application/vnd.ms-excel` about half the
+ * time. Kept because it is what the file input advertises.
+ */
 export const ACCEPTED_IMPORT_MIME = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.ms-excel',
+  'text/csv',
+  'application/csv',
   'application/octet-stream',
 ] as const;

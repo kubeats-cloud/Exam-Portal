@@ -7,10 +7,12 @@ import type { BankRow, ImportCommitResult, ImportDryRunResult } from '@/lib/cont
 /**
  * Upload → row-by-row preview → confirm (docs/BUILD-SPEC.md §8).
  *
- * Presentation only. Every decision — which sheet, which columns, whether a row
- * is valid, whether the import may proceed — is made server-side by
- * lib/services/imports. This component uploads bytes and renders what comes back;
- * it contains no parsing or validation logic of its own.
+ * Presentation only. Every decision — which FORMAT, which sheet, which columns,
+ * whether a row is valid, whether the import may proceed — is made server-side
+ * by lib/services/imports. This component uploads bytes and renders what comes
+ * back; it contains no parsing or validation logic of its own, and in particular
+ * it does not decide whether a file is a CSV or a workbook: `accept` is a
+ * courtesy to the file picker, and `readTabular()` decides from the bytes.
  */
 export function ImportWizard({ banks }: { banks: BankRow[] }) {
   const router = useRouter();
@@ -22,6 +24,9 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
   const [committed, setCommitted] = useState<ImportCommitResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'preview' | 'commit' | null>(null);
+
+  /* Presentation only — it decides what to SHOW, never what to parse. */
+  const isCsv = /\.csv$/iu.test(file?.name ?? '');
 
   function reset() {
     setPreview(null);
@@ -39,7 +44,10 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
     const body = new FormData();
     body.set('bankId', bankId);
     body.set('file', file);
-    if (sheetName.trim()) body.set('sheetName', sheetName.trim());
+    /* Never sent for a CSV: the server REFUSES a sheet name on a one-sheet file
+       rather than ignoring it, and a stale value left in the box from an earlier
+       workbook would otherwise refuse the upload. */
+    if (!isCsv && sheetName.trim()) body.set('sheetName', sheetName.trim());
 
     try {
       const response = await fetch('/api/v1/imports/dry-run', { method: 'POST', body });
@@ -67,7 +75,23 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
     body.set('bankId', preview.bankId);
     body.set('file', file);
     body.set('fingerprint', preview.fingerprint);
-    if (preview.sheetName) body.set('sheetName', preview.sheetName);
+    /*
+      The commit sends the same INPUT the dry run was given — the sheet name the
+      user typed — never the preview's REPORTED `sheetName`.
+
+      Echoing the report was the first draft and it broke the CSV path the
+      moment it existed: a CSV has no sheet, so the preview reports
+      "CSV (comma-separated)" as a DESCRIPTION, and sending that back asks the
+      server to select a sheet by that name, which it rightly refuses. The dry
+      run said "3 rows, 3 valid" and the commit said "the sheet could not be
+      read" — a preview and a commit disagreeing about the same bytes, which is
+      the one thing this pipeline exists to make impossible.
+
+      Driving both calls from the same input is also what the fingerprint
+      already assumes: it pins the BYTES, so "the first sheet" resolves
+      identically in both calls and there is nothing for the report to add.
+    */
+    if (!isCsv && sheetName.trim()) body.set('sheetName', sheetName.trim());
 
     try {
       const response = await fetch('/api/v1/imports/commit', { method: 'POST', body });
@@ -125,37 +149,52 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
         </label>
 
         <label className="field" htmlFor="file">
-          <span>XLSX file</span>
+          <span>CSV or XLSX file</span>
           <input
             id="file"
             type="file"
-            accept=".xlsx,.xlsm,.xls"
+            accept=".csv,.xlsx"
             required
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
               reset();
             }}
           />
+          <span className="field-hint">
+            Both formats use the same template columns and the same checks. Macro-enabled
+            (<code>.xlsm</code>) and legacy (<code>.xls</code>) workbooks are not accepted — open
+            one and save the sheet as <code>.xlsx</code> or <code>CSV UTF-8</code>.
+          </span>
         </label>
 
         <label className="field" htmlFor="sheet">
           <span>
-            Sheet name <span className="muted">(optional — the first sheet is used by default)</span>
+            Sheet name{' '}
+            <span className="muted">(XLSX only — the first sheet is used by default)</span>
           </span>
           <input
             id="sheet"
             type="text"
             value={sheetName}
             placeholder="Questions"
+            disabled={isCsv}
             onChange={(e) => setSheetName(e.target.value)}
           />
+          {isCsv ? (
+            <span className="field-hint">
+              A CSV has one sheet, so there is nothing to choose.
+            </span>
+          ) : null}
         </label>
 
         <button className="btn primary" type="submit" disabled={busy !== null || !file}>
           {busy === 'preview' ? 'Checking…' : 'Preview import'}
         </button>{' '}
         <a className="btn outline" href="/api/v1/imports/template">
-          Download template
+          Template (XLSX)
+        </a>{' '}
+        <a className="btn outline" href="/api/v1/imports/template?format=csv">
+          Template (CSV)
         </a>
       </form>
 

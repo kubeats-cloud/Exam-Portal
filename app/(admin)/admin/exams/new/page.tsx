@@ -20,7 +20,8 @@ export default async function AdminExamWizardPage() {
 
   const [{ data: banks }, { data: cohorts }] = await Promise.all([
     supabase.from('question_banks').select('id, name').eq('status', 'active').order('name'),
-    supabase.from('cohorts').select('id, name').order('name'),
+    // Archived cohorts are deliberately not offered (migration 0020).
+    supabase.from('cohorts').select('id, name').eq('status', 'active').order('name'),
   ]);
 
   return (

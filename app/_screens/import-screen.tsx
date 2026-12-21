@@ -59,20 +59,42 @@ export async function ImportScreen({
       profile={profile}
       breadcrumb={[consoleCrumb(kind)]}
       actions={
-        <ButtonLink
-          href="/api/v1/imports/template"
-          variant="secondary"
-          icon={(p) => <Icon {...p} name="download" />}
-          prefetch={false}
-        >
-          Download XLSX template
-        </ButtonLink>
+        <>
+          {/*
+            Both formats, from one definition. `importTemplateBytes()` and
+            `importTemplateCsvBytes()` are generated from the same
+            TEMPLATE_HEADERS and TEMPLATE_EXAMPLES, so an admin who fills the
+            sheet in as text and one who fills it in in Excel are filling in the
+            same columns.
+          */}
+          <ButtonLink
+            href="/api/v1/imports/template"
+            variant="secondary"
+            icon={(p) => <Icon {...p} name="download" />}
+            prefetch={false}
+          >
+            XLSX template
+          </ButtonLink>
+          <ButtonLink
+            href="/api/v1/imports/template?format=csv"
+            variant="secondary"
+            icon={(p) => <Icon {...p} name="download" />}
+            prefetch={false}
+          >
+            CSV template
+          </ButtonLink>
+        </>
       }
     >
       <InfoNote icon={(p) => <Icon {...p} name="shield" />}>
         Three routes in, and <b>all of them end in a review before anything is written</b>. The{' '}
-        <b>XLSX template</b> is the reliable default: columns are matched by header text, never by
-        position, and nothing imports unless every row is clean. A <b>PDF or Q&amp;A document</b> is
+        <b>structured template</b> is the reliable default, and it takes <b>CSV or XLSX</b> — the
+        same columns, the same checks, the same commit, because the two formats differ only in how
+        the file is turned into a grid. Columns are matched by header text, never by position, and
+        nothing imports unless every row is clean. Macro-enabled (<code>.xlsm</code>) and legacy
+        (<code>.xls</code>) workbooks are refused: a macro is never run here, and a{' '}
+        <code>.xls</code> is not an archive, so none of the size and expansion limits that protect
+        the <code>.xlsx</code> path can apply to it. A <b>PDF or Q&amp;A document</b> is
         read in the background into draft questions which you then check one by one — useful when
         all you have is last year&apos;s paper. A <b>QTI 2.1 content package</b> comes from another
         assessment system and carries its own types and answer keys; anything it contains that this

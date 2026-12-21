@@ -391,14 +391,14 @@ isOneToOne: false
                   ]
                 },"cohorts": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"id": string,"name": string,"org_id": string
+                    "created_at": string,"created_by": string | null,"id": string,"name": string,"org_id": string,"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"org_id": string
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name": string,"org_id": string,"status"?: string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"org_id"?: string
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"name"?: string,"org_id"?: string,"status"?: string
                   }
                   Relationships: [
                     {

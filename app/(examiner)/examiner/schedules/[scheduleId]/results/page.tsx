@@ -7,6 +7,7 @@ import { scheduleResultsSummary } from '@/lib/services/results';
 import { readScheduleAnalytics } from '@/lib/services/analytics';
 import { loadGradingProgress } from '@/lib/services/grading';
 import { ResultsConsole } from './results-console';
+import { ScheduleExports } from './schedule-exports';
 
 export const metadata = { title: 'Results' };
 export const dynamic = 'force-dynamic';
@@ -108,6 +109,14 @@ export default async function ScheduleResultsPage({
         analytics={'error' in analyticsOutcome ? null : analyticsOutcome.response}
         analyticsError={'error' in analyticsOutcome ? analyticsOutcome.error : null}
       />
+
+      {/*
+        Per-sitting exports (§E #10). Rendered from the SERVER using the summary
+        this page already read, so whether the marksheet is offered is decided
+        from the same figure the release button is decided from — a second fetch
+        could let the two disagree.
+      */}
+      <ScheduleExports scheduleId={scheduleId} released={summaryOutcome.summary.released} />
 
     </AppShell>
   );

@@ -175,6 +175,23 @@ describe('console navigation per role', () => {
     expect(hrefs('analyst')).toEqual(['/examiner', '/examiner/results']);
   });
 
+  /**
+   * Cohort management (§E #2).
+   *
+   * The four write policies on `cohorts` and `cohort_members` name
+   * `super_admin`, `org_admin` and `examiner`. The menu item must follow that
+   * list and nothing wider: a reviewer and an analyst can READ every cohort
+   * (`cohorts_select_own_org` is org-wide) and change none, so a Cohorts link in
+   * their menu would be a promise the screen's own controls then withdraw.
+   */
+  it('offers Cohorts to an examiner and to nobody partial', () => {
+    expect(hrefs('examiner')).toContain('/examiner/cohorts');
+    expect(hrefs('org_admin')).toContain('/admin/cohorts');
+    expect(hrefs('reviewer')).not.toContain('/examiner/cohorts');
+    expect(hrefs('grader')).not.toContain('/examiner/cohorts');
+    expect(hrefs('analyst')).not.toContain('/examiner/cohorts');
+  });
+
   it('offers a reviewer reading and no authoring or marking', () => {
     const reviewer = hrefs('reviewer');
     expect(reviewer).toContain('/examiner/exams');
@@ -242,6 +259,20 @@ describe('canOffer', () => {
     expect(canOffer(analyst, '/examiner/exams/new')).toBe(false);
     expect(canOffer(analyst, '/examiner/grading')).toBe(false);
     expect(canOffer(analyst, '/examiner/schedules')).toBe(false);
+  });
+
+  it('withholds cohort management from every partial Faculty role', () => {
+    /*
+      The same question asked from inside the screen's body. `CohortsScreen`
+      renders the list for anyone who can read it and the CONTROLS only for the
+      three roles the write policies name — `canOffer()` is what the sidebar
+      uses, `hasAnyRole()` what the screen uses, and both have to agree or a
+      role gets a menu item leading to a page with nothing on it.
+    */
+    for (const role of ['reviewer', 'grader', 'analyst'] as const) {
+      expect(canOffer(profile(orgRole(role)), '/examiner/cohorts'), role).toBe(false);
+    }
+    expect(canOffer(profile(orgRole('examiner')), '/examiner/cohorts')).toBe(true);
   });
 
   it('offers a grader the deep marking screen under the queue it allows', () => {

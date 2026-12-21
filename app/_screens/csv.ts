@@ -11,25 +11,11 @@ import 'server-only';
  * export here re-reads under the signed-in user's own permissions, so a file
  * cannot contain a row the console could not show.
  *
- * One quoting rule, applied to every cell: `"` doubled, the whole value
- * wrapped. A title with a comma in it is the ordinary case, not the exception.
+ * ## Where the writer lives now
  *
- * `no-store`, always: an export of candidate or audit data is exactly the kind
- * of thing no cache may hold a copy of.
+ * In `lib/services/exports/csv.ts`, re-exported here. The per-sitting exports
+ * (§E #10) are `app/api/v1/…` routes and needed the same writer; a second copy
+ * of the quoting rule is how two exports come to disagree about a title with a
+ * comma in it. Every call site that imported it from here still works.
  */
-
-function cell(value: unknown): string {
-  return `"${String(value ?? '').replace(/"/gu, '""')}"`;
-}
-
-export function csvResponse(filename: string, rows: unknown[][]): Response {
-  /* CRLF, which is what RFC 4180 says a CSV record ends with — and what
-     spreadsheet software on Windows opens without complaint. */
-  return new Response(rows.map((row) => row.map(cell).join(',')).join('\r\n'), {
-    headers: {
-      'content-type': 'text/csv; charset=utf-8',
-      'content-disposition': `attachment; filename="${filename}"`,
-      'cache-control': 'no-store',
-    },
-  });
-}
+export { csvResponse, csvText } from '@/lib/services/exports/csv';

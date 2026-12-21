@@ -13,7 +13,7 @@ import {
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
 import { initialsOf } from '@/app/_components/brand';
-import { consoleCrumb, type ConsoleKind } from './console';
+import { CONSOLE_BASE, consoleCrumb, type ConsoleKind } from './console';
 import { RoleGrantButton } from './role-grant';
 
 /**
@@ -91,14 +91,28 @@ export async function StudentsScreen({
       profile={profile}
       breadcrumb={[consoleCrumb(kind)]}
       actions={
-        <ButtonLink
-          href="/admin/students/export"
-          variant="secondary"
-          icon={(p) => <Icon {...p} name="download" />}
-          prefetch={false}
-        >
-          Export roster
-        </ButtonLink>
+        <>
+          {/*
+            Cohort management (§E #2). The Cohorts tile below counts them and,
+            until this screen existed, there was nowhere to go from it: a cohort
+            could only be created in SQL.
+          */}
+          <ButtonLink
+            href={`${CONSOLE_BASE[kind]}/cohorts`}
+            variant="secondary"
+            icon={(p) => <Icon {...p} name="id" />}
+          >
+            Manage cohorts
+          </ButtonLink>
+          <ButtonLink
+            href="/admin/students/export"
+            variant="secondary"
+            icon={(p) => <Icon {...p} name="download" />}
+            prefetch={false}
+          >
+            Export roster
+          </ButtonLink>
+        </>
       }
     >
       <StatRow>
@@ -120,7 +134,7 @@ export async function StudentsScreen({
           value={(cohorts ?? []).length}
           caption="Eligibility groups"
           tone="purple"
-          icon={(p) => <Icon {...p} name="calendar" />}
+          icon={(p) => <Icon {...p} name="id" />}
         />
         <StatCard
           label="Not active"
