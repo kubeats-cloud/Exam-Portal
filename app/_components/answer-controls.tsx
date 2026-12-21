@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import type { ArtifactView, CaptureTokenView, ResponseValue } from '@/lib/contracts';
 import { CameraCapture } from './camera-capture';
 import { QrCode } from './qr-code';
-import { Icon } from './icons';
+import { Icon, type IconName } from './icons';
 
 /**
  * The three manually-marked answer controls (Pass 8 — §15.2).
@@ -547,14 +547,19 @@ export function ArtifactAnswer({
     }
   }
 
-  const tabs: Array<{ id: CaptureTab; label: string }> =
+  /*
+    The reference's three `.mode` cards: Computer upload, Webcam capture, Phone
+    QR upload. A `file_upload` question offers only the first — the other two
+    produce a photograph, which is a different answer to a different question.
+  */
+  const tabs: Array<{ id: CaptureTab; label: string; icon: IconName }> =
     kind === 'photo_upload'
       ? [
-          { id: 'file', label: 'Upload a file' },
-          { id: 'camera', label: 'Use this camera' },
-          { id: 'phone', label: 'Use my phone' },
+          { id: 'file', label: 'Computer upload', icon: 'upload' },
+          { id: 'camera', label: 'Webcam capture', icon: 'camera' },
+          { id: 'phone', label: 'Phone QR upload', icon: 'qr' },
         ]
-      : [{ id: 'file', label: 'Upload a file' }];
+      : [{ id: 'file', label: 'Computer upload', icon: 'upload' }];
 
   return (
     <div className="artifact-answer" data-testid="artifact-answer" data-kind={kind}>
@@ -579,18 +584,23 @@ export function ArtifactAnswer({
       ) : (
         <>
           {tabs.length > 1 ? (
-            <div className="capture-tabs" role="tablist" aria-label="How to add your answer">
+            <div
+              className="grid g3 spaced capture-tabs"
+              role="tablist"
+              aria-label="How to add your answer"
+            >
               {tabs.map((entry) => (
                 <button
                   key={entry.id}
-                  className={`btn btn-small${tab === entry.id ? '' : ' btn-secondary'}`}
+                  className={`mode${tab === entry.id ? ' active' : ''}`}
                   type="button"
                   role="tab"
                   aria-selected={tab === entry.id}
                   data-testid={`capture-tab-${entry.id}`}
                   onClick={() => setTab(entry.id)}
                 >
-                  {entry.label}
+                  <Icon name={entry.icon} size={28} />
+                  <b>{entry.label}</b>
                 </button>
               ))}
             </div>

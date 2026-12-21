@@ -41,11 +41,11 @@ function Stat({
     with the palette without any caller changing.
   */
   return (
-    <div className="tile">
-      <span className="tile-label">{label}</span>
-      <span className="tile-value" style={tone ? { color: tone } : undefined}>
+    <div className="panel metric">
+      <span className="muted">{label}</span>
+      <div className="num" style={tone ? { color: tone } : undefined}>
         {value}
-      </span>
+      </div>
     </div>
   );
 }

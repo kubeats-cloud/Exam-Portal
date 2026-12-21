@@ -129,7 +129,7 @@ export function SuspendedScreen({
           breached more times than this paper allows.
         </p>
 
-        <table className="summary-table">
+        <table className="table">
           <tbody>
             <tr>
               <th>Reference</th>

@@ -38,6 +38,7 @@ import {
   SupersededScreen,
 } from './integrity-components';
 import { Icon } from '@/app/_components/icons';
+import { BrandMark } from '@/app/_components/brand';
 
 /**
  * The student runner (docs/BUILD-SPEC.md §10).
@@ -303,24 +304,60 @@ export function ExamRunner({
 
   return (
     <div className="exam-shell">
-      <header className="exam-header">
+      {/*
+        The exam chrome — the reference's `.exam-top` and `.exam-strip`.
+
+        Brand, then the paper and who is sitting it, then TIME REMAINING and the
+        way out. The strip under it carries the things that change while the
+        paper is open: what the outbox is doing, the integrity count, the text
+        size, and the camera chip on a proctored sitting.
+      */}
+      <header className="exam-top">
+        <BrandMark />
+
         <div>
-          <h1>{session.state.schedule?.name || 'Examination'}</h1>
-          <p className="muted">
-            {candidateName}
-            {session.currentSection ? ` · ${session.currentSection.title}` : ''}
-          </p>
+          <b>{session.state.schedule?.name || 'Examination'}</b>
+          <div>
+            <small>
+              {candidateName}
+              {session.currentSection ? ` · ${session.currentSection.title}` : ''}
+            </small>
+          </div>
         </div>
-        <div className="exam-header-right">
-          {/* §10: A− / A / A+. Presentation only — it rescales the page and
-              touches nothing the server knows about. */}
-          <ZoomControl />
+
+        <div className="row">
+          <div>
+            <small>TIME REMAINING</small>
+            <ExamTimer remaining={session.remaining} state={session.timer} />
+          </div>
+          <button
+            className="btn outline"
+            type="button"
+            onClick={() => setShowSummary(true)}
+            data-testid="open-submit"
+          >
+            Submit exam
+          </button>
+        </div>
+      </header>
+
+      <div className="exam-strip">
+        <div className="row">
+          <SaveChip status={session.saveStatus} pending={session.pending} />
+          {session.online ? (
+            <span className="badge green">Online</span>
+          ) : (
+            <span className="badge amber">Offline — stored on this device</span>
+          )}
+        </div>
+
+        <div className="row">
           {/*
             Pass 9. A candidate on a proctored exam can see that the camera is
-            doing what the consent screen said it would, and how many stills have
-            been taken. Not decoration: "you are being photographed periodically"
-            is a promise, and a promise with no visible evidence is one a
-            candidate has to take on trust for three hours.
+            doing what the consent screen said it would, and how many stills
+            have been taken. Not decoration: "you are being photographed
+            periodically" is a promise, and a promise with no visible evidence
+            is one a candidate has to take on trust for three hours.
           */}
           {proctoring?.liveSnapshots && proctoring.consent === 'consented' ? (
             <span
@@ -338,10 +375,11 @@ export function ExamRunner({
             </span>
           ) : null}
           {session.integrity ? <IntegrityChip state={session.integrity} /> : null}
-          <SaveChip status={session.saveStatus} pending={session.pending} />
-          <ExamTimer remaining={session.remaining} state={session.timer} />
+          {/* §10: A− / A / A+. Presentation only — it rescales the page and
+              touches nothing the server knows about. */}
+          <ZoomControl />
         </div>
-      </header>
+      </div>
 
       {snapshots.unavailable ? (
         <p className="alert" role="status" data-testid="snapshot-unavailable">
@@ -422,7 +460,7 @@ export function ExamRunner({
               }
             />
           ) : current ? (
-            <>
+            <section className="panel">
               <QuestionView
                 question={current}
                 answer={session.answers[current.attemptItemId]}
@@ -462,7 +500,9 @@ export function ExamRunner({
                 }}
               />
 
-              <nav className="exam-actions" aria-label="Question navigation">
+              <div className="line" />
+
+              <nav className="row between wrap exam-actions" aria-label="Question navigation">
                 {/*
                   Pass 10. Previous is disabled when the MODE refuses the move,
                   not merely at position 1. Under linear navigation that is any
@@ -517,25 +557,15 @@ export function ExamRunner({
                 </button>
               </nav>
 
-              {/* Submit is kept away from the navigation row on purpose (§10). */}
-              <div className="exam-submit-row">
-                <button
-                  className="btn danger"
-                  type="button"
-                  onClick={() => setShowSummary(true)}
-                  data-testid="open-submit"
-                >
-                  Submit exam
-                </button>
-              </div>
-            </>
+            </section>
           ) : (
             <p className="muted">Loading your paper…</p>
           )}
         </main>
 
-        <Palette
-          states={session.paletteByPosition}
+        <div className="stack" style={{ alignContent: 'start' }}>
+          <Palette
+            states={session.paletteByPosition}
           counts={session.counts}
           position={session.position}
           /*
@@ -544,8 +574,71 @@ export function ExamRunner({
             Still SHOWN: hiding it would hide how long the paper is.
           */
           reachable={session.reachableByPosition}
-          onJump={(next) => session.setPosition(next)}
-        />
+            onJump={(next) => session.setPosition(next)}
+            onReview={() => setShowSummary(true)}
+          />
+
+          {/*
+            Session monitoring — the reference's second aside panel.
+
+            Four facts, every one of them the SERVER's: whether this browser is
+            reaching it, how many warnings it has counted, how many stills it
+            has stored, and which section's clock is running. The reference's
+            version is a camera placeholder and a demo badge; this one is the
+            evidence behind the promises the consent screen made, which is what
+            a candidate actually needs it for.
+          */}
+          <section className="panel" data-testid="session-monitoring">
+            <div className="panel-head">
+              <h3>Session monitoring</h3>
+              {session.integrity?.enforced ? (
+                <span className="badge amber">Monitored</span>
+              ) : (
+                <span className="badge gray">Not monitored</span>
+              )}
+            </div>
+
+            <div className="check-row">
+              <span className="row">
+                <Icon name="wifi" size={17} /> Connection
+              </span>
+              {session.online ? (
+                <span className="badge green">Online</span>
+              ) : (
+                <span className="badge amber">Offline</span>
+              )}
+            </div>
+
+            {session.integrity?.enforced ? (
+              <div className="check-row">
+                <span>Warnings</span>
+                <b data-testid="warning-count">
+                  {session.integrity.countedEvents} / {session.integrity.maxWarnings}
+                </b>
+              </div>
+            ) : null}
+
+            {proctoring?.liveSnapshots && proctoring.consent === 'consented' ? (
+              <div className="check-row">
+                <span>Photographs taken</span>
+                <b>{snapshots.taken}</b>
+              </div>
+            ) : null}
+
+            {session.currentSection ? (
+              <div className="check-row">
+                <span>Section</span>
+                <b>{session.currentSection.title}</b>
+              </div>
+            ) : null}
+
+            <p className="small spaced">
+              {proctoring?.liveSnapshots && proctoring.consent === 'consented'
+                ? 'Still photographs only — no video and no sound are recorded, and no face matching is performed. Only the invigilators for this sitting can see them.'
+                : 'No photograph, video or sound is recorded during this examination.'}
+            </p>
+          </section>
+        </div>
       </div>
 
       {session.paused ? <PausedOverlay /> : null}
@@ -653,17 +746,29 @@ function ReadyScreen({
   const minutes = Math.round((state.durationSec * state.timeMultiplier) / 60);
 
   return (
-    <main className="shell" style={{ maxWidth: '46rem' }} data-testid="ready-screen">
+    <main className="exam-shell" data-testid="ready-screen">
       <ExamBrandBar />
 
-      <div className="topbar">
-        <div>
-          <h1>{state.schedule?.name || 'Examination'}</h1>
-          <p className="muted">{candidateName}</p>
+      <div className="content" style={{ maxWidth: '64rem' }}>
+        <div className="page-head">
+          <div>
+            <h1>Examination readiness</h1>
+            <p>
+              {state.schedule?.name || 'Examination'} · {candidateName} · complete every
+              check before beginning
+            </p>
+          </div>
         </div>
-      </div>
 
-      <PreExamSteps current="ready" identityStep={identityStep} />
+        <div className="step-layout">
+          <PreExamSteps
+            current="ready"
+            identityStep={identityStep}
+            checksPassed={checks === null ? null : checks.storage && checks.online}
+            declared={declared}
+          />
+
+          <div className="stack">
 
       <section className="panel">
         <h2>System check</h2>
@@ -844,7 +949,10 @@ function ReadyScreen({
             ? 'Your timer does not start yet — the identity check comes first.'
             : 'Your timer starts when you press this button.'}
         </p>
-      </section>
+            </section>
+          </div>
+        </div>
+      </div>
     </main>
   );
 }

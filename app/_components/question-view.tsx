@@ -1,6 +1,7 @@
 'use client';
 
 import { countWords, splitStemByBlanks } from '@/lib/engine';
+import { QUESTION_TYPE_LABELS } from '@/lib/contracts';
 import type {
   ArtifactView,
   CandidateQuestion,
@@ -216,8 +217,13 @@ export function QuestionView({
 
   return (
     <section className="question" data-testid="question" data-position={question.position}>
-      <header className="question-head">
-        <h2>Question {question.position}</h2>
+      <header className="question-head row between wrap">
+        <span className="row">
+          <span className="badge blue">Question {question.position}</span>
+          <small>
+            {(QUESTION_TYPE_LABELS as Record<string, string>)[question.type] ?? question.type}
+          </small>
+        </span>
         {/*
           Pass 14. The marks, as the reference sheet's "+4 / −1" badge.
 
@@ -241,6 +247,8 @@ export function QuestionView({
           ) : null}
         </p>
       </header>
+
+      <div className="line" />
 
       {/*
         The stem is NOT SELECTABLE and cannot be copied (Pass 5, §14).
@@ -496,7 +504,7 @@ function SingleChoice({
     <ul className="options" role="radiogroup" aria-label="Answer options">
       {options.map((option) => (
         <li key={option.id}>
-          <label className={`option${selected === option.id ? ' is-selected' : ''}`}>
+          <label className={`option${selected === option.id ? ' selected' : ''}`}>
             <input
               type="radio"
               name="answer"
@@ -543,7 +551,7 @@ function MultiChoice({
         const isOn = selected.includes(option.id);
         return (
           <li key={option.id}>
-            <label className={`option${isOn ? ' is-selected' : ''}`}>
+            <label className={`option${isOn ? ' selected' : ''}`}>
               <input
                 type="checkbox"
                 value={option.id}

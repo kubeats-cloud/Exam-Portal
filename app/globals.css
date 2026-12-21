@@ -350,6 +350,56 @@ html {
   gap: 17px;
 }
 
+/*
+  Links shaped like controls.
+
+  The reference builds its navigation, tabs and steps from <button> elements
+  driving a module variable. In a real portal every one of them changes the URL,
+  so they are anchors — which the UA underlines and paints `--blue`. These rules
+  put them back: a control that looks like a control is the point of the shape.
+  Prose links elsewhere are untouched and stay underlined on hover.
+*/
+a.btn,
+a.btn:hover,
+a.nav,
+a.nav:hover,
+a.tab,
+a.tab:hover,
+a.step,
+a.step:hover,
+.breadcrumb a,
+.breadcrumb a:hover,
+.sidebar-note,
+a.quick-action,
+a.exam-card,
+a.panel {
+  text-decoration: none;
+}
+
+a.nav,
+a.step {
+  color: #303238;
+}
+
+a.nav.active {
+  color: #fff;
+}
+
+.breadcrumb a {
+  color: inherit;
+}
+
+.breadcrumb a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* A panel used as a link — the invigilator's candidate cards. */
+a.panel {
+  display: block;
+  color: inherit;
+}
+
 /* The brand lockup is a link to the workspace home; it must not look like one. */
 .brand-link {
   display: block;
@@ -507,6 +557,136 @@ html {
 .no-copy {
   user-select: none;
   -webkit-user-select: none;
+}
+
+/* --- the paper's own layout ------------------------------------------------
+   `.exam-body` is the reference's two-column grid; these are the pieces inside
+   it the reference has no analogue for, because its question is markup inlined
+   in one function and ours is a component with nine answer controls. */
+.exam-main {
+  min-width: 0;
+}
+
+.exam-actions {
+  margin-top: 4px;
+}
+
+.question-head {
+  margin-bottom: 4px;
+}
+
+.question-head > h2 {
+  margin: 0;
+}
+
+/* A figure on a question. Focusable, so a keyboard user reaches it on the way
+   through the question rather than tabbing straight past the only thing the
+   question is about. */
+.question-figure {
+  max-width: 44rem;
+  margin: 0 0 20px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fafafa;
+}
+
+.question-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 7px;
+}
+
+/* The description is shown as well as being the alt text: a candidate whose
+   image fails to load still has the words. */
+.question-figure figcaption {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+  The reference draws an option as a <button> with a `.dot`; this is a <label>
+  wrapping a real radio or checkbox, which is what gives a keyboard and a screen
+  reader the grouping, the arrow keys and the checked state for free. The
+  control sits where the dot does, so the two look the same.
+*/
+.options .option {
+  cursor: pointer;
+}
+
+.options .option input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--red);
+}
+
+.option-image {
+  display: block;
+  max-width: min(100%, 18rem);
+  height: auto;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+.numeric-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* --- the pre-exam step rail ----------------------------------------------- */
+.stepper {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* --- the breadcrumb's own segments ---------------------------------------- */
+.breadcrumb-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* --- section tabs (Pass 10) ------------------------------------------------
+   The reference has no sections, so this is ours. Same idiom: a bordered pill
+   that carries its state in a word as well as a colour. */
+.section-tabs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.section-tab {
+  display: grid;
+  gap: 2px;
+  padding: 9px 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.section-tab.is-current {
+  border-color: var(--red);
+  background: #fdeeee;
+  color: #a72e24;
+}
+
+/* Show the closed section; do not hide it (Pass 10). */
+.section-tab.is-locked {
+  opacity: 0.6;
+  text-decoration: line-through;
 }
 
 /* --- answer controls: matching (Pass 7) ---------------------------------- */
@@ -803,10 +983,8 @@ html {
   gap: 14px;
 }
 
-.capture-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.capture-tabs .mode {
+  width: 100%;
 }
 
 .capture-actions {
@@ -908,6 +1086,21 @@ html {
   font-variant-numeric: tabular-nums;
 }
 
+/* The small caption above a clock — the section's name, or TIME REMAINING. */
+.exam-timer-label {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+/* The question body inside its panel; the panel is the reference's. */
+.question {
+  min-width: 0;
+}
+
 /* --- the candidate palette's extra channels (Pass 14) --------------------- */
 
 /*
@@ -926,6 +1119,102 @@ html {
 
 .palette-key {
   font-size: 0.72rem;
+}
+
+/* --- the candidate palette ------------------------------------------------
+   The reference's `.q-grid` / `.qnum` / `.legend`, plus the two things it has
+   no state for: a question CLOSED by linear or sectional navigation, and a
+   question that is answered AND marked. */
+.palette-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qnum {
+  position: relative;
+  width: 100%;
+}
+
+/*
+  Answered AND marked: the purple "review" ground with a green tick badge over
+  it. The question a candidate is actually asking when they look at a flagged
+  answer is "does this still count?" — and it does, so the tick is the answer.
+*/
+.qnum.pal-answered-marked::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 13px;
+  height: 13px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+/* Show the closed question; do not hide it (Pass 10). */
+.qnum.is-closed {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.qnum:disabled {
+  cursor: not-allowed;
+}
+
+.palette-legend {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 9px;
+  margin: 16px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.palette-legend > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+}
+
+.palette-legend dt,
+.palette-legend dd {
+  margin: 0;
+}
+
+.palette-key {
+  display: inline-grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: #f1f1f1;
+  font-size: 11px;
+}
+
+.palette-key.pal-answered {
+  border-color: #b8ddc5;
+  background: #dff3e7;
+  color: #196e3b;
+}
+
+.palette-key.pal-not-answered {
+  border-color: #edd4a1;
+  background: #fff1ce;
+  color: #8c5e00;
+}
+
+.palette-key.pal-marked,
+.palette-key.pal-answered-marked {
+  border-color: #d7c8ee;
+  background: #eee6fa;
+  color: #7044ad;
 }
 
 /* --- invigilation (Pass 5) ------------------------------------------------ */
@@ -975,8 +1264,10 @@ html {
 }
 
 .flag-count {
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   min-width: 30px;
   height: 26px;
   padding: 0 7px;
@@ -1115,9 +1406,41 @@ html {
   text-align: center;
 }
 
+/*
+  A− / A / A+ (docs/BUILD-SPEC.md §10).
+
+  All three buttons read "A"; the SIZE is the label, which is why each needs
+  its own type size — three identical letters would be a control nobody can
+  use. The accessible name says the rest ("Smaller text", "Larger text").
+*/
 .zoom-control {
   display: inline-flex;
   gap: 4px;
+}
+
+.zoom-control .icon-btn {
+  width: 34px;
+  height: 34px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.zoom-control .zoom-sm {
+  font-size: 12px;
+}
+
+.zoom-control .zoom-md {
+  font-size: 15px;
+}
+
+.zoom-control .zoom-lg {
+  font-size: 19px;
+}
+
+.zoom-control [aria-pressed='true'] {
+  border-color: var(--red);
+  background: #fdeeee;
+  color: var(--red);
 }
 
 /* --- the standalone student screens' brand bar ---------------------------- */
@@ -1239,655 +1562,57 @@ html {
 }
 
 /* ===========================================================================
- * TRANSITIONAL COMPATIBILITY LAYER
+ * THE STANDALONE STUDENT SCREENS
  *
- * The Pass 14 class vocabulary, mapped onto the prototype's looks.
+ * The pre-exam flow, the refusal screens and the phone capture hand-off sit
+ * OUTSIDE the console shell: the runner deliberately has no console nav, and
+ * the capture page has no session at all. They are a brand bar over a narrow
+ * centred column rather than `.app`'s grid — the reference has no equivalent
+ * because its demo never leaves the workspace.
  *
- * Screens are being ported to the reference's own markup role by role; until
- * the last one lands, a page that still says `.card` must not render as
- * unstyled HTML. Every rule here is an ALIAS — it adds no new design decision,
- * it points an old name at the value the prototype already sets for the new
- * one. Nothing should be written against these names from now on, and the whole
- * block is deleted once the port is complete.
+ * The column's width is the caller's (`style={{ maxWidth }}`), because a
+ * consent screen and a receipt want different measures.
  * ======================================================================== */
 
-.card {
-  min-width: 0;
-  padding: 22px;
-  border: 1px solid #e5e5e5;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: var(--shadow);
+.shell {
+  display: block;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 0 26px 40px;
+  background: var(--bg);
 }
 
-.card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 15px;
-}
-
-.card-head h2 {
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.card-grid,
-.stat-row,
-.form-grid,
-.split-main {
-  display: grid;
-  gap: 18px;
-}
-
-.card-grid[data-cols='2'],
-.form-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.card-grid[data-cols='3'] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.card-grid[data-cols='4'],
-.stat-row {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.split-main {
-  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
-}
-
-.stat-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 18px;
-  border: 1px solid #e5e5e5;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: var(--shadow);
-}
-
-.stat-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.stat-label,
-.stat-caption {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.stat-icon {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 9px;
-  background: #fff3d2;
-  color: #aa760c;
-}
-
-.stat-card[data-tone='ok'] .stat-icon {
-  background: #e8f4e8;
-  color: #267f42;
-}
-
-.stat-card[data-tone='danger'] .stat-icon {
-  background: #fde9ea;
-  color: #a32231;
-}
-
-.stat-card[data-tone='info'] .stat-icon {
-  background: #e8f4ef;
-  color: #257a66;
-}
-
-.stat-card[data-tone='purple'] .stat-icon {
-  background: #f1edf7;
-  color: #74519d;
-}
-
-.stat-value {
-  font-size: 29px;
-  font-weight: 720;
-  letter-spacing: -0.7px;
-  line-height: 1.05;
-  color: #26292e;
-}
-
-.chip,
-.meta-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
-  border-radius: 6px;
-  background: #f0f0f0;
-  color: #575b61;
-  font-size: 12px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.chip[data-variant='success'] {
-  background: #e5f3e4;
-  color: #246e35;
-}
-
-.chip[data-variant='warning'] {
-  background: #fff2d1;
-  color: #8c6109;
-}
-
-.chip[data-variant='danger'] {
-  background: #fce8e8;
-  color: #a71e28;
-}
-
-.chip[data-variant='info'] {
-  background: #eaf0f4;
-  color: #415d75;
-}
-
-.chip[data-dot]::before {
-  content: '';
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentcolor;
-}
-
-.btn-primary {
-  background: #b51e29;
-  color: #fff;
-  box-shadow: 0 2px 4px #b51e2914;
-}
-
-.btn-primary:hover {
-  background: #9c1721;
-}
-
-.btn-secondary {
-  border: 1px solid #dedede;
-  background: #fff;
-  color: #24272d;
-}
-
-.btn-secondary:hover {
-  background: #f5f5f5;
-  border-color: #c9c9c9;
-}
-
-.btn-danger {
-  background: #a8212b;
-  color: #fff;
-}
-
-.btn-ghost,
-.action-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px;
-  color: #3b4653;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.btn-block {
-  width: 100%;
-}
-
-.data-table,
-.summary-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-}
-
-.data-table th,
-.summary-table th {
-  padding: 12px 13px;
-  border-bottom: 1px solid #e8e8e8;
-  background: #f4f4f4;
-  color: #5b5b5b;
-  font-size: 13px;
-  font-weight: 650;
-}
-
-.data-table td,
-.summary-table td {
-  padding: 15px 13px;
-  border-bottom: 1px solid #ededed;
-  color: #26292d;
-  font-size: 14px;
-}
-
-.table-scroll {
-  overflow: auto;
-}
-
-.table-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 22rem;
-  margin-bottom: 16px;
-  padding: 0 11px;
-  border: 1px solid #dedede;
-  border-radius: 8px;
-  background: #fff;
-  color: var(--muted);
-}
-
-.table-search input {
-  min-width: 140px;
-  padding-left: 0;
-  border: none;
-  outline: none !important;
-}
-
-.cell-stack {
-  display: grid;
-}
-
-.cell-primary {
-  font-weight: 650;
-}
-
-.cell-secondary {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.info-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 14px 16px;
-  border: 1px solid #e4e4e4;
-  border-radius: 9px;
-  background: #f7f7f7;
-  color: #535860;
-  font-size: 14px;
-}
-
-.info-note[data-tone='warn'] {
-  border-color: #f1d8a2;
-  background: #fff8e5;
-  color: #8e5c13;
-}
-
-.info-note[data-tone='danger'] {
-  border-color: #ecc3c7;
-  background: #fceced;
-  color: #9e1d2d;
-}
-
-.section-head {
-  margin: 24px 0 14px;
-}
-
-.section-head h2 {
-  font-size: 20px;
-}
-
-.exam-cards {
-  display: grid;
-  gap: 18px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-}
-
-.exam-cards .exam-card {
-  padding: 18px;
-  border: 1px solid #e5e5e5;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: var(--shadow);
-}
-
-.exam-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.exam-card-icon {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 9px;
-  background: #fff3d2;
-  color: #aa760c;
-}
-
-.exam-card-sub,
-.exam-card-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 6px 0;
-  font-size: 14px;
-}
-
-.exam-card-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 10px 0;
-}
-
-.exam-card-action {
-  margin-top: auto;
-}
-
-.date-rail {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.date-rail li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 11px 0;
-  border-bottom: 1px solid #edf0f4;
-}
-
-.date-rail li:last-child {
+/*
+  On a narrow standalone column the brand bar is a LOCKUP, not a bar: a white
+  strip the width of a 34rem column with a rule under it reads as a header that
+  failed to span the page. The runner's own screens (`.exam-shell`) are full
+  width and keep the bar.
+*/
+.shell > .exam-brandbar {
+  min-height: 0;
+  margin: 0 0 6px;
+  padding: 24px 0 0;
   border-bottom: 0;
+  background: transparent;
 }
 
-.date-chip {
-  display: grid;
-  min-width: 50px;
-  padding: 9px;
-  border-radius: 8px;
-  background: #fff3d1;
-  color: #9d6c0d;
-  text-align: center;
-}
-
-.date-chip strong {
-  font-size: 20px;
-  line-height: 1;
-}
-
-.date-chip small {
-  font-size: 11px;
-  color: #8d6a28;
-}
-
-.date-rail-body {
-  display: grid;
-  flex: 1;
-}
-
-.date-rail-body span {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.form-field {
-  display: grid;
-  gap: 6px;
-  font-size: 14px;
-}
-
-.form-field > label {
-  font-weight: 600;
-}
-
-.file-drop {
-  display: grid;
-  place-items: center;
-  min-height: 166px;
-  padding: 22px;
-  border: 1.5px dashed #c6c7c5;
-  border-radius: 11px;
-  background: #fafaf9;
-  color: #4f5d61;
-  text-align: center;
-}
-
-.file-drop-title {
-  margin: 8px 0 0;
-  font-weight: 650;
-}
-
-.file-drop-hint {
-  margin: 4px 0 0;
-  font-size: 13px;
-}
-
-.file-drop-controls {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 10px;
-}
-
-.wizard-rail {
-  display: grid;
-  gap: 7px;
-  margin: 0;
+.shell .topbar {
+  display: block;
+  position: static;
+  height: auto;
   padding: 0;
-  list-style: none;
+  border: 0;
+  background: transparent;
 }
 
-.wizard-rail li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 9px;
-  font-size: 14px;
+.shell .topbar h1 {
+  font-size: 30px;
 }
 
-.wizard-rail li[data-state='current'] {
-  background: #fff4dc;
-  color: #835b0c;
+.shell .topbar p {
+  margin-top: 5px;
 }
 
-.wizard-rail li[data-state='done'] {
-  color: var(--green);
-}
-
-.wizard-num {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 29px;
-  height: 29px;
-  border: 1px solid #e4e4e4;
-  border-radius: 50%;
-  background: #fff;
-  font-size: 13px;
-}
-
-.wizard-rail li[data-state='current'] .wizard-num {
-  border-color: #c49124;
-  background: #c49124;
-  color: #fff;
-}
-
-.wizard-progress-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 8px;
-  font-size: 13px;
-}
-
-.progress-bar {
-  height: 8px;
-  overflow: hidden;
-  border-radius: 10px;
-  background: #efefef;
-}
-
-.progress-bar > span {
-  display: block;
-  height: 100%;
-  border-radius: 10px;
-  background: #b89a55;
-}
-
-.progress-row-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 6px;
-}
-
-.tiles {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-}
-
-.tile {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 13px;
-  border: 1px solid #e5e5e5;
-  border-radius: 9px;
-  background: #fff;
-}
-
-.tile-value {
-  font-size: 20px;
-  font-weight: 700;
-}
-
-.tile-label {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.bar-chart-plot {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-around;
-  gap: 15px;
-  height: 220px;
-  margin: 0;
-  padding: 13px 5px 0;
-  list-style: none;
-}
-
-.bar-chart-plot li {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  height: 100%;
-  gap: 8px;
-}
-
-.bar-chart-plot .bar {
-  width: 45%;
-  max-width: 45px;
-  min-height: 12px;
-  border-radius: 6px 6px 0 0;
-  background: linear-gradient(#e3b538, #bd941f);
-}
-
-.bar-label {
-  color: #77747a;
-  font-size: 12px;
-}
-
-.hero-body {
-  position: relative;
-  z-index: 2;
-  max-width: 55%;
-  color: #fff;
-}
-
-.hero-media {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.35;
-}
-
-.hero-accent {
-  display: block;
-  width: 45px;
-  height: 4px;
-  margin-bottom: 13px;
-  border-radius: 6px;
-  background: var(--gold);
-}
-
-.hero-title {
-  margin: 10px 0;
-  font-size: 31px;
-  color: #fff;
-}
-
-.hero-eyebrow {
-  font-size: 15px;
-  font-weight: 600;
-  color: #fff;
-}
-
-.hero-meta,
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-top: 10px;
-}
-
-.hero-meta-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  color: #fff;
-}
-
-@media (max-width: 1100px) {
-  .card-grid[data-cols='4'],
-  .stat-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .split-main {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 760px) {
-  .card-grid,
-  .stat-row,
-  .form-grid,
-  .split-main {
-    grid-template-columns: 1fr;
-  }
+.shell > :not(.exam-brandbar):not(:first-child) {
+  margin-top: 18px;
 }

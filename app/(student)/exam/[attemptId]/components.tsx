@@ -7,6 +7,7 @@ import type { PaletteState } from '@/lib/engine';
 import { formatRemaining } from '@/lib/engine';
 import type { SaveStatus } from './use-exam-session';
 import { ReceiptResult } from './receipt-result';
+import { CheckIcon, Icon } from '@/app/_components/icons';
 
 /**
  * Runner presentation. Every component here renders what it is handed and
@@ -42,8 +43,7 @@ export function ExamTimer({
       data-timer-state={state}
       data-testid="exam-timer"
     >
-      <span className="exam-timer-label">Time left</span>
-      <strong>{formatRemaining(remaining)}</strong>
+      {formatRemaining(remaining)}
     </div>
   );
 }
@@ -66,29 +66,78 @@ export function ExamTimer({
 export function PreExamSteps({
   current,
   identityStep,
+  checksPassed,
+  declared,
+  idCaptured,
+  faceCaptured,
 }: {
   current: 'ready' | 'identity';
   identityStep: boolean;
+  /** The real system check's verdict — null while it is still running. */
+  checksPassed?: boolean | null;
+  declared?: boolean;
+  idCaptured?: boolean;
+  faceCaptured?: boolean;
 }) {
-  const steps: Array<{ key: string; label: string }> = [
-    { key: 'ready', label: 'Checks & instructions' },
-    ...(identityStep ? [{ key: 'identity', label: 'Identity check' }] : []),
-    { key: 'exam', label: 'Your exam' },
+  /*
+    The reference's six readiness steps: Instructions, System check, ID
+    verification, Live photograph, Declaration, Ready to begin. Two of them
+    belong to the identity check, so a paper that does not ask for one shows
+    four — it would be worse to show a step nobody can reach than to show a
+    shorter list.
+  */
+  const steps: { label: string; state: 'complete' | 'active' | '' }[] = [
+    { label: 'Instructions', state: 'complete' },
+    {
+      label: 'System check',
+      state: checksPassed === null || checksPassed === undefined ? 'active' : 'complete',
+    },
+    ...(identityStep
+      ? ([
+          {
+            label: 'ID verification',
+            state: idCaptured ? 'complete' : current === 'identity' ? 'active' : '',
+          },
+          {
+            label: 'Live photograph',
+            state: faceCaptured ? 'complete' : current === 'identity' && idCaptured ? 'active' : '',
+          },
+        ] as { label: string; state: 'complete' | 'active' | '' }[])
+      : []),
+    { label: 'Declaration', state: declared ? 'complete' : current === 'ready' ? 'active' : '' },
+    {
+      label: 'Ready to begin',
+      state: declared && (!identityStep || faceCaptured) ? 'active' : '',
+    },
   ];
-  const currentIndex = steps.findIndex((step) => step.key === current);
 
+  /*
+    An INFORMATIONAL rail, not a wizard: it labels the panels that are already
+    on the page rather than hiding five of them behind a Continue button. Pass
+    14 established the distinction, and it matters more here than anywhere —
+    every one of these panels is something a candidate is entitled to read
+    before the timer starts, and a step that has to be clicked through is a step
+    somebody skips.
+  */
   return (
-    <ol className="stepper" aria-label="Before your exam">
-      {steps.map((step, index) => (
-        <li
-          key={step.key}
-          aria-current={index === currentIndex ? 'step' : undefined}
-          data-done={index < currentIndex ? 'true' : undefined}
-        >
-          {step.label}
-        </li>
-      ))}
-    </ol>
+    <div className="panel" aria-label="Before your exam">
+      <h3>Preparation checklist</h3>
+      <ol className="steps stepper spaced">
+        {steps.map((step, index) => (
+          <li
+            className={`step ${step.state}`.trim()}
+            key={step.label}
+            aria-current={step.state === 'active' ? 'step' : undefined}
+            data-done={step.state === 'complete' ? 'true' : undefined}
+          >
+            <span className="circle" aria-hidden="true">
+              {step.state === 'complete' ? <CheckIcon size={15} /> : index + 1}
+            </span>
+            {step.label}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -162,7 +211,7 @@ export function ZoomControl() {
         <button
           key={step.key}
           type="button"
-          className={step.className}
+          className={`icon-btn ${step.className}`}
           aria-pressed={zoom === step.key}
           title={step.title}
           onClick={() => apply(step.key)}
@@ -224,16 +273,32 @@ export function SaveChip({ status, pending }: { status: SaveStatus; pending: num
  */
 export const PALETTE_LEGEND: Record<
   PaletteState,
-  { label: string; className: string; glyph: string }
+  { label: string; className: string; cellClass: string; glyph: string }
 > = {
-  not_visited: { label: 'Not visited', className: 'pal-not-visited', glyph: '' },
-  not_answered: { label: 'Not answered', className: 'pal-not-answered', glyph: '✕' },
-  answered: { label: 'Answered', className: 'pal-answered', glyph: '✓' },
-  marked: { label: 'Marked for review', className: 'pal-marked', glyph: '⚑' },
+  not_visited: { label: 'Not visited', className: 'pal-not-visited', cellClass: '', glyph: '' },
+  not_answered: {
+    label: 'Not answered',
+    className: 'pal-not-answered',
+    cellClass: 'visited',
+    glyph: '✕',
+  },
+  answered: {
+    label: 'Answered',
+    className: 'pal-answered',
+    cellClass: 'answered',
+    glyph: '✓',
+  },
+  marked: {
+    label: 'Marked for review',
+    className: 'pal-marked',
+    cellClass: 'review',
+    glyph: '⚑',
+  },
   answered_marked: {
     label: 'Answered & marked',
     className: 'pal-answered-marked',
-    // The flag, like `marked`. The green ✓ badge is drawn by CSS on top of it.
+    // The reference's "review" ground; the green tick badge is drawn by CSS.
+    cellClass: 'review pal-answered-marked',
     glyph: '⚑',
   },
 };
@@ -244,6 +309,7 @@ export function Palette({
   position,
   reachable,
   onJump,
+  onReview,
 }: {
   states: PaletteState[];
   counts: Record<PaletteState, number>;
@@ -257,6 +323,8 @@ export function Palette({
    */
   reachable?: boolean[];
   onJump: (position: number) => void;
+  /** Opens the submission summary — the reference's "Review submission". */
+  onReview?: () => void;
 }) {
   /**
    * Pass 14. Whether the MOBILE bottom sheet is expanded.
@@ -291,10 +359,26 @@ export function Palette({
         </span>
       </button>
 
-      <div className="palette" id="palette-body">
-        <h2>Questions</h2>
+      <section className="panel palette" id="palette-body">
+        <div className="panel-head">
+          <h3>Question palette</h3>
+          <span className="small" data-testid="palette-count">
+            {answered} / {states.length}
+          </span>
+        </div>
 
-        <ol className="palette-grid">
+        <div
+          className="bar"
+          role="meter"
+          aria-valuenow={answered}
+          aria-valuemin={0}
+          aria-valuemax={states.length}
+          aria-label="Questions answered"
+        >
+          <div style={{ width: `${states.length ? (answered / states.length) * 100 : 0}%` }} />
+        </div>
+
+        <ol className="palette-grid q-grid spaced">
           {states.map((state, index) => {
             const number = index + 1;
             const legend = PALETTE_LEGEND[state];
@@ -308,7 +392,7 @@ export function Palette({
               <li key={number}>
                 <button
                   type="button"
-                  className={`palette-cell ${legend.className}${number === position ? ' is-current' : ''}${open ? '' : ' is-closed'}`}
+                  className={`qnum ${legend.cellClass}${number === position ? ' current is-current' : ''}${open ? '' : ' is-closed'}`}
                   aria-label={`Question ${number}, ${legend.label}${open ? '' : ', closed'}`}
                   aria-current={number === position ? 'true' : undefined}
                   disabled={!open && number !== position}
@@ -334,7 +418,7 @@ export function Palette({
           })}
         </ol>
 
-        <dl className="palette-legend">
+        <dl className="palette-legend legend">
           {(Object.keys(PALETTE_LEGEND) as PaletteState[]).map((state) => (
             <div key={state}>
               <dt>
@@ -352,7 +436,19 @@ export function Palette({
             </div>
           ))}
         </dl>
-      </div>
+
+        {onReview ? (
+          <button
+            className="btn outline"
+            type="button"
+            style={{ width: '100%' }}
+            onClick={onReview}
+            data-testid="palette-review"
+          >
+            Review submission
+          </button>
+        ) : null}
+      </section>
     </aside>
   );
 }
@@ -395,36 +491,61 @@ export function SummaryModal({
         aria-labelledby="summary-title"
         data-testid="summary-modal"
       >
-        <h2 id="summary-title">Submit your exam?</h2>
+        <div className="panel-head">
+          <h2 id="summary-title">Review your submission</h2>
+        </div>
 
-        <table className="summary-table">
-          <tbody>
-            <tr>
-              <th>Total questions</th>
-              <td data-testid="summary-total">{summary.total}</td>
-            </tr>
-            <tr>
-              <th>Answered</th>
-              <td data-testid="summary-answered">{summary.answered}</td>
-            </tr>
-            <tr>
-              <th>Not answered</th>
-              <td data-testid="summary-unanswered">{summary.unanswered}</td>
-            </tr>
-            <tr>
-              <th>Marked for review</th>
-              <td data-testid="summary-marked">{summary.marked}</td>
-            </tr>
-            <tr>
-              <th>Time left</th>
-              <td>{formatRemaining(remaining)}</td>
-            </tr>
-          </tbody>
-        </table>
+        {/* The reference's three tiles, over this attempt's real counts. */}
+        <div className="grid g3">
+          <div className="panel metric">
+            <div className="row between">
+              <span className="muted">Answered</span>
+              <span className="metric-icon green" aria-hidden="true">
+                <CheckIcon />
+              </span>
+            </div>
+            <div className="num" data-testid="summary-answered">
+              {summary.answered}
+            </div>
+            <small>Recorded responses</small>
+          </div>
 
-        <p className="muted">
-          Once submitted, your answers are final and cannot be changed.
-        </p>
+          <div className="panel metric">
+            <div className="row between">
+              <span className="muted">Unanswered</span>
+              <span className="metric-icon amber" aria-hidden="true">
+                <Icon name="file" />
+              </span>
+            </div>
+            <div className="num" data-testid="summary-unanswered">
+              {summary.unanswered}
+            </div>
+            <small>
+              of <span data-testid="summary-total">{summary.total}</span> questions
+            </small>
+          </div>
+
+          <div className="panel metric">
+            <div className="row between">
+              <span className="muted">Marked</span>
+              <span className="metric-icon purple" aria-hidden="true">
+                <Icon name="flag" />
+              </span>
+            </div>
+            <div className="num" data-testid="summary-marked">
+              {summary.marked}
+            </div>
+            <small>For review</small>
+          </div>
+        </div>
+
+        <div className="notice spaced">
+          <Icon name="clock" />
+          <div>
+            Time remaining: <b>{formatRemaining(remaining)}</b>. Once submitted, your answers are
+            final and cannot be changed.
+          </div>
+        </div>
 
         <div className="modal-footer">
           <button
@@ -484,68 +605,126 @@ export function Receipt({
     when = new Date(submittedAt).toISOString();
   }
 
+  const suspended = submitReason === 'integrity_suspended';
+
+  const headline = suspended
+    ? 'Submitted for review'
+    : submitReason === 'invigilator'
+      ? 'Submitted by an invigilator'
+      : auto
+        ? 'Time expired — submitted'
+        : 'Submitted';
+
   return (
-    <main className="shell" style={{ maxWidth: '36rem' }} data-testid="receipt">
+    <main className="exam-shell" data-testid="receipt">
       <ExamBrandBar />
 
-      <div className="topbar">
-        <h1>Exam submitted</h1>
+      <div className="content" style={{ maxWidth: '52rem' }}>
+        <div className="page-head">
+          <div>
+            <h1>Submission receipt</h1>
+            <p>Your attempt is finalised.</p>
+          </div>
+        </div>
+
+        {/* The one unambiguous thing on the screen: it is done, and it is safe. */}
+        <section className="panel" style={{ textAlign: 'center' }}>
+          <div
+            className={suspended ? 'receipt-seal receipt-seal-mark' : 'receipt-seal'}
+            role="status"
+          >
+            <Icon name={suspended ? 'alert' : 'check'} size={42} />
+          </div>
+
+          <h2>{headline}</h2>
+
+          <p className="spaced" data-testid="receipt-reason">
+            {suspended
+              ? 'This exam was suspended and submitted automatically because the exam rules were breached more times than this paper allows. Your answers up to that point have been saved and an invigilator will review it.'
+              : submitReason === 'invigilator'
+                ? 'An invigilator submitted this exam on your behalf.'
+                : auto
+                  ? 'Your time ran out, so the exam was submitted automatically. Everything you answered was saved.'
+                  : 'Your answers have been submitted successfully.'}
+          </p>
+
+          <div className="grid g3 spaced">
+            <div className="panel metric">
+              <div className="row between">
+                <span className="muted">Answered</span>
+                <span className="metric-icon green" aria-hidden="true">
+                  <CheckIcon />
+                </span>
+              </div>
+              <div className="num">{answered}</div>
+              <small>Of {total} questions</small>
+            </div>
+
+            <div className="panel metric">
+              <div className="row between">
+                <span className="muted">Submitted</span>
+                <span className="metric-icon" aria-hidden="true">
+                  <Icon name="clock" />
+                </span>
+              </div>
+              <div className="num" style={{ fontSize: '1.05rem' }} data-testid="receipt-time">
+                {when}
+              </div>
+              <small>{timezone}</small>
+            </div>
+
+            <div className="panel metric">
+              <div className="row between">
+                <span className="muted">Status</span>
+                <span
+                  className={suspended ? 'metric-icon red' : 'metric-icon green'}
+                  aria-hidden="true"
+                >
+                  <Icon name="shield" />
+                </span>
+              </div>
+              <div className="num" style={{ fontSize: '1.3rem' }}>
+                {suspended ? 'Under review' : 'Finalised'}
+              </div>
+              <small>This attempt is closed</small>
+            </div>
+          </div>
+
+          <div className="line" />
+
+          <div className="check-row">
+            <span>Submission reference</span>
+            <b>
+              <code data-testid="receipt-reference">{reference}</code>
+            </b>
+          </div>
+          <div className="check-row">
+            <span>Submission status</span>
+            <span className={suspended ? 'badge amber' : 'badge green'}>
+              {suspended ? 'Held for review' : 'Finalised'}
+            </span>
+          </div>
+
+          <p className="small spaced">
+            Keep the reference above. Results are released according to this exam&apos;s policy —
+            submitting does not publish a score.
+          </p>
+        </section>
+
+        {/* The score, when it is out. Held until then — see ReceiptResult. */}
+        <section className="panel spaced">
+          <ReceiptResult attemptId={attemptId} timezone={timezone} />
+        </section>
+
+        <div className="row spaced">
+          <Link className="btn primary" href="/student">
+            Return to my dashboard
+          </Link>
+          <Link className="btn outline" href="/student/results">
+            My results
+          </Link>
+        </div>
       </div>
-
-      {/* The one unambiguous thing on the screen: it is done, and it is safe. */}
-      <p className="receipt-seal" role="status">
-        <span className="receipt-seal-mark" aria-hidden="true">
-          ✓
-        </span>
-        Your answers have been submitted successfully.
-      </p>
-
-      <section className="panel">
-        <p style={{ fontSize: '1.1rem' }} data-testid="receipt-reason">
-          {submitReason === 'integrity_suspended'
-            ? 'This exam was suspended and submitted automatically because the exam rules were breached more times than this paper allows. Your answers up to that point have been saved.'
-            : submitReason === 'invigilator'
-              ? 'An invigilator submitted this exam on your behalf.'
-              : auto
-                ? 'Your time ran out, so the exam was submitted automatically.'
-                : 'Your exam has been submitted.'}
-        </p>
-
-        <table className="summary-table">
-          <tbody>
-            <tr>
-              <th>Reference</th>
-              <td>
-                <code data-testid="receipt-reference">{reference}</code>
-              </td>
-            </tr>
-            <tr>
-              <th>Submitted at</th>
-              <td data-testid="receipt-time">{when}</td>
-            </tr>
-            <tr>
-              <th>Questions answered</th>
-              <td>
-                {answered} of {total}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-
-        <p className="muted" style={{ marginBottom: 0 }}>
-          Keep the reference above. Results are released according to this exam&apos;s policy.
-        </p>
-      </section>
-
-      {/* The score, when it is out. Held until then — see ReceiptResult. */}
-      <section className="panel">
-        <ReceiptResult attemptId={attemptId} timezone={timezone} />
-      </section>
-
-      <p>
-        <Link href="/student">← My exams</Link> ·{' '}
-        <Link href="/student/results">My results</Link>
-      </p>
     </main>
   );
 }
