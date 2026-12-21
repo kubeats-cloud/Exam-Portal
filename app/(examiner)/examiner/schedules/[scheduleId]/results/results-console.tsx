@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { ScheduleResultsSummary } from '@/lib/contracts';
+import type { GradingProgress, ScheduleResultsSummary } from '@/lib/contracts';
 import type { AnalyticsResponse } from '@/lib/services/analytics';
 
 /**
@@ -21,6 +22,17 @@ import type { AnalyticsResponse } from '@/lib/services/analytics';
 interface Props {
   scheduleId: string;
   summary: ScheduleResultsSummary;
+  /**
+   * How much human marking is outstanding, or null when it cannot be read.
+   *
+   * Beside the release button on purpose: a release is one-way (the database
+   * refuses to clear one) and an attempt awaiting marking has no `results` row
+   * at all, so releasing early does not publish a wrong mark — it publishes a
+   * SHORTER COHORT, and the person pressing the button has to be able to see
+   * that before they do. Pass 8 wrote the endpoint for exactly this and nothing
+   * ever read it.
+   */
+  progress: GradingProgress | null;
   analytics: AnalyticsResponse | null;
   analyticsError: string | null;
 }
@@ -50,7 +62,13 @@ function Stat({
   );
 }
 
-export function ResultsConsole({ scheduleId, summary, analytics, analyticsError }: Props) {
+export function ResultsConsole({
+  scheduleId,
+  summary,
+  progress,
+  analytics,
+  analyticsError,
+}: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -133,6 +151,23 @@ export function ResultsConsole({ scheduleId, summary, analytics, analyticsError 
             {summary.attempts - summary.graded} attempt
             {summary.attempts - summary.graded === 1 ? '' : 's'} not graded yet. Only finalised
             attempts are marked; the worker picks up the rest automatically.
+          </p>
+        ) : null}
+
+        {progress && progress.attemptsAwaitingMarking > 0 ? (
+          <p className="alert" role="status" data-testid="marking-outstanding">
+            <strong>
+              {progress.attemptsAwaitingMarking} paper
+              {progress.attemptsAwaitingMarking === 1 ? '' : 's'} still need a person to mark them.
+            </strong>{' '}
+            {progress.pending} question{progress.pending === 1 ? '' : 's'} unmarked
+            {progress.inReview > 0 ? `, ${progress.inReview} being marked` : ''}
+            {progress.disputed > 0
+              ? `, ${progress.disputed} disputed and waiting for a senior marker`
+              : ''}
+            . Those attempts have no result at all yet, so releasing now publishes the rest of the
+            cohort and leaves them out — and a release cannot be undone.{' '}
+            <Link href="/examiner/grading">Open the marking queue</Link>
           </p>
         ) : null}
 

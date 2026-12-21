@@ -728,11 +728,37 @@ describeDb('Pass 8 · manual grading and answer artifacts', () => {
         expect(objects ?? []).toEqual([]);
       });
 
-      it('claims an item advisorily', async () => {
+      it('claims an item advisorily, and releasing gives it back', async () => {
         const graderId = (await grader.auth.getUser()).data.user!.id;
         const claimed = await claimGradingItem(grader, essayItemId, graderId, false);
         if ('error' in claimed) throw new Error(claimed.error);
         expect(claimed.claimed).toBe(true);
+
+        /*
+          The marking screen calls this on open and on leave (integration pass),
+          and the queue renders `in_review` as "being marked" — a state nothing
+          could reach while the endpoint had no caller. So the STATUS is part of
+          the contract now, not just the boolean.
+        */
+        const { data: held } = await grader
+          .from('grading_tasks')
+          .select('status, claimed_by')
+          .eq('attempt_item_id', essayItemId)
+          .maybeSingle();
+        expect(held?.status).toBe('in_review');
+        expect(held?.claimed_by).toBe(graderId);
+
+        const released = await claimGradingItem(grader, essayItemId, graderId, true);
+        if ('error' in released) throw new Error(released.error);
+        expect(released.claimed).toBe(false);
+
+        const { data: free } = await grader
+          .from('grading_tasks')
+          .select('claimed_by')
+          .eq('attempt_item_id', essayItemId)
+          .maybeSingle();
+        // Never a lock: a grader who closes their laptop must not strand an item.
+        expect(free?.claimed_by).toBeNull();
       });
 
       /**

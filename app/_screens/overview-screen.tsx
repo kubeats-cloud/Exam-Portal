@@ -20,6 +20,7 @@ import {
   StatusBadge,
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
+import { canOffer } from '@/app/_components/console-nav';
 import { CONSOLE_BASE, EDITOR_BASE, type ConsoleKind } from './console';
 
 /** Renders a UTC instant in the schedule's own zone. */
@@ -85,7 +86,17 @@ export async function OverviewScreen({
   const nowMs = Date.now();
   const supabase = await createClient();
 
-  const [{ data: org }, { data: schedules }, { data: banks }, audit] = await Promise.all([
+  /*
+    `questionCount` is the COUNT, not the rows.
+
+    This was `{ data: banks }` over a `head: true` query — which returns
+    `data: null` and puts the number in `count`, by design — so `banks?.length ??
+    0` was structurally 0 and the Faculty overview's "Question bank" tile read
+    zero on a bank holding thousands. The third tile in this pass found reading a
+    fabricated zero, and the same shape as the other two: a query whose shape and
+    whose reader disagreed, with no error anywhere because `?? 0` swallowed it.
+  */
+  const [{ data: org }, { data: schedules }, { count: questionCount }, audit] = await Promise.all([
     profile.org_id
       ? supabase
           .from('orgs')
@@ -119,9 +130,14 @@ export async function OverviewScreen({
         .limit(5000)
     : { data: [] };
 
+  /*
+    The manual-marking backlog. The primary key is `attempt_item_id`, not `id`
+    — asking for a column the table does not have made PostgREST refuse the
+    whole request, so this tile read 00 on a deployment with a queue in it.
+  */
   const { data: tasks } = await supabase
     .from('grading_tasks')
-    .select('id, status')
+    .select('attempt_item_id, status')
     .neq('status', 'graded')
     .limit(1000);
 
@@ -168,20 +184,29 @@ export async function OverviewScreen({
       workspaceName={org?.name ?? undefined}
       denied={denied}
       pageLabel={faculty ? 'Faculty overview' : 'Overview'}
+      /*
+        One screen serves a full examiner, a reviewer, a grader and an analyst,
+        and they do not have the same authority: `canOffer()` is the same
+        question the sidebar asks, asked by the page's own body. A menu trimmed
+        to two items beside a button that goes to a seventh screen is no better
+        than the untrimmed menu.
+      */
       actions={
-        <ButtonLink
-          href={`${base}/exams/new`}
-          variant="primary"
-          icon={(p) => <Icon {...p} name="plus" />}
-        >
-          Create examination
-        </ButtonLink>
+        canOffer(profile, `${base}/exams/new`) ? (
+          <ButtonLink
+            href={`${base}/exams/new`}
+            variant="primary"
+            icon={(p) => <Icon {...p} name="plus" />}
+          >
+            Create examination
+          </ButtonLink>
+        ) : undefined
       }
     >
       <StatRow>
         <StatCard
           label={faculty ? 'Question bank' : 'Scheduled sittings'}
-          value={faculty ? (banks?.length ?? 0) : sittings.length}
+          value={faculty ? (questionCount ?? 0) : sittings.length}
           caption={faculty ? 'Questions you can reach' : 'Recent and upcoming'}
           icon={(p) => <Icon {...p} name="book" />}
         />
@@ -243,7 +268,11 @@ export async function OverviewScreen({
       <div className="grid split spaced">
         <DataTable
           title="Upcoming examinations"
-          aside={<ActionLink href={`${base}/schedules`}>View all</ActionLink>}
+          aside={
+            canOffer(profile, `${base}/schedules`) ? (
+              <ActionLink href={`${base}/schedules`}>View all</ActionLink>
+            ) : undefined
+          }
           head={['Examination', 'Mode', 'Opens', 'Status']}
           empty="Nothing scheduled."
         >
@@ -275,9 +304,9 @@ export async function OverviewScreen({
           aside={
             kind === 'admin' ? (
               <ActionLink href="/admin/audit">Audit log</ActionLink>
-            ) : (
+            ) : canOffer(profile, `${EDITOR_BASE}/grading`) ? (
               <ActionLink href={`${EDITOR_BASE}/grading`}>Marking</ActionLink>
-            )
+            ) : undefined
           }
         >
           {auditRows.length === 0 ? (

@@ -14,6 +14,7 @@ import {
 import { Icon } from '@/app/_components/icons';
 import { initialsOf } from '@/app/_components/brand';
 import { consoleCrumb, type ConsoleKind } from './console';
+import { RoleGrantButton } from './role-grant';
 
 /**
  * Student management — the prototype's `students()`.
@@ -33,8 +34,10 @@ import { consoleCrumb, type ConsoleKind } from './console';
  * console is not a capability it should grow.
  *
  * What an administrator genuinely does here is CHECK: who is enrolled, which
- * cohort they are in, and whether their account is active. That is what this
- * screen shows.
+ * cohort they are in, and whether their account is active — and CHANGE what
+ * portal access each one holds, which is the explicit half of Pass 11's "an
+ * explicit admin action or a verified IdP group claim" and had no control at
+ * all until the integration pass. See `role-grant.tsx`.
  */
 export async function StudentsScreen({
   profile,
@@ -132,7 +135,7 @@ export async function StudentsScreen({
         <DataTable
           title="Candidate directory"
           search="Search name or cohort"
-          head={['Candidate', 'Roles', 'Cohorts', 'Status']}
+          head={['Candidate', 'Roles', 'Cohorts', 'Status', '']}
           empty="No profile is visible to you."
         >
           {rows.map((row) => {
@@ -170,6 +173,21 @@ export async function StudentsScreen({
                     {row.status}
                   </StatusBadge>
                 </td>
+                <td>
+                  {/*
+                    Only an administrator may change a grant, and the console
+                    this screen is shared with decides which one is rendering.
+                    `grant_user_role()` re-checks regardless — this is which
+                    button to OFFER, not who may press it.
+                  */}
+                  {kind === 'admin' ? (
+                    <RoleGrantButton
+                      userId={row.id}
+                      personName={row.full_name || 'this account'}
+                      held={held}
+                    />
+                  ) : null}
+                </td>
               </tr>
             );
           })}
@@ -179,9 +197,12 @@ export async function StudentsScreen({
       <div className="spaced">
         <InfoNote icon={(p) => <Icon {...p} name="lock" />}>
           Candidates are provisioned by the university directory or on first institutional
-          sign-in, never from this console — which is why there is no Add button here. A role is
-          granted in <code>user_roles</code> and every grant is audited; claim-based elevation can
-          never produce <code>super_admin</code> or a global scope, refused at four layers.
+          sign-in, never from this console — which is why there is no Add button here. What{' '}
+          <strong>Roles</strong> changes is an existing account&rsquo;s portal access: a grant in{' '}
+          <code>user_roles</code>, scoped to this organisation, with its reason, and audited in the
+          same transaction. Claim-based elevation through the identity provider can never produce{' '}
+          <code>super_admin</code> or a global scope, refused at four layers; those two come only
+          from an explicit act here.
         </InfoNote>
       </div>
     </AppShell>

@@ -370,18 +370,27 @@ describeDb('security posture · core table grants', () => {
   ];
 
   it('every core table carries exactly the grants its policies need', () => {
+    /*
+      FOUR COLUMNS, not one concatenated string.
+
+      `querySql` runs psql with `-F|` and splits every line on that separator,
+      so a single cell built as `'orgs|authenticated|select|' || …` arrives
+      already shredded: `row[0]` is `orgs`, `lastIndexOf('|')` is -1, and every
+      lookup below misses. The matrix then reported all 41 pairs as wrong —
+      including the ones it wanted FALSE — which is the shape of a lookup
+      failure rather than of a grant failure, and is how this was found. Let the
+      separator do the splitting it is there for.
+    */
     const probes = MATRIX.map(
       ([table, role, priv]) =>
-        `select '${table}|${role}|${priv}|' || ` +
-        `has_table_privilege('${role}', 'public.${table}', '${priv}')::text`,
+        `select '${table}' as t, '${role}' as r, '${priv}' as p, ` +
+        `has_table_privilege('${role}', 'public.${table}', '${priv}')::text as granted`,
     ).join(' union all ');
 
     const actual = new Map(
-      querySql(`${probes};`).map((row) => {
-        const cell = row[0] ?? '';
-        const at = cell.lastIndexOf('|');
-        return [cell.slice(0, at), cell.slice(at + 1) === 'true'] as const;
-      }),
+      querySql(`${probes};`).map(
+        (row) => [`${row[0]}|${row[1]}|${row[2]}`, row[3] === 'true'] as const,
+      ),
     );
 
     const wrong = MATRIX.filter(

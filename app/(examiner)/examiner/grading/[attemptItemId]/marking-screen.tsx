@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { CriterionAward, GradingItemView, RecordMarkResult } from '@/lib/contracts';
@@ -27,6 +27,20 @@ import type { CriterionAward, GradingItemView, RecordMarkResult } from '@/lib/co
  * "a second mark is needed", its value is not. Two independent marks are only
  * independent if the second marker cannot read the first. A senior marker
  * resolving a disagreement does see both, because that is the job.
+ *
+ * ## The claim
+ *
+ * Opening this screen announces "I have this one open" and leaving it gives the
+ * item back. Pass 8 built the endpoint, the column and the `in_review` status
+ * and nothing ever called it, so the queue's "being marked" badge was a state no
+ * row could reach and two markers working the same backlog had no way to see
+ * each other.
+ *
+ * ADVISORY, and that is load-bearing rather than a caveat: nothing checks the
+ * claim before accepting a mark, any marker may take over, and the release on
+ * unmount is best-effort. A grader who closes their laptop must not strand an
+ * item — which is why a failed claim is not shown as an error. It changes
+ * nothing about what this person may do.
  */
 export function MarkingScreen({ item }: { item: GradingItemView }) {
   const router = useRouter();
@@ -46,6 +60,30 @@ export function MarkingScreen({ item }: { item: GradingItemView }) {
 
   const reconciling = item.status === 'disputed';
   const usingRubric = item.rubric !== null;
+
+  /*
+    Somebody else had it open when the page was rendered. Shown, not enforced:
+    the point of an advisory claim is that a marker can decide for themselves
+    whether to go ahead. Read from the status the SERVER returned, before this
+    screen's own claim lands — `item` does not change under us.
+  */
+  const [takenOver] = useState(item.status === 'in_review' && !mine);
+
+  useEffect(() => {
+    const claim = (release: boolean) =>
+      fetch(`/api/v1/grading/items/${item.attemptItemId}/claim`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ release }),
+        // The release fires during unload, where an ordinary fetch is cancelled.
+        keepalive: release,
+      }).catch(() => undefined);
+
+    void claim(false);
+    return () => {
+      void claim(true);
+    };
+  }, [item.attemptItemId]);
 
   async function save() {
     setBusy(true);
@@ -131,6 +169,14 @@ export function MarkingScreen({ item }: { item: GradingItemView }) {
             </p>
           ) : null}
         </div>
+      ) : null}
+
+      {takenOver ? (
+        <p className="alert" role="status" data-testid="claimed-elsewhere">
+          Another marker had this item open when you arrived. You may still mark it — the claim is
+          advisory and nothing is locked — but check with them first if you can, so the paper does
+          not get two people&rsquo;s attention and another none.
+        </p>
       ) : null}
 
       {reconciling ? (

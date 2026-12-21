@@ -35,7 +35,20 @@ export type RouteGroup = z.infer<typeof RouteGroup>;
  */
 export const ROUTE_GROUP_ROLES = {
   admin: ['super_admin', 'org_admin'],
-  examiner: ['super_admin', 'org_admin', 'examiner', 'reviewer', 'grader'],
+  /**
+   * `analyst` is here from the integration pass, for exactly the reason
+   * `examiner` is in `invigilator` below: to match the authority the database
+   * already grants. `app.is_results_staff()` (migration 0007) admits an analyst
+   * to `results`, `grades` and `schedule_analytics`, and before this they had no
+   * route group at all — so the one role whose entire purpose is the results
+   * screen signed in and landed on `/no-access`. A role the database authorises
+   * and the router does not is the worst of both: the data is reachable by API
+   * and unreachable by a human.
+   *
+   * It widens no RLS policy. `navSectionsFor()` offers an analyst the overview
+   * and Results & analytics, and every row on both is still decided in Postgres.
+   */
+  examiner: ['super_admin', 'org_admin', 'examiner', 'reviewer', 'grader', 'analyst'],
   /**
    * `examiner` is here from Pass 5, to match the authority the database
    * actually grants: `app.can_invigilate_attempt()` admits the exam's examiner,

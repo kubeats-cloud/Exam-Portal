@@ -25,8 +25,8 @@ import { CONSOLE_BASE, EDITOR_BASE, consoleCrumb, type ConsoleKind } from './con
  * ## The tiles count banks, not question types
  *
  * The reference's four tiles are Total · Image questions · Handwritten ·
- * Descriptive, counted over its ten demo questions. This portal has ten question
- * TYPES and banks that can hold thousands, and counting every question's type on
+ * Descriptive, counted over its ten demo questions. This portal has eleven
+ * question TYPES and banks that can hold thousands, and counting every type on
  * a list page would be a full scan per render to fill four numbers. So the tiles
  * count what this screen is actually a list of — banks, questions, the ones
  * still in draft — and the per-type breakdown lives inside a bank, where the

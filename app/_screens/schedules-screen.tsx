@@ -15,6 +15,7 @@ import {
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
 import { CONSOLE_BASE, EDITOR_BASE, consoleCrumb, type ConsoleKind } from './console';
+import { ScheduleRowActions } from './schedule-actions';
 
 /** Renders a UTC instant in the schedule's own zone, which is the point of storing one. */
 function inZone(iso: string, timeZone: string): string {
@@ -159,12 +160,27 @@ export async function SchedulesScreen({
                   </StatusBadge>
                 </td>
                 <td>
-                  <ActionLink
-                    href={`${EDITOR_BASE}/schedules/${schedule.id}/results`}
-                    icon={(p) => <Icon {...p} name="chart" />}
-                  >
-                    Marks &amp; analytics
-                  </ActionLink>
+                  <span className="row wrap">
+                    <ActionLink
+                      href={`${EDITOR_BASE}/schedules/${schedule.id}/results`}
+                      icon={(p) => <Icon {...p} name="chart" />}
+                    >
+                      Marks &amp; analytics
+                    </ActionLink>
+                    {/*
+                      Moving or calling off a sitting — Pass 2's PATCH, which
+                      had no control at all until the integration pass.
+                    */}
+                    <ScheduleRowActions
+                      scheduleId={schedule.id}
+                      label={exam?.title ?? 'Sitting'}
+                      opensAt={schedule.opens_at}
+                      closesAt={schedule.closes_at}
+                      timezone={schedule.timezone}
+                      lateStartLimitSec={schedule.late_start_limit_sec}
+                      status={schedule.status}
+                    />
+                  </span>
                 </td>
               </tr>
             );

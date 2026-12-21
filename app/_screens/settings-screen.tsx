@@ -4,7 +4,9 @@ import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { Card, CardGrid, FactRow, InfoNote, StatusBadge, Stack } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
+import { claimElevationEnabled } from '@/lib/services/sso/providers';
 import { consoleCrumb, type ConsoleKind } from './console';
+import { SsoMappingsPanel, type MappingRow } from './sso-mappings';
 
 /**
  * System settings — the prototype's `settings()`.
@@ -49,16 +51,36 @@ export async function SettingsScreen({
         .maybeSingle()
     : { data: null };
 
-  const { data: providers } = await supabase
+  /*
+    The claim-elevation rules. `provider`, not `provider_slug` — the column is
+    `provider` (`oidc:<slug>`), and asking for a name the table does not have
+    made PostgREST refuse the whole request, so this screen reported "0
+    configured" on a deployment with rules in it. A fabricated zero is the worst
+    kind, because it looks like an answer.
+  */
+  const { data: mappings } = await supabase
     .from('sso_role_mappings')
-    .select('id, provider_slug, claim_value, role_key')
-    .limit(50);
+    .select('id, provider, claim, claim_value, role_key, scope_type')
+    .order('claim')
+    .order('claim_value')
+    .limit(100);
 
   /* The timezones in use, read from the sittings themselves rather than
      declared — a university that sits papers in two zones must not be told
      everything is in one. */
   const { data: schedules } = await supabase.from('schedules').select('timezone').limit(200);
   const zones = [...new Set((schedules ?? []).map((row) => row.timezone))];
+
+  const rows: MappingRow[] = (mappings ?? []).map((row) => ({
+    id: row.id,
+    provider: row.provider,
+    claim: row.claim,
+    claimValue: row.claim_value,
+    roleKey: row.role_key,
+    scopeType: row.scope_type,
+  }));
+
+  const claimElevation = claimElevationEnabled();
 
   return (
     <AppShell
@@ -84,7 +106,8 @@ export async function SettingsScreen({
           </FactRow>
           <FactRow label="Instants stored as">UTC, always</FactRow>
           <FactRow label="Claim-based role mappings">
-            {(providers ?? []).length} configured
+            {rows.length} configured
+            {claimElevation ? '' : ' · elevation switched off'}
           </FactRow>
 
           <div className="spaced">
@@ -137,13 +160,29 @@ export async function SettingsScreen({
             </div>
 
             <InfoNote icon={(p) => <Icon {...p} name="lock" />}>
-              Nothing on this screen is editable, deliberately. Deployment configuration is a
-              deploy; examination policy is a new published version. Both are auditable acts, and
-              a console switch would make neither.
+              Nothing in these two lists is editable here, deliberately. Deployment configuration
+              is a deploy; examination policy is a new published version. Both are auditable acts,
+              and a console switch would make neither. The one thing on this screen that IS
+              configuration rather than either — which directory group grants which role — is
+              below, because it is a table an administrator changes and every change is audited.
             </InfoNote>
           </Stack>
         </Card>
       </CardGrid>
+
+      {/*
+        Pass 11 built this table, its constraints, its function and its endpoint
+        and never gave it a screen. See `sso-mappings.tsx`.
+      */}
+      <div className="spaced">
+        <Card title="Single sign-on role provisioning">
+          <SsoMappingsPanel
+            orgId={profile.org_id}
+            mappings={rows}
+            elevationEnabled={claimElevation}
+          />
+        </Card>
+      </div>
     </AppShell>
   );
 }

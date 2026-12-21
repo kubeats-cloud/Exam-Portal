@@ -5,6 +5,7 @@ import { createClient } from '@/lib/db/server';
 import { Uuid } from '@/lib/contracts';
 import { scheduleResultsSummary } from '@/lib/services/results';
 import { readScheduleAnalytics } from '@/lib/services/analytics';
+import { loadGradingProgress } from '@/lib/services/grading';
 import { ResultsConsole } from './results-console';
 
 export const metadata = { title: 'Results' };
@@ -58,6 +59,18 @@ export default async function ScheduleResultsPage({
     );
   }
 
+  /*
+    How much marking is outstanding.
+
+    `GET /api/v1/grading/schedules/:id` has said in its own doc comment since
+    Pass 8 that it is "read by the results console before it offers a release,
+    so '12 papers are still being marked' is a sentence a staff member sees
+    rather than a silently smaller number of released results" — and the console
+    never read it. Released marks cannot be retracted, so the one screen with
+    the release button is the one place that sentence has to appear.
+  */
+  const progressOutcome = await loadGradingProgress(supabase, scheduleId);
+
   const offset = Number(typeof query.offset === 'string' ? query.offset : '0') || 0;
   const analyticsOutcome = await readScheduleAnalytics(supabase, scheduleId, {
     kind: 'all',
@@ -91,6 +104,7 @@ export default async function ScheduleResultsPage({
       <ResultsConsole
         scheduleId={scheduleId}
         summary={summaryOutcome.summary}
+        progress={'error' in progressOutcome ? null : progressOutcome.progress}
         analytics={'error' in analyticsOutcome ? null : analyticsOutcome.response}
         analyticsError={'error' in analyticsOutcome ? analyticsOutcome.error : null}
       />

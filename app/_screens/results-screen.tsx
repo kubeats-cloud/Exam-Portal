@@ -59,25 +59,34 @@ export async function ResultsScreen({
 }) {
   const supabase = await createClient();
 
-  const { data: schedules } = await supabase
-    .from('schedules')
-    .select(
-      `id, name, opens_at, closes_at, timezone, status,
-       exam_versions!schedules_exam_version_id_fkey (
-         version, exams!exam_versions_exam_id_fkey ( title )
-       )`,
-    )
-    .order('opens_at', { ascending: false })
-    .limit(50);
+  /*
+    `results` FIRST, and not filtered by the sittings list.
 
-  const scheduleIds = (schedules ?? []).map((schedule) => schedule.id);
-
-  const { data: results } = scheduleIds.length
-    ? await supabase
-        .from('results')
-        .select('attempt_id, schedule_id, total, max_total, released_at, graded_at')
-        .in('schedule_id', scheduleIds)
-    : { data: [] };
+    An `analyst` holds `app.is_results_staff()` but not `app.is_delivery_staff()`,
+    so `results_select_staff` returns their organisation's marks while
+    `schedules_select_staff` returns nothing at all. Deriving the result query
+    from the schedule ids therefore gave the one role whose whole job is this
+    screen an empty page — the figures were there and we were asking for them
+    inside an `if` that could not be true. Read the marks, then enrich them with
+    whatever sittings RLS is willing to name.
+  */
+  const [{ data: results }, { data: schedules }] = await Promise.all([
+    supabase
+      .from('results')
+      .select('attempt_id, schedule_id, total, max_total, released_at, graded_at')
+      .order('graded_at', { ascending: false })
+      .limit(5000),
+    supabase
+      .from('schedules')
+      .select(
+        `id, name, opens_at, closes_at, timezone, status,
+         exam_versions!schedules_exam_version_id_fkey (
+           version, exams!exam_versions_exam_id_fkey ( title )
+         )`,
+      )
+      .order('opens_at', { ascending: false })
+      .limit(50),
+  ]);
 
   const rows = results ?? [];
   const released = rows.filter((row) => row.released_at !== null);
@@ -188,11 +197,22 @@ export async function ResultsScreen({
         </Card>
       </div>
 
+      {(schedules ?? []).length === 0 && rows.length > 0 ? (
+        <div className="spaced">
+          <InfoNote icon={(p) => <Icon {...p} name="lock" />}>
+            The figures above cover every mark your organisation holds. Naming the individual
+            sittings behind them needs a delivery-staff role (examiner, invigilator, reviewer or
+            administrator), which the analyst role deliberately does not carry — so the breakdown
+            below is empty while the totals are not.
+          </InfoNote>
+        </div>
+      ) : null}
+
       <div className="spaced">
         <DataTable
           title="Sittings"
           head={['Examination', 'Window', 'Graded', 'Released', 'Average', '']}
-          empty="Nothing scheduled yet."
+          empty="No sitting is visible to you."
         >
           {(schedules ?? []).map((schedule) => {
             const entry = bySchedule.get(schedule.id);

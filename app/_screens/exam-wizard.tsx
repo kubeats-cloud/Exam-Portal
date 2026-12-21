@@ -119,6 +119,8 @@ export function ExamWizard({
   const [declineAlternative, setDeclineAlternative] = useState(
     'Report to the examination hall and complete the check with an invigilator in person.',
   );
+  /* 5 — Safe Exam Browser. Policy only; the keys live on the exam's own page. */
+  const [requireSeb, setRequireSeb] = useState(false);
 
   /* 7 — results and release */
   const [releasePolicy, setReleasePolicy] = useState<'immediate' | 'after_close' | 'manual'>(
@@ -173,6 +175,21 @@ export function ExamWizard({
               max_warnings: maxWarnings,
               on_exceed: 'suspend_and_submit',
             },
+            ...(requireSeb
+              ? {
+                  seb: {
+                    require_seb: true,
+                    /*
+                      Both key kinds accepted. A centre that has only a Browser
+                      Exam Key still gets in; the gate recomputes whichever hash
+                      the request carries. `allow_js_api` is the WKWebView
+                      substitute SEB on macOS uses instead of the header.
+                    */
+                    accept_keys: ['config_key', 'browser_exam_key'],
+                    allow_js_api: true,
+                  },
+                }
+              : {}),
             ...(identityCheck || liveSnapshots
               ? {
                   proctoring: {
@@ -598,6 +615,42 @@ export function ExamWizard({
                 />
               </CheckRow>
 
+              {/*
+                Pass 11's lockdown. The POLICY is frozen with the version, which
+                is why it is decided here and not in the builder — a published
+                paper's lockdown must not change under the candidates sitting it
+                — while the KEYS are entered on the examination's own page and
+                stay rotatable, because a Browser Exam Key changes when the lab
+                upgrades SEB. Before the integration pass there was no control
+                for either half, so `require_seb` could never be true and the
+                whole feature was unreachable.
+              */}
+              <CheckRow>
+                <div>
+                  <b>Require Safe Exam Browser</b>
+                  <p className="small">
+                    Every request is verified against the centre&rsquo;s keys, and a browser that
+                    cannot produce them is refused. Enter the keys on the examination&rsquo;s page
+                    after it is created, or nobody will be able to sit it.
+                  </p>
+                </div>
+                <Toggle
+                  on={requireSeb}
+                  label="Require Safe Exam Browser"
+                  data-testid="w-require-seb"
+                  onClick={() => setRequireSeb((on) => !on)}
+                />
+              </CheckRow>
+
+              {requireSeb ? (
+                <InfoNote icon={(p) => <Icon {...p} name="shield" />}>
+                  A Config Key can be recomputed from the <code>.seb</code> file it came from, so
+                  this raises the cost of cheating and does not make the browser trustworthy.
+                  Supervised invigilation is still what the paper depends on. The lockdown also
+                  cannot run on a phone, which is why the photograph hand-off stays outside it.
+                </InfoNote>
+              ) : null}
+
               {identityCheck || liveSnapshots ? (
                 <>
                   <FormGrid>
@@ -783,6 +836,11 @@ export function ExamWizard({
                 {[identityCheck ? 'identity check' : null, liveSnapshots ? 'stills' : null]
                   .filter(Boolean)
                   .join(' and ') || 'none'}
+              </FactRow>
+              <FactRow label="Lockdown">
+                {requireSeb
+                  ? 'Safe Exam Browser required — enter the centre’s keys next'
+                  : 'Any browser'}
               </FactRow>
               <FactRow label="Release">{releasePolicy.replace(/_/gu, ' ')}</FactRow>
               <FactRow label="Eligible cohort">

@@ -47,6 +47,16 @@ const DEMO_USERS = [
    */
   { key: 'grader', local: 'grader', name: 'Gita Grader', group: 'examiner' },
   { key: 'invigilator', local: 'invigilator', name: 'Imran Invigilator', group: 'invigilator' },
+  /**
+   * Integration pass. The `analyst` role has been in `public.roles` since Pass 0
+   * and in `app.is_results_staff()` since Pass 4, and had NO route group until
+   * now — so it signed in and landed on `/no-access`. "Every role has a usable
+   * UI" is only testable with a session holding that role and nothing else: an
+   * administrator's session reaches the same screen for a different reason and
+   * would pass even with the analyst locked out entirely. Same reasoning that
+   * gave Pass 8 a grader account and Pass 9 a second candidate.
+   */
+  { key: 'analyst', local: 'analyst', name: 'Anil Analyst', group: 'examiner' },
   { key: 'student', local: 'student', name: 'Sita Student', group: 'student' },
   /**
    * Pass 9. A SECOND candidate.

@@ -1,4 +1,9 @@
-import { ROUTE_GROUP_HOME, type RouteGroup, type SessionProfile } from '@/lib/contracts';
+import {
+  ROUTE_GROUP_HOME,
+  type RoleKey,
+  type RouteGroup,
+  type SessionProfile,
+} from '@/lib/contracts';
 import { allowedGroups, heldRoles } from '@/lib/auth/roles';
 import type { IconName } from './icons';
 
@@ -146,39 +151,134 @@ const GROUP_LABEL: Record<RouteGroup, string> = {
 };
 
 /**
+ * The Faculty menu as it is offered to a role that holds only part of it.
+ *
+ * ## Why three roles share one route group and not one menu
+ *
+ * `ROUTE_GROUP_ROLES.examiner` admits five roles besides the administrators,
+ * and they do NOT have the same authority once inside:
+ *
+ *   * `grader` — `app.can_grade_schedule()` and nothing else. No bank (Pass 1's
+ *     `app.can_access_bank()` is owner-or-org-admin), no exam, no schedule.
+ *   * `reviewer` — org-wide READ from the Pass 2 carry-over fix, and no
+ *     authoring and no marking: `app.can_record_mark()` excludes the role for
+ *     the same reason Pass 5 separated invigilating from reviewing.
+ *   * `analyst` — `app.is_results_staff()` only: results, grades, analytics.
+ *
+ * So each gets the subset of the menu whose destinations its own role can
+ * actually use. This remains navigation and not authorisation — `requireGroup()`
+ * and RLS decide, and over-offering a link only ever ends at the refusal it
+ * always did — but a menu of seven items where six answer 403 is a menu that
+ * teaches people the portal is broken.
+ *
+ * The order is preserved from `EXAMINER`, so an administrator and a reviewer
+ * read the same list in the same order, one of them shorter.
+ */
+const FACULTY_SUBSET: Partial<Record<RoleKey, { label: string; hrefs: readonly string[] }>> = {
+  grader: {
+    label: 'Grader',
+    hrefs: ['/examiner', '/examiner/grading'],
+  },
+  reviewer: {
+    label: 'Reviewer',
+    hrefs: [
+      '/examiner',
+      '/examiner/banks',
+      '/examiner/results',
+      '/examiner/exams',
+      '/examiner/schedules',
+    ],
+  },
+  analyst: {
+    label: 'Analyst',
+    hrefs: ['/examiner', '/examiner/results'],
+  },
+};
+
+/** Roles that hold the whole Faculty menu. */
+const FULL_FACULTY: readonly RoleKey[] = ['super_admin', 'org_admin', 'examiner'];
+
+/** The subsets this user's partial roles add up to; empty for a full holder. */
+function facultySubsets(
+  profile: Pick<SessionProfile, 'roles'>,
+): Array<{ label: string; hrefs: readonly string[] }> {
+  const roles = new Set(heldRoles(profile));
+  if (FULL_FACULTY.some((role) => roles.has(role))) return [];
+
+  return (Object.keys(FACULTY_SUBSET) as RoleKey[])
+    .filter((role) => roles.has(role))
+    .map((role) => FACULTY_SUBSET[role]!);
+}
+
+/**
+ * May this user be OFFERED a link to `href`?
+ *
+ * The same question the sidebar answers, asked by a screen's own body — because
+ * a menu trimmed to two items beside a page whose buttons go to the other six is
+ * no better than the untrimmed menu. The Faculty overview is the case: it is one
+ * component serving a full examiner and a grader alike, and its "Create
+ * examination" button and its "Marking" link are promises a partial role cannot
+ * keep.
+ *
+ * Permissive by default: a route no subset mentions (the invigilator console,
+ * the student portal, an export) is offered, because this trims the one menu
+ * whose roles are known to differ and is not a second authorisation layer.
+ * `requireGroup()` and RLS are still the answer to "may they".
+ */
+export function canOffer(profile: Pick<SessionProfile, 'roles'>, href: string): boolean {
+  const subsets = facultySubsets(profile);
+  if (subsets.length === 0) return true;
+  if (!href.startsWith('/examiner')) return true;
+
+  const allowed = new Set(subsets.flatMap((subset) => subset.hrefs));
+  /*
+    A deep link is offered when its SECTION is: `/examiner/grading/<id>` is the
+    marking screen a grader is sent to from the queue they are allowed.
+
+    `/examiner` itself is exact-only, and that is the whole correctness of this
+    function. Every subset contains the console's own home, so treating it as a
+    prefix like the rest made every `/examiner/*` route allowed for every role —
+    which is the Pass-14 `exact: true` distinction, and it was wrong here until
+    the tests below asked.
+  */
+  return [...allowed].some((base) =>
+    base === ROUTE_GROUP_HOME.examiner
+      ? href === base
+      : href === base || href.startsWith(`${base}/`),
+  );
+}
+
+/**
  * The sections this user's roles reach, most privileged first.
  *
- * A `grader` is an interesting case: the group's roles admit them to
- * `(examiner)`, but the only thing in there they can actually use is the
- * marking queue — so they are given that, and not a question bank that would
- * answer 403. This is the same "a console an authorised role cannot open is a
- * worse bug than one it can" judgement `ROUTE_GROUP_ROLES` records, read from
- * the other end.
+ * Where somebody holds two partial roles — a grader who is also an analyst —
+ * they get the UNION of the two subsets, because each half is a thing they can
+ * genuinely do.
  */
 export function navSectionsFor(profile: Pick<SessionProfile, 'roles'>): NavSection[] {
-  const roles = new Set(heldRoles(profile));
-  const onlyGrader =
-    roles.has('grader') &&
-    !roles.has('examiner') &&
-    !roles.has('org_admin') &&
-    !roles.has('super_admin');
+  const subsets = facultySubsets(profile);
 
   return allowedGroups(profile).map((group) => {
-    const items =
-      group === 'examiner' && onlyGrader
-        ? EXAMINER.filter(
-            (item) => item.href === '/examiner' || item.href === '/examiner/grading',
-          )
-        : BY_GROUP[group];
+    if (group !== 'examiner' || subsets.length === 0) {
+      return {
+        label: GROUP_LABEL[group],
+        railLabel: `${GROUP_LABEL[group]} workspace`,
+        group,
+        href: ROUTE_GROUP_HOME[group],
+        items: BY_GROUP[group],
+      };
+    }
 
-    const label = group === 'examiner' && onlyGrader ? 'Grader' : GROUP_LABEL[group];
+    const allowed = new Set(subsets.flatMap((subset) => subset.hrefs));
+    const label =
+      subsets.length === 1 ? subsets[0]!.label : GROUP_LABEL.examiner;
 
     return {
       label,
       railLabel: `${label} workspace`,
       group,
       href: ROUTE_GROUP_HOME[group],
-      items,
+      items: EXAMINER.filter((item) => allowed.has(item.href)),
     };
   });
 }

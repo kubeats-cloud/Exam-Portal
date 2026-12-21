@@ -4,7 +4,10 @@ import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { Uuid } from '@/lib/contracts';
 import { validateDraft } from '@/lib/services/exams';
+import { sebConfigStatus } from '@/lib/services/seb';
 import { ExamBuilder } from './exam-builder';
+import { AccommodationsPanel } from './accommodations-panel';
+import { SebPanel } from './seb-panel';
 
 export const metadata = { title: 'Exam builder' };
 export const dynamic = 'force-dynamic';
@@ -55,6 +58,53 @@ export default async function ExamPage({ params }: { params: Promise<{ examId: s
 
   // Live publish verdict, straight from lib/engine.
   const validation = current && !current.published_at ? await validateDraft(supabase, current.id) : null;
+
+  /*
+    The candidates a provision can be granted to. Read on the SERVER under this
+    examiner's own permissions, so the picker can only ever offer somebody RLS
+    already returned — and `accommodations`' own policy refuses the rest.
+  */
+  const { data: candidateRoles } = await supabase
+    .from('user_roles')
+    .select('user_id')
+    .eq('role_key', 'student');
+
+  const candidateIds = [...new Set((candidateRoles ?? []).map((row) => row.user_id))];
+
+  const { data: candidateProfiles } = candidateIds.length
+    ? await supabase
+        .from('profiles')
+        .select('id, full_name')
+        .in('id', candidateIds)
+        .order('full_name')
+        .limit(500)
+    : { data: [] };
+
+  const candidates = (candidateProfiles ?? []).map((row) => ({
+    id: row.id,
+    name: row.full_name || row.id.slice(0, 8),
+  }));
+
+  const nameOf = (id: string) =>
+    candidates.find((candidate) => candidate.id === id)?.name ?? id.slice(0, 8);
+
+  /* The provisions already in force. RLS on `accommodations` decides the rows. */
+  const { data: accommodations } = await supabase
+    .from('accommodations')
+    .select('id, user_id, time_multiplier, note')
+    .eq('exam_id', examId)
+    .order('created_at');
+
+  /* Does this version's frozen policy require Safe Exam Browser? */
+  const sebSettings = (current?.settings_jsonb as { seb?: { require_seb?: boolean } } | null)?.seb;
+  const requireSeb = sebSettings?.require_seb === true;
+
+  /*
+    The SEB status. `sebConfigStatus()` IS the authorisation — it asks
+    `get_exam_seb_status()` as the caller — and it carries no key, by
+    construction.
+  */
+  const seb = current ? await sebConfigStatus(supabase, current.id) : null;
 
   return (
     <AppShell
@@ -116,6 +166,34 @@ export default async function ExamPage({ params }: { params: Promise<{ examId: s
       ) : (
         <p className="alert">This exam has no version yet.</p>
       )}
+
+      {/*
+        Two Pass-2/Pass-11 features that had no console surface at all until the
+        integration pass. Both sit OUTSIDE the builder's frozen/draft split on
+        purpose: a provision belongs to the exam rather than to a version, and a
+        Browser Exam Key must be rotatable after publication or a lab upgrade
+        would force a re-publish.
+      */}
+      <AccommodationsPanel
+        examId={exam.id}
+        candidates={candidates}
+        rows={(accommodations ?? []).map((row) => ({
+          id: row.id,
+          userId: row.user_id,
+          userName: nameOf(row.user_id),
+          timeMultiplier: Number(row.time_multiplier),
+          note: row.note ?? '',
+        }))}
+      />
+
+      {current ? (
+        <SebPanel
+          versionId={current.id}
+          requireSeb={requireSeb}
+          initialStatus={seb && !('error' in seb) ? seb.status : null}
+          loadError={seb && 'error' in seb ? seb.error : null}
+        />
+      ) : null}
 
       {versions && versions.length > 1 ? (
         <section className="panel">

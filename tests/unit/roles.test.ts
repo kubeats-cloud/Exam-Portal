@@ -1,5 +1,8 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { RoleGrant, SessionProfile } from '@/lib/contracts';
+import { RoleKey, type RoleGrant, type SessionProfile } from '@/lib/contracts';
+import { canOffer, navSectionsFor } from '@/app/_components/console-nav';
 import {
   allowedGroups,
   canEnter,
@@ -116,4 +119,146 @@ describe('groupForPath', () => {
       expect(groupForPath(path)).toBeNull();
     },
   );
+});
+
+/**
+ * Role parity (integration pass).
+ *
+ * `analyst` held no route group for eleven passes: `is_results_staff()` in
+ * migration 0007 gave the role `results`, `grades` and `schedule_analytics`, and
+ * `allowedGroups()` returned `[]` — so the one role whose entire purpose is the
+ * results screen signed in and was redirected to `/no-access`, with nothing on
+ * the page to explain why. A role the database authorises and the router does
+ * not is the worst of the two halves to get wrong: the data is reachable by API
+ * and unreachable by a human.
+ *
+ * So this is the guard that makes "every role has a usable UI" mechanical. It
+ * asserts over `RoleKey.options` rather than a list written here, which is the
+ * point — a role added to the enum next year fails this test on the day it is
+ * added rather than being discovered by whoever is given it.
+ */
+describe('role parity', () => {
+  it('gives every seeded role at least one console to land in', () => {
+    const homeless = RoleKey.options.filter(
+      (role) => allowedGroups(profile(orgRole(role))).length === 0,
+    );
+    expect(homeless, 'a role with no route group lands on /no-access').toEqual([]);
+  });
+
+  it('sends the three read-only staff roles into the Faculty console', () => {
+    for (const role of ['reviewer', 'grader', 'analyst'] as const) {
+      expect(homeFor(profile(orgRole(role))), role).toBe('/examiner');
+    }
+  });
+});
+
+/**
+ * The menu each partial role is offered.
+ *
+ * Navigation, not authorisation — `requireGroup()` and RLS decide, and
+ * over-offering only ever ends at the refusal it always did. But a menu of
+ * seven items where six answer 403 teaches people the portal is broken, so each
+ * subset is pinned to the destinations that role's own database predicates can
+ * actually reach.
+ */
+describe('console navigation per role', () => {
+  const hrefs = (...roles: RoleGrant['role_key'][]) =>
+    navSectionsFor(profile(...roles.map(orgRole)))
+      .flatMap((section) => section.items)
+      .map((item) => item.href);
+
+  it('offers a grader the overview and the marking queue only', () => {
+    expect(hrefs('grader')).toEqual(['/examiner', '/examiner/grading']);
+  });
+
+  it('offers an analyst the overview and results only', () => {
+    expect(hrefs('analyst')).toEqual(['/examiner', '/examiner/results']);
+  });
+
+  it('offers a reviewer reading and no authoring or marking', () => {
+    const reviewer = hrefs('reviewer');
+    expect(reviewer).toContain('/examiner/exams');
+    expect(reviewer).toContain('/examiner/results');
+    expect(reviewer).not.toContain('/examiner/exams/new');
+    expect(reviewer).not.toContain('/examiner/import');
+    expect(reviewer).not.toContain('/examiner/grading');
+  });
+
+  it('gives two partial roles the union of their subsets', () => {
+    const both = hrefs('grader', 'analyst');
+    expect(both).toContain('/examiner/grading');
+    expect(both).toContain('/examiner/results');
+    expect(both).not.toContain('/examiner/import');
+  });
+
+  it('leaves the full Faculty menu alone for an examiner', () => {
+    expect(hrefs('examiner', 'grader')).toContain('/examiner/import');
+  });
+
+  it('names the workspace after the single partial role it is for', () => {
+    expect(navSectionsFor(profile(orgRole('analyst')))[0]?.label).toBe('Analyst');
+    expect(navSectionsFor(profile(orgRole('grader')))[0]?.label).toBe('Grader');
+    expect(navSectionsFor(profile(orgRole('examiner')))[0]?.label).toBe('Examiner');
+  });
+
+  it('never offers a nav item whose route does not exist', () => {
+    /*
+      A nav item is a promise that there is something at the other end of it.
+      Checked against the filesystem rather than a list, so a renamed route
+      fails here instead of 404ing for whoever clicks it.
+    */
+    const every = RoleKey.options.flatMap((role) => hrefs(role));
+    for (const href of new Set(every)) {
+      const segments = href.replace(/^\//u, '').split('/');
+      const group = `(${segments[0]})`;
+      const dir = path.join('app', group, ...segments);
+      expect(
+        existsSync(path.join(dir, 'page.tsx')),
+        `${href} has no app/${group}/${segments.join('/')}/page.tsx`,
+      ).toBe(true);
+    }
+  });
+});
+
+/**
+ * `canOffer()` — the same trimming, applied inside a screen's body.
+ *
+ * The Faculty overview is one component for a full examiner, a reviewer, a
+ * grader and an analyst, and its "Create examination" button and its "Marking"
+ * link are promises three of those four cannot keep. The live check that found
+ * this: an analyst's `/examiner` page carried a correct two-item sidebar and
+ * three links into screens the role has no predicate for.
+ */
+describe('canOffer', () => {
+  it('offers a full examiner everything', () => {
+    const examiner = profile(orgRole('examiner'));
+    expect(canOffer(examiner, '/examiner/exams/new')).toBe(true);
+    expect(canOffer(examiner, '/examiner/grading')).toBe(true);
+  });
+
+  it('withholds authoring and marking from an analyst', () => {
+    const analyst = profile(orgRole('analyst'));
+    expect(canOffer(analyst, '/examiner/results')).toBe(true);
+    expect(canOffer(analyst, '/examiner/exams/new')).toBe(false);
+    expect(canOffer(analyst, '/examiner/grading')).toBe(false);
+    expect(canOffer(analyst, '/examiner/schedules')).toBe(false);
+  });
+
+  it('offers a grader the deep marking screen under the queue it allows', () => {
+    const grader = profile(orgRole('grader'));
+    expect(canOffer(grader, '/examiner/grading')).toBe(true);
+    expect(canOffer(grader, '/examiner/grading/abc-123')).toBe(true);
+    expect(canOffer(grader, '/examiner/banks')).toBe(false);
+  });
+
+  it('stays out of the way outside the Faculty console', () => {
+    /* It trims the one menu whose roles differ. It is not a second guard. */
+    const analyst = profile(orgRole('analyst'));
+    expect(canOffer(analyst, '/admin/audit')).toBe(true);
+    expect(canOffer(analyst, '/invigilator')).toBe(true);
+  });
+
+  it('does not match a sibling route by prefix', () => {
+    expect(canOffer(profile(orgRole('grader')), '/examiner/grading-reports')).toBe(false);
+  });
 });
