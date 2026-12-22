@@ -809,14 +809,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"full_name": string,"id": string,"org_id": string | null,"status": string,"updated_at": string
+                    "created_at": string,"full_name": string,"id": string,"org_id": string | null,"phone": string,"status": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"full_name"?: string,"id": string,"org_id"?: string | null,"status"?: string,"updated_at"?: string
+                    "created_at"?: string,"full_name"?: string,"id": string,"org_id"?: string | null,"phone"?: string,"status"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"full_name"?: string,"id"?: string,"org_id"?: string | null,"status"?: string,"updated_at"?: string
+                    "created_at"?: string,"full_name"?: string,"id"?: string,"org_id"?: string | null,"phone"?: string,"status"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1291,6 +1291,14 @@ isOneToOne: false
 "cancel_import_draft":
 { Args: { "p_draft_id": string }; Returns: Json
                            },
+"candidate_emails_in_use":
+{ Args: { "p_emails": (string)[] }; Returns: {
+              "email": string
+            }[]
+                           },
+"candidate_provisioning_scope":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "capture_storage_key":
 { Args: { "p_capture_id": string }; Returns: Json
                            },
@@ -1452,6 +1460,9 @@ isOneToOne: false
 { Args: { "p_limit"?: number }; Returns: {
               "attempt_id": string,"released_at": string,"schedule_id": string,"user_id": string
             }[]
+                           },
+"provision_candidate":
+{ Args: { "p_email": string,"p_full_name"?: string,"p_phone"?: string,"p_user_id": string }; Returns: Json
                            },
 "provision_sso_identity":
 { Args: { "p_claims"?: Json,"p_email"?: string,"p_grants"?: Json,"p_org_id"?: string,"p_provider": string,"p_subject": string,"p_user_id": string }; Returns: Json

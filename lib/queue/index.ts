@@ -340,6 +340,33 @@ export async function enqueueResultEmail(
 }
 
 /**
+ * Welcome a provisioned candidate (parity backlog §E #1).
+ *
+ * The job carries a USER ID and nothing else — no address, no name and above
+ * all no password. Redis holds a completed job's payload for days
+ * (`removeOnComplete`), and a plaintext credential sitting in a queue nobody
+ * thinks of as storage is exactly the kind of thing that is found later; the
+ * worker reads the address it needs and mints a single-use set-password link
+ * of its own at send time.
+ *
+ * The job id deduplicates: enrolling the same candidate twice in quick
+ * succession — a double-clicked button, a retried request — queues one message.
+ * BullMQ's `add` with an existing id is a NO-OP rather than a reschedule
+ * (Pass 4), which is the wrong behaviour for a delayed job whose timing can
+ * change and exactly the right one here.
+ */
+export async function enqueueCandidateWelcome(target: {
+  userId: string;
+}): Promise<EnqueueResult> {
+  return enqueue(QUEUE['candidate.welcome'], 'welcome', target, {
+    jobId: `candidate-welcome-${target.userId}`,
+    attempts: 3,
+    backoff: { type: 'exponential', delay: 15_000 },
+    removeOnComplete: { age: 7 * 24 * 3600 },
+  });
+}
+
+/**
  * Recompute a schedule's cached analytics.
  *
  * Deduplicated on the schedule and deliberately delayed a little: a release

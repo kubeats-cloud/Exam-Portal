@@ -26,6 +26,58 @@ const page = (...text: string[]): SourceLine[] =>
 const structure = (lines: SourceLine[], extra: Partial<Parameters<typeof structureQuestions>[0]> = {}) =>
   structureQuestions({ lines, ...extra });
 
+/**
+ * Tight typesetting — the shape a real PDF arrives in.
+ *
+ * A PDF does not store spaces: a space is a horizontal GAP that
+ * `linesFromItems()` reconstructs from a threshold. A paper numbered tightly
+ * therefore comes back as "1.What is …", which the original patterns matched
+ * not at all — and that is how a tester's real question paper produced zero
+ * questions. The space is now optional, but only before a LETTER, so a
+ * measurement keeps being prose.
+ */
+describe('structureQuestions — a space the typesetter did not leave', () => {
+  it('reads a question whose number touches its stem', () => {
+    const { rows } = structure(
+      page('1.What is the capital of India?', '(A)Delhi', '(B)Mumbai', 'Answer: A'),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.stem).toBe('What is the capital of India?');
+    expect(rows[0]?.options).toEqual(['Delhi', 'Mumbai']);
+    expect(rows[0]?.correct).toBe('A');
+  });
+
+  it('reads the spaced form identically', () => {
+    const tight = structure(page('2.Name a noble gas.', '(A)Neon', '(B)Oxygen'));
+    const spaced = structure(page('2. Name a noble gas.', '(A) Neon', '(B) Oxygen'));
+    expect(tight.rows[0]?.stem).toBe(spaced.rows[0]?.stem);
+    expect(tight.rows[0]?.options).toEqual(spaced.rows[0]?.options);
+  });
+
+  /**
+   * The refusal the original pattern was written for, kept.
+   *
+   * "12.5 kg" must not become question 12 with the stem "5 kg" — a wrong
+   * question is worse than a missing one, which is the rule this whole module
+   * is built around. A decimal point is always followed by a digit; a question
+   * stem never is.
+   */
+  it('does not read a decimal number as a question', () => {
+    const { rows } = structure(
+      page('1. How much sodium is used?', '(A) 12.5 kg of sodium', '(B) 2.4 kg of sodium'),
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.options).toEqual(['12.5 kg of sodium', '2.4 kg of sodium']);
+  });
+
+  it('does not read a numbered sub-clause in prose as an option', () => {
+    const { rows } = structure(page('1. Consider the ratio.', 'B.2.3 of the standard applies.'));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.options).toEqual([]);
+    expect(rows[0]?.stem).toContain('B.2.3 of the standard applies.');
+  });
+});
+
 describe('linesFromItems — rebuilding visual lines', () => {
   const item = (str: string, x: number, y: number, width = str.length * 5): TextItem => ({
     str,

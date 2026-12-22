@@ -264,14 +264,15 @@ profile), instead of saying only that it is empty.
 
 Each would need real backend work. None was built in **this** pass.
 
-**#2 and #10 have since been built** — see
-`docs/PARITY-BACKLOG-VERIFICATION.md`. Their rows below are kept as written,
+**#1, #2 and #10 have since been built** — see
+`docs/PARITY-BACKLOG-VERIFICATION.md` for #2 and #10 and
+`docs/CANDIDATE-PROVISIONING.md` for #1. Their rows below are kept as written,
 with the outcome recorded beside each, because what they SAID was needed is the
 record of why they were on this list.
 
 | # | Feature | What it would do | Backend it would need |
 | --- | --- | --- | --- |
-| 1 | **Candidate provisioning from the console** | Create a candidate account and enrol them, without the directory | Auth admin API behind an audited org-admin RPC; an invite/first-password flow; a duplicate-identity policy. Deliberately refused so far — inventing accounts from an examination console is not a capability it should grow. |
+| 1 | ~~**Candidate provisioning from the console**~~ **BUILT** | Create a candidate account and enrol them, without the directory | Auth admin API behind an audited org-admin RPC; an invite/first-password flow; a duplicate-identity policy. Deliberately refused so far — inventing accounts from an examination console is not a capability it should grow. → Built for the case the refusal did not cover: an **external** candidate with no institutional address, who will never appear in the directory or at the IdP. Migration `0022` (`profiles.phone` + three functions); the role key is a LITERAL inside `provision_candidate()`, so no field or argument can elevate. Individual and bulk (CSV/XLSX through the question import's own reader), dry-run → commit, duplicates skipped and reported, a credential CSV that works with `EMAIL_PROVIDER=none`, and a worker welcome email carrying a set-password link and never a password. |
 | 2 | ~~**Cohort management**~~ **BUILT** | Create a cohort, add and remove members | `cohorts` and `cohort_members` exist with full grants and policies; there is no create/update endpoint and no screen. `deleteAssignment()` is a **service with no route** — the nearest thing to shovel-ready on this list. → Five routes, a service, a screen in both consoles and migration `0020` (ONE column: `status`). No policy or grant changed. There is deliberately no DELETE endpoint: `assignments.cohort_id` cascades, so archiving retires a cohort instead. |
 | 3 | **Campus centres and seat allocation** | Bind a sitting to a lab, allocate seats, print a seating plan | `schedules.centre_id` exists and is read; there is no `centres` table, no seat model and no allocation. |
 | 4 | **Editing a published paper's policy** | Change duration or warnings after publication | Structurally refused: a trigger freezes a published version. A real version would be "clone to a new version and re-point the sitting", which is a scheduling and candidate-notification problem, not a form. |

@@ -136,16 +136,38 @@ export function linesFromText(pages: readonly string[]): SourceLine[] {
  * ------------------------------------------------------------------------- */
 
 /**
- * `1.` · `1)` · `Q1.` · `Q 1)` · `Question 7:` · `[12]`
+ * `1.` · `1)` · `Q1.` · `Q 1)` · `Question 7:` · `1.What is …`
  *
  * The number must be followed by a separator AND text, so a bare "2024" in a
  * header is not read as question 2024, and a price list is not read as a paper.
+ *
+ * ## Why the space after the separator is optional, conditionally
+ *
+ * The first draft required one, and a tester's real question paper produced
+ * ZERO questions because of it. A PDF does not store spaces — a space is a
+ * horizontal GAP, reconstructed by `linesFromItems()` from a threshold — so a
+ * paper typeset with tight numbering comes back as `1.What is the capital of
+ * India?` and matched nothing at all.
+ *
+ * It is optional only when the character after the separator is a LETTER. That
+ * keeps the refusal this pattern was written for: `12.5 kg of sodium` would
+ * otherwise become question 12 with the stem "5 kg of sodium", which is a wrong
+ * question rather than a missing one — and the whole module exists to prefer
+ * the second. A decimal point is always followed by a digit; a question stem
+ * never is.
  */
 const QUESTION_START =
-  /^(?:q(?:ues(?:tion)?)?\s*\.?\s*)?(\d{1,3})\s*[.):\]\-–—]\s+(\S.*)$/i;
+  /^(?:q(?:ues(?:tion)?)?\s*\.?\s*)?(\d{1,3})\s*[.):\]\-–—](?:\s+(\S.*)|([A-Za-z].*))$/i;
 
-/** `(A) text` · `A. text` · `A) text` · `[a] text`. */
-const OPTION_LINE = /^[([]?\s*([A-Ha-h])\s*[.)\]:\-–—]\s+(\S.*)$/;
+/**
+ * `(A) text` · `A. text` · `A) text` · `[a] text` · `(A)text`
+ *
+ * The same conditional space, for the same reason and with the same guard: an
+ * option body must start with a letter, a digit or an opening bracket for the
+ * space to be omitted, so `A.5` (an option whose text is a number) still needs
+ * its space and a stray `B.2.3` in prose is not an option.
+ */
+const OPTION_LINE = /^[([]?\s*([A-Ha-h])\s*[.)\]:\-–—](?:\s+(\S.*)|([A-Za-z(\[].*))$/;
 
 /**
  * `Ans: B` · `Answer - C` · `Correct answer: (D)` · `Key: B`
@@ -253,7 +275,9 @@ export function structureQuestions(input: StructureInput): StructureResult {
     const start = QUESTION_START.exec(text);
     if (start) {
       finishOption();
-      const [, number = '', rest = ''] = start;
+      const number = start[1] ?? '';
+      /* Group 2 is the spaced form, group 3 the tight one. Exactly one matches. */
+      const rest = start[2] ?? start[3] ?? '';
       current = {
         sourceNumber: number,
         sourcePage: line.page,
@@ -287,7 +311,8 @@ export function structureQuestions(input: StructureInput): StructureResult {
     const option = OPTION_LINE.exec(text);
     if (option) {
       const letter = (option[1] ?? '').toUpperCase();
-      const body = option[2] ?? '';
+      /* Group 2 is the spaced form, group 3 the tight one. See OPTION_LINE. */
+      const body = option[2] ?? option[3] ?? '';
       /**
        * A letter already seen is NOT a second option — it is prose that happens
        * to start "A. " inside an option's continuation, or a second column of a

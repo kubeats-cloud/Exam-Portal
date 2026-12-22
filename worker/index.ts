@@ -9,6 +9,7 @@
  *   attempt.grade       auto-grade a submitted attempt with lib/engine
  *   results.release     release a schedule's held results at closes_at
  *   results.deliver     send result emails (rate-limited, idempotent)
+ *   candidate.welcome   welcome a provisioned candidate (rate-limited)
  *   analytics.compute   recompute a schedule's cached analytics
  *   import.parse        read an uploaded PDF into draft questions (Pass 6)
  *   artifact.scan       inspect a candidate's uploaded answer file (Pass 8)
@@ -34,6 +35,7 @@ import { processSectionLock, sweepDueSections } from './processors/section-lock'
 import { processGrade, sweepUngradedAttempts } from './processors/grade';
 import { processRelease, sweepDueReleases } from './processors/release';
 import { processResultEmail, sweepPendingResultEmails } from './processors/email';
+import { processCandidateWelcome } from './processors/candidate-welcome';
 import { processAnalytics, sweepPendingAnalytics } from './processors/analytics';
 import { processImportParse, sweepPendingImportDrafts } from './processors/import-parse';
 import {
@@ -91,6 +93,22 @@ const processors: Partial<Record<QueueName, Registration>> = {
      * cohort of six hundred released at once will find it. BullMQ's limiter is
      * per JOB, which is exactly why the schedule fan-out queues one job per
      * candidate rather than looping inside a single one.
+     */
+    options: {
+      concurrency: Math.min(env.WORKER_CONCURRENCY, env.EMAIL_CONCURRENCY),
+      limiter: { max: env.EMAIL_RATE_MAX, duration: env.EMAIL_RATE_WINDOW_MS },
+    },
+  },
+  [QUEUE['candidate.welcome']]: {
+    handler: ((job: Job) =>
+      processCandidateWelcome(job as Job<{ userId: string }>)) as JobHandler,
+    /**
+     * The same provider ceiling as the result emails, on its own queue.
+     *
+     * A bulk enrolment is a hundred messages in a burst and every transactional
+     * provider has a per-second limit, so the limiter is the same one — but the
+     * queue is separate so an enrolment cannot sit behind a six-hundred-mark
+     * release, and a release cannot sit behind an enrolment.
      */
     options: {
       concurrency: Math.min(env.WORKER_CONCURRENCY, env.EMAIL_CONCURRENCY),

@@ -140,11 +140,33 @@ export function buildTemplateWorkbook(
   headers: readonly string[],
   examples: readonly (readonly (string | number)[])[],
 ): Uint8Array {
+  return buildWorkbook(headers, examples, 'Questions');
+}
+
+/**
+ * The candidate roster's blank template (§E #1).
+ *
+ * The same writer, a different sheet name, because this module is the only one
+ * in the codebase that knows what a spreadsheet is and a second `XLSX.write`
+ * somewhere else would be a second place for the hardening to be forgotten.
+ */
+export function buildRosterWorkbook(
+  headers: readonly string[],
+  examples: readonly (readonly (string | number)[])[],
+): Uint8Array {
+  return buildWorkbook(headers, examples, 'Candidates');
+}
+
+function buildWorkbook(
+  headers: readonly string[],
+  examples: readonly (readonly (string | number)[])[],
+  sheetName: string,
+): Uint8Array {
   const sheet = XLSX.utils.aoa_to_sheet([[...headers], ...examples.map((row) => [...row])]);
   sheet['!cols'] = headers.map((header) => ({ wch: Math.max(12, header.length + 2) }));
 
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, sheet, 'Questions');
+  XLSX.utils.book_append_sheet(workbook, sheet, sheetName);
 
   const out = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
   return new Uint8Array(out);

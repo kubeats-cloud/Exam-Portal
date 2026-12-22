@@ -2,7 +2,13 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { MAX_PDF_BYTES, type BankRow, type ImportDraftSummary } from '@/lib/contracts';
+import {
+  MAX_PDF_BYTES,
+  SAMPLE_DOCUMENT_LINES,
+  SAMPLE_DOCUMENT_RULES,
+  type BankRow,
+  type ImportDraftSummary,
+} from '@/lib/contracts';
 
 /**
  * Document and QTI-package upload (docs/BUILD-SPEC.md §8 path 2, and Pass 13).
@@ -78,7 +84,11 @@ export function DocumentUpload({
   return (
     <>
       <form className="panel" onSubmit={upload}>
-        <h2>Import from a document or a QTI package</h2>
+        <h2>PDF-assisted import (PDF, Q&amp;A document or QTI package)</h2>
+        <p className="muted" style={{ marginTop: '-0.35rem' }}>
+          For when all you have is last year&rsquo;s paper. The file is read in the background
+          and you check every question before anything is written.
+        </p>
 
         {error ? (
           <p className="alert" role="alert" data-testid="upload-error">
@@ -120,10 +130,25 @@ export function DocumentUpload({
           <input
             id="draft-file"
             type="file"
-            accept=".pdf,.txt,.zip,.xml,application/pdf,text/plain,application/zip,text/xml"
+            accept={[
+              '.pdf',
+              '.txt',
+              '.zip',
+              '.xml',
+              'application/pdf',
+              'application/x-pdf',
+              'text/plain',
+              'application/zip',
+              'application/x-zip-compressed',
+              'text/xml',
+              'application/xml',
+            ].join(',')}
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             data-testid="draft-file"
           />
+          <span className="field-hint">
+            A spreadsheet does not go here &mdash; use <b>Structured spreadsheet</b> above.
+          </span>
         </label>
 
         <button
@@ -137,10 +162,62 @@ export function DocumentUpload({
 
         <p className="muted" style={{ marginTop: '0.75rem' }}>
           The file is read in the background and turned into <strong>draft</strong> questions.
-          Nothing is added to the bank until you have read every one of them and pressed confirm —
-          this path never publishes on its own. Figures are not imported; attach them by hand
-          afterwards.
+          You are then taken to the <strong>review screen</strong>, where you check every question
+          one at a time; nothing is added to the bank until you press confirm there, and this path
+          never publishes on its own. Figures are not imported; attach them by hand afterwards.
         </p>
+
+        {/*
+          The layout specification, on the screen where the file is chosen.
+
+          A tester's real PDF produced no questions, and the parser's own
+          refusal — accurate, and about what was MISSING — was the first time
+          anyone had been told what this importer looks for. The conventions
+          live in `pdf-structure.ts`'s regular expressions; `SAMPLE_DOCUMENT_RULES`
+          is those conventions written out, and the sample below is a document
+          that satisfies every one of them and can be uploaded as it stands.
+        */}
+        <details className="spaced" data-testid="draft-help">
+          <summary>
+            <b>What this importer can read</b> — and a sample paper to compare yours against
+          </summary>
+
+          <div style={{ marginTop: '0.75rem' }}>
+            <p>
+              Questions are recognised by the conventions a printed paper already uses. A
+              document that does not follow them is reported as unreadable rather than guessed
+              at, and nothing is written.
+            </p>
+
+            <ul>
+              {SAMPLE_DOCUMENT_RULES.map((rule) => (
+                <li key={rule.rule}>
+                  <strong>{rule.rule}.</strong> {rule.detail}
+                </li>
+              ))}
+            </ul>
+
+            <pre className="sample-document" aria-label="Sample question paper layout">
+              {SAMPLE_DOCUMENT_LINES.join('\n')}
+            </pre>
+
+            <p style={{ marginBottom: 0 }}>
+              <a className="btn outline btn-small" href="/api/v1/imports/sample" download>
+                Download the sample paper (PDF)
+              </a>{' '}
+              <a
+                className="btn outline btn-small"
+                href="/api/v1/imports/sample?format=txt"
+                download
+              >
+                Download it as a text document
+              </a>{' '}
+              <span className="muted">
+                Either file imports as it stands — upload one to see the whole path work.
+              </span>
+            </p>
+          </div>
+        </details>
 
         <p className="muted" style={{ marginBottom: 0 }}>
           A <strong>QTI 2.1 content package</strong> (a zip holding{' '}

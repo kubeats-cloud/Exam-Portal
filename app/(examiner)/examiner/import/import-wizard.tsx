@@ -126,12 +126,17 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
   return (
     <>
       <form className="panel" onSubmit={runDryRun}>
-        <h2>1 · Upload</h2>
+        <h2>Structured spreadsheet (CSV / Excel)</h2>
+        <p className="muted" style={{ marginTop: '-0.35rem' }}>
+          The reliable path. One template, two formats, every row checked before anything is
+          written.
+        </p>
 
         <label className="field" htmlFor="bank">
           <span>Question bank</span>
           <select
             id="bank"
+            data-testid="import-bank"
             className="btn outline"
             style={{ width: '100%', textAlign: 'left' }}
             value={bankId}
@@ -149,12 +154,32 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
         </label>
 
         <label className="field" htmlFor="file">
-          <span>CSV or XLSX file</span>
+          <span>Spreadsheet file (.csv or .xlsx)</span>
           <input
             id="file"
             type="file"
-            accept=".csv,.xlsx"
+            /*
+              Extensions AND media types.
+
+              `accept=".csv,.xlsx"` is what this input carried until a tester
+              reported that Excel "could not be chosen": an extension-only list
+              collapses to a single unnamed "Custom Files" filter in the Windows
+              and macOS open dialogs, and a workbook whose extension is hidden
+              or spelled differently by the exporting application then does not
+              appear in it at all. Naming the media types as well is what makes
+              the dialog describe the two formats it is offering. It changes
+              nothing about what is ACCEPTED — `readTabular()` decides that from
+              the bytes — only what the dialog shows.
+            */
+            accept={[
+              '.csv',
+              '.xlsx',
+              'text/csv',
+              'application/csv',
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ].join(',')}
             required
+            data-testid="import-file"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
               reset();
@@ -187,7 +212,12 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
           ) : null}
         </label>
 
-        <button className="btn primary" type="submit" disabled={busy !== null || !file}>
+        <button
+          className="btn primary"
+          type="submit"
+          data-testid="import-preview"
+          disabled={busy !== null || !file}
+        >
           {busy === 'preview' ? 'Checking…' : 'Preview import'}
         </button>{' '}
         <a className="btn outline" href="/api/v1/imports/template">
@@ -205,7 +235,7 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
       ) : null}
 
       {committed ? (
-        <section className="panel">
+        <section className="panel" data-testid="import-committed">
           <h2>Imported</h2>
           <p>
             <strong>{committed.questionsCreated}</strong> questions and{' '}
@@ -236,7 +266,7 @@ function Preview({
   return (
     <>
       <section className="panel">
-        <h2>2 · Preview</h2>
+        <h2>Preview</h2>
 
         <p>
           Sheet <code>{preview.sheetName || '—'}</code> ·{' '}
@@ -344,14 +374,20 @@ function Preview({
       ) : null}
 
       <section className="panel">
-        <h2>3 · Confirm</h2>
+        <h2>Confirm</h2>
         {preview.clean ? (
           <>
             <p>
               All {preview.totalRows} rows are valid. Importing writes {preview.totalRows} questions,
               each with version 1, to the bank.
             </p>
-            <button className="btn primary" type="button" onClick={onConfirm} disabled={busy !== null}>
+            <button
+              className="btn primary"
+              type="button"
+              data-testid="import-commit"
+              onClick={onConfirm}
+              disabled={busy !== null}
+            >
               {busy === 'commit' ? 'Importing…' : `Import ${preview.totalRows} questions`}
             </button>
           </>

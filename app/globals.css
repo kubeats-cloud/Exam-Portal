@@ -1635,3 +1635,45 @@ a.panel {
 .shell > :not(.exam-brandbar):not(:first-child) {
   margin-top: 18px;
 }
+
+/* ---------------------------------------------------------------------------
+   The PDF-assisted import's worked example.
+
+   A fixed-width block, because the whole point of it is that the LINES are the
+   specification: "each option on its own line" is not a claim a proportional
+   font renders faithfully. It scrolls inside itself rather than widening the
+   panel, for the same reason `.table-wrap` does.
+   ------------------------------------------------------------------------- */
+.sample-document {
+  margin: 14px 0;
+  padding: 16px 18px;
+  background: #f7f9fc;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #41566f;
+  white-space: pre;
+}
+
+/* ---------------------------------------------------------------------------
+   A wrapped note underneath a table cell.
+
+   `.table` sets `white-space: nowrap`, which is right for a data grid: a date
+   or a name broken across two lines is harder to scan, not easier. A per-row
+   EXPLANATION is the opposite — it is a sentence, and the bulk-enrolment
+   preview's "the same address is already on row 2 of this file" ran off the
+   edge of the dialog without this.
+
+   `.modal-back` already resets nowrap for a dialog's own paragraphs (see
+   above); it cannot help here, because the table inside the dialog re-applies
+   it. So the reset belongs on the note, which is the thing that is prose.
+   ------------------------------------------------------------------------- */
+.cell-notes {
+  margin: 0.25rem 0 0;
+  padding-left: 1.1rem;
+  font-weight: 400;
+  white-space: normal;
+}

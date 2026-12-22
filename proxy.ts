@@ -69,7 +69,15 @@ export async function proxy(request: NextRequest) {
   reportDeploymentPosture();
 
   const nonce = scriptNonce();
-  const csp = buildCsp(nonce, process.env.NEXT_PUBLIC_SUPABASE_URL);
+  /*
+    `dev` is the one relaxation in the policy and it is asked for here, on
+    purpose: React's development build calls `eval()` and the dev server needs
+    its HMR socket, so without it `npm run dev` serves a page that never
+    hydrates. A built image has `NODE_ENV=production` and gets neither.
+  */
+  const csp = buildCsp(nonce, process.env.NEXT_PUBLIC_SUPABASE_URL, {
+    dev: process.env.NODE_ENV !== 'production',
+  });
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
@@ -185,9 +193,16 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     /*
-     * Everything except static assets and image optimisation, so the session
-     * cookie is refreshed on normal navigations only.
+     * Everything except static assets, image optimisation and the development
+     * hot-reload socket, so the session cookie is refreshed on normal
+     * navigations only.
+     *
+     * `_next/hmr` is excluded because it is a WebSocket UPGRADE: running it
+     * through this function answers it with an ordinary HTTP response, the
+     * handshake fails with `ERR_INVALID_HTTP_RESPONSE`, and `npm run dev` loses
+     * hot reload. It carries no session and names no exam path, so there was
+     * never anything here for the proxy to decide about it.
      */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+    '/((?!_next/static|_next/image|_next/hmr|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
   ],
 };

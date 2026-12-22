@@ -112,6 +112,32 @@ export const AuditAction = z.enum([
    * to deny somebody their own report.
    */
   'schedule.export',
+  /**
+   * A candidate account was created from the administrator console (§E #1).
+   *
+   * Written by `provision_candidate()` itself, inside the same transaction as
+   * the profile and the role grant, so a provisioned candidate cannot exist
+   * without a trail — the shape Pass 5 established for every action a SQL
+   * function performs. It is listed here because this enum is also the FILTER
+   * vocabulary of GET /api/v1/audit: an action the admin console cannot ask
+   * for is an action nobody will find.
+   *
+   * `role.grant` is NOT emitted beside it. The grant that makes somebody a
+   * candidate is part of what provisioning MEANS, and a second row saying "and
+   * they were given the student role" would be noise on every one of a
+   * thousand rows; the scope and the role key are recorded in this row's own
+   * payload.
+   */
+  'candidate.provision',
+  /**
+   * The welcome email, with the same two actions result delivery has.
+   *
+   * Written by the WORKER with the service-role client, so `actor_id` is null
+   * — the system did send it, and claiming an administrator did would be
+   * false. The `candidate.provision` row beside it names the human.
+   */
+  'candidate.welcome_sent',
+  'candidate.welcome_failed',
 ]);
 export type AuditAction = z.infer<typeof AuditAction>;
 

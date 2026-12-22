@@ -119,6 +119,48 @@ describe('content security policy', () => {
     expect(buildCsp('N', 'https://abcdefgh.supabase.co')).toContain('upgrade-insecure-requests');
   });
 
+  /**
+   * The development relaxation, pinned at both ends.
+   *
+   * React's dev build calls `eval()` and the dev server opens an HMR socket, so
+   * `npm run dev` served a page that never hydrated — no handler fired anywhere
+   * in the portal, and the E2E suite could not see it because it runs against
+   * the production build. `dev` therefore defaults to FALSE and is asked for by
+   * exactly one caller, under `NODE_ENV !== 'production'`.
+   *
+   * The assertion that matters is the first: the DEFAULT policy — the one a
+   * deployment gets — has no `'unsafe-eval'` in it, whatever the dev branch does.
+   */
+  it("the default policy has no 'unsafe-eval', dev or not", () => {
+    expect(buildCsp('N', 'https://abcdefgh.supabase.co')).not.toContain('unsafe-eval');
+    expect(buildCsp('N', 'https://abcdefgh.supabase.co', {})).not.toContain('unsafe-eval');
+    expect(buildCsp('N', 'https://abcdefgh.supabase.co', { dev: false })).not.toContain(
+      'unsafe-eval',
+    );
+  });
+
+  it("dev adds 'unsafe-eval' and the HMR socket, and nothing else", () => {
+    const production = buildCsp('N', 'http://127.0.0.1:54321');
+    const development = buildCsp('N', 'http://127.0.0.1:54321', { dev: true });
+
+    expect(development).toContain("'unsafe-eval'");
+    expect(development).toContain('ws://127.0.0.1:*');
+
+    /* Every other directive is byte-identical. */
+    const strip = (csp: string) =>
+      csp
+        .split('; ')
+        .filter((d) => !d.startsWith('script-src ') && !d.startsWith('connect-src '))
+        .join('; ');
+    expect(strip(development)).toBe(strip(production));
+
+    /* Still nonce-based: dev relaxes `eval`, never `unsafe-inline`. */
+    expect(development).not.toContain('unsafe-inline;');
+    const scriptSrc = development.split('; ').find((d) => d.startsWith('script-src '));
+    expect(scriptSrc).toContain("'nonce-N'");
+    expect(scriptSrc).not.toContain('unsafe-inline');
+  });
+
   it('survives a malformed SUPABASE_URL without throwing', () => {
     expect(() => cspSources('not a url')).not.toThrow();
     expect(() => cspSources(undefined)).not.toThrow();

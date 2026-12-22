@@ -86,19 +86,31 @@ export async function ImportScreen({
         </>
       }
     >
+      {/*
+        Two panels, named for what they take.
+
+        They used to be headed "1 · Upload" and "Import from a document or a QTI
+        package", which reads as one numbered flow with an aside under it — and
+        a tester looking for the spreadsheet upload went to the second, found a
+        picker offering PDFs, and reported that Excel could not be chosen. The
+        headings now say which file each one is for, in the words somebody has
+        in mind when they arrive.
+      */}
       <InfoNote icon={(p) => <Icon {...p} name="shield" />}>
-        Three routes in, and <b>all of them end in a review before anything is written</b>. The{' '}
-        <b>structured template</b> is the reliable default, and it takes <b>CSV or XLSX</b> — the
-        same columns, the same checks, the same commit, because the two formats differ only in how
-        the file is turned into a grid. Columns are matched by header text, never by position, and
-        nothing imports unless every row is clean. Macro-enabled (<code>.xlsm</code>) and legacy
-        (<code>.xls</code>) workbooks are refused: a macro is never run here, and a{' '}
-        <code>.xls</code> is not an archive, so none of the size and expansion limits that protect
-        the <code>.xlsx</code> path can apply to it. A <b>PDF or Q&amp;A document</b> is
-        read in the background into draft questions which you then check one by one — useful when
-        all you have is last year&apos;s paper. A <b>QTI 2.1 content package</b> comes from another
-        assessment system and carries its own types and answer keys; anything it contains that this
-        platform cannot represent is flagged for you rather than guessed at.
+        <b>Two ways in, and both end in a review before anything is written.</b>{' '}
+        <b>Structured spreadsheet</b> is the reliable default and takes <b>CSV or Excel</b>{' '}
+        (<code>.csv</code> or <code>.xlsx</code>) — the same columns, the same checks, the same
+        commit, because the two formats differ only in how the file is turned into a grid. Columns
+        are matched by header text, never by position, and nothing imports unless every row is
+        clean. Macro-enabled (<code>.xlsm</code>) and legacy (<code>.xls</code>) workbooks are
+        refused: a macro is never run here, and a <code>.xls</code> is not an archive, so none of
+        the size and expansion limits that protect the <code>.xlsx</code> path can apply to it.{' '}
+        <b>PDF-assisted</b> takes a <b>PDF or Q&amp;A document</b> and reads it in the background
+        into draft questions you then check one by one — useful when all you have is last
+        year&apos;s paper, and it needs a PDF whose pages are text rather than a scan. The same
+        panel takes a <b>QTI 2.1 content package</b> from another assessment system, with its own
+        types and answer keys; anything it contains that this platform cannot represent is flagged
+        for you rather than guessed at.
       </InfoNote>
 
       <div className="spaced">

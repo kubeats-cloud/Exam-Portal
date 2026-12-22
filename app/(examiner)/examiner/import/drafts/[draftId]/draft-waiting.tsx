@@ -14,9 +14,27 @@ import { useRouter } from 'next/navigation';
  * It gives up after a few minutes rather than polling forever. A parse that has
  * not finished by then is a worker that is not running, and an examiner is
  * better told that than left watching a spinner.
+ *
+ * ## Why there are now TWO thresholds
+ *
+ * There was one, at four minutes, and that is how "I uploaded a PDF and nothing
+ * happened" came to be a bug report rather than a sentence on the screen: with
+ * no worker and no Redis, the draft stays `queued`, and for four minutes this
+ * panel said only "Waiting to be read…". Four minutes is far longer than anyone
+ * watches a page before concluding the feature is broken.
+ *
+ * So SLOW (20s) says what is being waited for and that it is safe to leave,
+ * which is true of a long document; STALLED (90s) says plainly that the import
+ * worker is probably not running and names what to do about it. The draft is
+ * untouched either way — it is still queued, and the sweeper reads it whenever
+ * the worker comes back.
  */
 
 const POLL_MS = 2_000;
+/** Long enough to be unusual for a short paper, short enough to say something. */
+const SLOW_MS = 20_000;
+/** By here, nothing is reading the queue. Say so. */
+const STALLED_MS = 90_000;
 const GIVE_UP_MS = 4 * 60_000;
 
 export function DraftWaiting({ draftId, status }: { draftId: string; status: string }) {
@@ -53,24 +71,37 @@ export function DraftWaiting({ draftId, status }: { draftId: string; status: str
     };
   }, [draftId, router]);
 
-  const stalled = elapsed > GIVE_UP_MS;
+  const stalled = elapsed > STALLED_MS;
+  const slow = elapsed > SLOW_MS;
 
   return (
     <section className="panel" data-testid="draft-waiting">
       <h2>{status === 'parsing' ? 'Reading the document…' : 'Waiting to be read…'}</h2>
 
+      <p className="muted">
+        Questions are extracted in the background, so you can leave this page and come back. You
+        will be asked to check every question before anything is added to the bank — this is{' '}
+        <strong>step 2 of 2</strong>, and nothing has been written yet.
+      </p>
+
       {stalled ? (
-        <p className="alert" role="status">
-          This document has not been read yet. The import worker may not be running — ask whoever
-          looks after the deployment. <strong>Nothing has been written</strong>, and the document
-          is still queued: it will be read as soon as the worker is back.
+        <p className="notice err" role="status" data-testid="draft-stalled">
+          <span>
+            <strong>This document still has not been read.</strong> The import worker is probably
+            not running — ask whoever looks after the deployment to check it (
+            <code>npm run worker:start</code>, and the Redis it connects to). Nothing has been
+            written and nothing has been lost: the document stays queued and is read as soon as
+            the worker is back.
+          </span>
         </p>
-      ) : (
-        <p className="muted">
-          Questions are extracted in the background, so you can leave this page and come back. You
-          will be asked to check every question before anything is added to the bank.
+      ) : slow ? (
+        <p className="notice warn" role="status" data-testid="draft-slow">
+          <span>
+            Still waiting. A long paper can take a minute; if this panel is still here shortly,
+            the import worker is probably not running.
+          </span>
         </p>
-      )}
+      ) : null}
     </section>
   );
 }

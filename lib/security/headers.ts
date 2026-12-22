@@ -34,6 +34,23 @@
  * break the interface, and CSS injection without script execution is a far
  * smaller problem than the one this header is here to solve. Stated rather than
  * silently left, because an auditor will look for it.
+ *
+ * ## The one development-only relaxation
+ *
+ * React's DEVELOPMENT build calls `eval()` — it reconstructs stack frames
+ * across the server/client boundary with it — and Next's dev server opens an
+ * HMR WebSocket. Under this policy both are refused, so `npm run dev` served a
+ * page whose client bundle never hydrated: no handler anywhere fired, the login
+ * form fell back to a native GET and every console in the portal was inert. The
+ * E2E suite never saw it because it runs against `start:standalone`, i.e. the
+ * production build, where React needs no `eval` at all.
+ *
+ * So `buildCsp(nonce, url, { dev: true })` adds `'unsafe-eval'` and the HMR
+ * socket, and NOTHING else — and `dev` defaults to FALSE, so a caller has to
+ * ask for it on purpose. `proxy.ts` asks only when `NODE_ENV !== 'production'`,
+ * which is never true of a built image. A guard asserts the production policy
+ * has no `'unsafe-eval'` in it, so this cannot drift into a deployment: see
+ * `tests/unit/security-guards.test.ts`.
  */
 
 /** Script nonce length in bytes before base64. 16 bytes = 128 bits. */
@@ -77,8 +94,22 @@ export function cspSources(supabaseUrl: string | undefined): {
  * `nonce` is required: a policy without one would have to fall back to
  * `'unsafe-inline'`, which is the finding this function exists to close.
  */
-export function buildCsp(nonce: string, supabaseUrl: string | undefined): string {
+export function buildCsp(
+  nonce: string,
+  supabaseUrl: string | undefined,
+  options?: { dev?: boolean },
+): string {
   const { img, connect } = cspSources(supabaseUrl);
+
+  /*
+    Development only, and asked for explicitly — see the header note. React's
+    dev build needs `eval`, and the dev server needs its HMR socket; a built
+    image needs neither, and `proxy.ts` passes `dev` only when `NODE_ENV` is
+    not `production`.
+  */
+  const dev = options?.dev === true;
+  const scriptExtra = dev ? " 'unsafe-eval'" : '';
+  const connectSources = dev ? [...connect, 'ws://localhost:*', 'ws://127.0.0.1:*'] : connect;
 
   /*
     `upgrade-insecure-requests` rewrites every http:// subresource to https://.
@@ -95,17 +126,19 @@ export function buildCsp(nonce: string, supabaseUrl: string | undefined): string
     E2E suite is what found it: the Pass 7 spec asserts `naturalWidth > 0`
     precisely so a blocked image cannot pass as a rendered one.
   */
-  const anyPlainHttp = [...img, ...connect].some((source) => source.startsWith('http://'));
+  const anyPlainHttp = [...img, ...connectSources].some((source) =>
+    source.startsWith('http://'),
+  );
 
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${scriptExtra}`,
     // See the header note: React inline styles, and CSS injection is not the
     // threat this policy is for.
     "style-src 'self' 'unsafe-inline'",
     `img-src ${img.join(' ')}`,
     "font-src 'self'",
-    `connect-src ${connect.join(' ')}`,
+    `connect-src ${connectSources.join(' ')}`,
     "media-src 'self' blob:",
     // No plugins, ever. <object>/<embed> are a script-execution path of their own.
     "object-src 'none'",

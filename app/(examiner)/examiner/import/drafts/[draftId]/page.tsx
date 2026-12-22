@@ -60,6 +60,9 @@ export default async function DraftReviewPage({
     >
 
       <section className="panel">
+          <p className="muted" style={{ marginBottom: '0.35rem' }}>
+          Step 2 of 2 — the file is uploaded; this is where you check it.
+        </p>
         <h2>{draft.sourceFilename}</h2>
         <p className="muted" style={{ marginBottom: 0 }}>
           {draft.bankName ? (
@@ -148,8 +151,16 @@ function Unparseable({ draft }: { draft: ImportDraftView }) {
 
       <ul>
         <li>
-          <Link href="/examiner/import">Use the XLSX template</Link> — the reliable path, and the
-          right one for a paper that exists only as a scan.
+          <a href="/api/v1/imports/sample" download>
+            Download the sample question paper
+          </a>{' '}
+          and compare its layout with yours — questions numbered <code>1.</code>, options
+          lettered <code>(A)</code> one per line, and the answers either beside each question or
+          under an <b>Answer Key</b> heading at the end.
+        </li>
+        <li>
+          <Link href="/examiner/import">Use the spreadsheet template</Link> — the reliable path,
+          and the right one for a paper that exists only as a scan.
         </li>
         <li>
           <Link href={`/examiner/banks/${draft.bankId}`}>Add the questions by hand</Link> in the

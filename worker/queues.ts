@@ -24,6 +24,19 @@ export const QUEUE_NAMES = [
   'proctor.purge',
   /** Lock one attempt's section when its own clock runs out (Pass 10). */
   'attempt.section.lock',
+  /**
+   * Welcome a provisioned candidate: their sign-in address and a link to set a
+   * password of their own (parity backlog §E #1).
+   *
+   * Deliberately NOT a result-email job on `results.deliver`. That queue is
+   * rate-limited for a release of six hundred marks at close of play and
+   * retries five times over minutes; an enrolment is a handful of messages an
+   * administrator is watching happen. More to the point, the two carry
+   * different things: a result email is built from rows this system owns, while
+   * this one mints a single-use password-reset link at send time — so they fail
+   * differently and must be retried differently.
+   */
+  'candidate.welcome',
 ] as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[number];

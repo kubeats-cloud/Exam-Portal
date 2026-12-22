@@ -170,12 +170,29 @@ export async function parseOne(
    * questions by hand, which is the honest fallback §8 asks for.
    */
   if (structured.rows.length === 0) {
+    /**
+     * Say what we SAW, not only what was missing.
+     *
+     * "Nothing in it looks like a question" is true and was, on its own, a dead
+     * end: it gave the reviewer no way to tell a wrong file from a right file
+     * in a layout we do not read. The first line and the character count answer
+     * "did you open my document at all?" — and the sample paper on the import
+     * screen answers "then what should it look like?".
+     */
+    const firstLine = read.read.lines.find((line) => line.text.trim().length > 0)?.text ?? '';
+    const evidence =
+      `${read.read.pageCount} page${read.read.pageCount === 1 ? '' : 's'} and ` +
+      `${read.read.textLength} characters were read` +
+      (firstLine ? `, starting "${firstLine.slice(0, 90)}"` : '');
+
     await finish(service, draftId, 'unparseable', [], structured.notes, [
       {
         column: null,
         message:
-          'this document has text, but nothing in it looks like a numbered question with options. ' +
-          'Check it is the right file; otherwise enter the questions by hand or use the XLSX template.',
+          `this document has text, but nothing in it looks like a numbered question with ` +
+          `options (${evidence}). Questions must be numbered — "1.", "Q1." or "Question 1:" — ` +
+          'with each option on its own line and lettered "(A)", "(B)" … Download the sample ' +
+          'paper on the import screen to compare, or use the spreadsheet template instead.',
       },
     ]);
     log('import_parse.no_questions', { draftId, fileName, textLength: read.read.textLength });
