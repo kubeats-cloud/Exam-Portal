@@ -44,26 +44,24 @@ export async function BanksScreen({
   const base = CONSOLE_BASE[kind];
   const supabase = await createClient();
 
-  const { data: banks } = await supabase
-    .from('question_banks')
-    .select('id, name, description, owner_id, status, created_at')
-    .order('name');
+  /* Every figure is counted by the database. Reading the rows and counting them
+     here stops at PostgREST's 1,000-row cap. The per-bank counts are a read of
+     their own so that a failure shows "—" and never empties the list. */
+  const [{ data: banks }, { data: counted }, { count: total }, { count: drafts }] =
+    await Promise.all([
+      supabase
+        .from('question_banks')
+        .select('id, name, description, owner_id, status, created_at')
+        .order('name'),
+      supabase.from('question_banks').select('id, questions(count)').order('name'),
+      supabase.from('questions').select('id', { count: 'exact', head: true }),
+      supabase
+        .from('questions')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'draft'),
+    ]);
 
-  /* Counting questions per bank is a separate read because RLS reaches them
-     through the bank, not the other way round. */
-  const { data: questions } = await supabase.from('questions').select('id, bank_id');
-
-  /* Counted by the database: the read above stops at PostgREST's 1,000-row cap,
-     so filtering it here would miss drafts in a large deployment. */
-  const { count: drafts } = await supabase
-    .from('questions')
-    .select('id', { count: 'exact', head: true })
-    .eq('status', 'draft');
-
-  const counts = new Map<string, number>();
-  for (const question of questions ?? []) {
-    counts.set(question.bank_id, (counts.get(question.bank_id) ?? 0) + 1);
-  }
+  const counts = new Map((counted ?? []).map((bank) => [bank.id, bank.questions[0]?.count]));
 
   const rows = banks ?? [];
 
@@ -104,7 +102,7 @@ export async function BanksScreen({
         />
         <StatCard
           label="Total questions"
-          value={(questions ?? []).length}
+          value={total ?? '—'}
           caption="Across every bank"
           tone="info"
           icon={(p) => <Icon {...p} name="file" />}
@@ -118,7 +116,7 @@ export async function BanksScreen({
         />
         <StatCard
           label="Largest bank"
-          value={rows.length ? Math.max(...rows.map((bank) => counts.get(bank.id) ?? 0)) : 0}
+          value={counted ? Math.max(0, ...[...counts.values()].map((count) => count ?? 0)) : '—'}
           caption="Questions in one bank"
           tone="purple"
           icon={(p) => <Icon {...p} name="chart" />}
@@ -137,7 +135,7 @@ export async function BanksScreen({
               <td>
                 <CellStack primary={bank.name} secondary={bank.description || undefined} />
               </td>
-              <td>{counts.get(bank.id) ?? 0}</td>
+              <td>{counts.get(bank.id) ?? '—'}</td>
               <td>
                 <StatusBadge variant={bank.status === 'active' ? 'success' : 'neutral'}>
                   {bank.status}

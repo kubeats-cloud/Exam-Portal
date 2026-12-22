@@ -332,3 +332,8 @@ University examination portal (CBT/MCQ + extensible exam types), conducted on-ca
 - **`PUT /exam-versions/:id/settings` replaces the whole block,** so an editor passes the stored block as `base` to `toSettingsInput()`. Anything without a control (double marking, grace, SEB's note) would otherwise be switched off by saving an unrelated change.
 - **A save made of several requests must be resumable.** `exam-save.ts` records what exists and continues from there: a retry never makes a second exam or a second sitting, and a published version is only ever scheduled, never rebuilt.
 - **A `DataTable search=` filters the rows on the page,** not the database. If a page loads only its latest rows, only those are searched.
+
+## Conventions (established by the whole-bank random draw)
+- **A PostgREST read with no `.limit()` still has one: `max_rows`, 1,000, applied silently.** The draw's pool was one read, so questions past the cap could never reach a paper. A set that must be complete is read until it matches the database's own count, as `resolvePool()` does. A figure is a `count: 'exact'` query, never `rows.length`.
+- **The draw stays in `lib/engine`.** SQL supplies the complete pool and the attempt's seed picks from it. A `random()` in the database would make a paper impossible to rebuild from its seed.
+- **Read a large set under RLS in id ranges, not in one run of pages.** The policy is checked per row and each page re-checks every row after it: 6,900 questions took an author 6s in pages and 2 to 3s in sixteen ranges.

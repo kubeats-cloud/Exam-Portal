@@ -80,3 +80,22 @@ export function queryScalar(sql: string): string {
   const rows = querySql(sql);
   return rows[0]?.[0] ?? '';
 }
+
+/**
+ * Removes a fixture bank and its questions from the local test database.
+ *
+ * `question_versions` refuses every DELETE, so an ordinary cleanup leaves the
+ * rows behind; for a bank of thousands that adds up on every run. Triggers are
+ * off for this one transaction only. No exam may still point into the bank.
+ */
+export function dropFixtureBank(bankId: string): void {
+  if (!/^[0-9a-f-]{36}$/.test(bankId)) throw new Error('not a bank id');
+  querySql(`
+    begin;
+    set local session_replication_role = replica;
+    delete from public.question_versions v using public.questions q
+     where q.id = v.question_id and q.bank_id = '${bankId}';
+    delete from public.questions where bank_id = '${bankId}';
+    delete from public.question_banks where id = '${bankId}';
+    commit;`);
+}

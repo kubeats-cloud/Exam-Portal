@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { expect, test, type Page } from '@playwright/test';
+import { dropFixtureBank } from '../integration/helpers-sql';
 import { signInAsExaminer } from './fixtures';
 
 /**
@@ -322,6 +323,56 @@ test('the draft tile counts drafts, not every question', async ({ page }) => {
   await page.goto('/examiner/banks');
   const tile = page.locator('.metric', { hasText: 'Draft questions' });
   await expect(tile.locator('.num')).toHaveText(String(count));
+});
+
+test('question counts are right for a bank of more than 1,000', async ({ page }) => {
+  await signInAsExaminer(page);
+  const name = `0 Counted bank ${RUN}`;
+  const made = await page.request.post('/api/v1/banks', { data: { name } });
+  const countedId = ((await made.json()) as { bank: { id: string } }).bank.id;
+  try {
+    for (const part of [1, 2]) {
+      const rows = Array.from(
+        { length: 550 },
+        (_, n) => `mcq_single,Counted question ${part}-${n},Yes,No,A,2,1`,
+      );
+      const file = {
+        name: 'counted.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from(['type,stem,optionA,optionB,correct,marks,negative', ...rows].join('\n')),
+      };
+      const dry = await page.request.post('/api/v1/imports/dry-run', {
+        multipart: { file, bankId: countedId },
+      });
+      const { fingerprint } = (await dry.json()) as { fingerprint: string };
+      const commit = await page.request.post('/api/v1/imports/commit', {
+        multipart: { file, bankId: countedId, fingerprint },
+      });
+      expect(commit.ok()).toBe(true);
+    }
+
+    const { data: bank } = await db()
+      .from('question_banks')
+      .select('owner_id')
+      .eq('id', countedId)
+      .single();
+    const { count } = await db()
+      .from('questions')
+      .select('id, question_banks!inner(owner_id)', { count: 'exact', head: true })
+      .eq('question_banks.owner_id', bank!.owner_id);
+
+    await page.goto('/examiner/banks');
+    const tile = (label: string) => page.locator('.metric', { hasText: label }).locator('.num');
+    await expect(tile('Total questions')).toHaveText(String(count));
+    expect(Number(await tile('Largest bank').textContent())).toBeGreaterThanOrEqual(1100);
+    await expect(page.getByTestId(`bank-${countedId}`).locator('td').nth(1)).toHaveText('1100');
+
+    await page.goto(`/examiner/banks/${countedId}`);
+    await expect(page.getByText('1100 questions')).toBeVisible();
+    await expect(page.getByText('Only the first 1000 are listed here.')).toBeVisible();
+  } finally {
+    dropFixtureBank(countedId);
+  }
 });
 
 test('the search box over a table filters it', async ({ page }) => {

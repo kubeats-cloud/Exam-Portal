@@ -33,13 +33,15 @@ export default async function BankPage({
 
   // Columns are listed explicitly and answer_key_jsonb is absent. Even `*` would
   // be refused: `authenticated` has no SELECT grant on that column (0002 §5).
-  const { data: questions } = await supabase
+  // The count is the database's: the rows stop at PostgREST's 1,000-row cap.
+  const { data: questions, count } = await supabase
     .from('questions')
     .select(
       `id, status, tags, difficulty, external_ref, current_version_id,
        question_versions!question_versions_question_id_fkey (
          id, version, type, stem_rich, payload_jsonb, default_marks, negative_marks
        )`,
+      { count: 'exact' },
     )
     .eq('bank_id', bankId)
     .order('created_at');
@@ -74,7 +76,7 @@ export default async function BankPage({
         reads every answer key through get_answer_key(), which audits each one.
       */}
       <p className="muted">
-        {questions?.length ?? 0} questions ·{' '}
+        {count ?? '—'} questions ·{' '}
         {bank.owner_id === profile.id ? 'owned by you' : 'owned by a colleague'}. Exported files
         contain the answers, so keep them safe.
       </p>
@@ -87,6 +89,9 @@ export default async function BankPage({
 
       <section className="panel">
         <h2>Questions</h2>
+        {questions && count !== null && count > questions.length ? (
+          <p className="small">Only the first {questions.length} are listed here.</p>
+        ) : null}
         {questions && questions.length > 0 ? (
           <div className="table-wrap">
             <table className="table">

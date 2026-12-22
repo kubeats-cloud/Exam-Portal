@@ -7,6 +7,8 @@ import type { Database } from '@/lib/db/types';
 
 type Client = SupabaseClient<Database>;
 
+const PAGE_SIZE = 1000;
+
 /**
  * Resolves a draw rule's `pool_filter_jsonb` into the candidate set.
  *
@@ -16,6 +18,16 @@ type Client = SupabaseClient<Database>;
  *
  * Reads run as the caller, so RLS decides which questions are visible — a pool
  * can never reach beyond the banks the author may read.
+ *
+ * The WHOLE matching set, however large. PostgREST silently cuts any response at
+ * its `max_rows` (1,000), so one read of a 6,900-question bank left 5,900 that no
+ * candidate could ever draw. A pool that fits one response costs one request; a
+ * larger one is read as sixteen id ranges in parallel. Ranges, not one long run
+ * of pages, because RLS is checked per row and every page of a run re-checks all
+ * the rows after it: 6,900 questions took an author 6 seconds that way.
+ *
+ * Any failed request fails the whole read: a partial pool must never look like a
+ * complete one.
  */
 export async function resolvePool(
   supabase: Client,
@@ -27,18 +39,76 @@ export async function resolvePool(
   }
   const f = parsed.data;
 
+  const first = await readPage(supabase, f, EVERYTHING);
+  if (first.error) return { error: first.error.message };
+  if (first.count !== null && first.data.length >= first.count) {
+    return { pool: first.data.map(toCandidate) };
+  }
+
+  const ranges = await Promise.all(ID_RANGES.map((range) => readRange(supabase, f, range)));
+  const pool: PoolCandidate[] = [];
+  for (const range of ranges) {
+    if ('error' in range) return range;
+    pool.push(...range.pool);
+  }
+  return { pool };
+}
+
+/** Ids from `from` (after it, once `exclusive`) up to but not including `to`. */
+interface IdRange {
+  from: string | null;
+  to: string | null;
+  exclusive?: boolean;
+}
+
+const EVERYTHING: IdRange = { from: null, to: null };
+
+/** The uuid space cut by its first hex digit. Together they cover every id once. */
+const ID_RANGES: IdRange[] = [...'0123456789abcdef'].map((digit, index, digits) => {
+  const start = (hex: string) => `${hex}0000000-0000-0000-0000-000000000000`;
+  const next = digits[index + 1];
+  return { from: start(digit), to: next === undefined ? null : start(next) };
+});
+
+/** Every match in one range, paging inside it if it does not fit one response. */
+async function readRange(
+  supabase: Client,
+  f: PoolFilter,
+  range: IdRange,
+): Promise<{ pool: PoolCandidate[] } | { error: string }> {
+  const pool: PoolCandidate[] = [];
+  let rest = range;
+
+  for (;;) {
+    const { data, error, count } = await readPage(supabase, f, rest);
+    if (error) return { error: error.message };
+    if (count === null) return { error: 'The matching questions could not be counted' };
+
+    pool.push(...data.map(toCandidate));
+
+    // `count` is what is left of the range, this page included. Comparing with it,
+    // not with PAGE_SIZE, is right even where `max_rows` is below PAGE_SIZE.
+    const last = data.at(-1);
+    if (last === undefined || data.length >= count) return { pool };
+    rest = { from: last.id, to: range.to, exclusive: true };
+  }
+}
+
+/** One page of a range in id order, with the count of everything in the range. */
+function readPage(supabase: Client, f: PoolFilter, range: IdRange) {
   // Only published questions are drawable: a draft is still being written.
+  // The embed follows `current_version_id`, so older versions are never read.
   let builder = supabase
     .from('questions')
     .select(
-      `id, current_version_id, tags, difficulty,
-       question_versions!question_versions_question_id_fkey (
-         id, type, payload_jsonb, default_marks
+      `id,
+       current:question_versions!questions_current_version_fk!inner (
+         id, options:payload_jsonb->options, default_marks
        )`,
+      { count: 'exact' },
     )
     .eq('bank_id', f.bankId)
-    .eq('status', 'published')
-    .not('current_version_id', 'is', null);
+    .eq('status', 'published');
 
   if (f.tags.length > 0) {
     // `all` → contains every tag; `any` → overlaps the list.
@@ -46,30 +116,27 @@ export async function resolvePool(
   }
   if (f.difficultyMin !== null) builder = builder.gte('difficulty', f.difficultyMin);
   if (f.difficultyMax !== null) builder = builder.lte('difficulty', f.difficultyMax);
+  if (f.types.length > 0) builder = builder.in('current.type', f.types);
 
-  const { data, error } = await builder;
-  if (error) return { error: error.message };
-
-  const pool: PoolCandidate[] = [];
-
-  for (const question of data ?? []) {
-    const versions = question.question_versions ?? [];
-    const current = versions.find((v) => v.id === question.current_version_id);
-    if (!current) continue;
-
-    if (f.types.length > 0 && !f.types.includes(current.type as (typeof f.types)[number])) continue;
-
-    pool.push({
-      // The stable sort key for canonical ordering — see lib/engine/draw/select.
-      key: current.id,
-      questionVersionId: current.id,
-      questionId: question.id,
-      defaultMarks: Number(current.default_marks),
-      optionCount: countOptions(current.payload_jsonb),
-    });
+  if (range.from !== null) {
+    builder = range.exclusive ? builder.gt('id', range.from) : builder.gte('id', range.from);
   }
+  if (range.to !== null) builder = builder.lt('id', range.to);
 
-  return { pool };
+  return builder.order('id').limit(PAGE_SIZE);
+}
+
+type PoolRow = NonNullable<Awaited<ReturnType<typeof readPage>>['data']>[number];
+
+function toCandidate({ id, current }: PoolRow): PoolCandidate {
+  return {
+    // The stable sort key for canonical ordering — see lib/engine/draw/select.
+    key: current.id,
+    questionVersionId: current.id,
+    questionId: id,
+    defaultMarks: Number(current.default_marks),
+    optionCount: countOptions({ options: current.options }),
+  };
 }
 
 /** How many options a payload offers; null for types that have none. */
