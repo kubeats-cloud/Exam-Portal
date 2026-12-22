@@ -14,6 +14,7 @@ import {
   publishExamVersion,
   resolveAssignedCandidates,
   resolvePool,
+  updateVersionSettings,
   upsertAccommodation,
   validateDraft,
 } from '@/lib/services/exams';
@@ -333,6 +334,49 @@ describeDb('Pass 2 · exam builder and scheduling', () => {
     });
   });
 
+  describe('3b · change the draft settings', () => {
+    async function stored() {
+      const { data } = await serviceClient()
+        .from('exam_versions')
+        .select('settings_jsonb')
+        .eq('id', examVersionId)
+        .single();
+      return data!.settings_jsonb as Record<string, unknown> & { timing: { graceSec: number } };
+    }
+
+    it('the owner can, and the change is audited', async () => {
+      const before = await stored();
+      const settings = { ...before, timing: { ...before.timing, graceSec: 45 } };
+      expect(await updateVersionSettings(examiner, examVersionId, { settings })).toEqual({ ok: true });
+      expect((await stored()).timing.graceSec).toBe(45);
+
+      const { data } = await serviceClient()
+        .from('audit_log')
+        .select('actor_id')
+        .eq('action', 'exam.settings_update')
+        .eq('entity_id', examVersionId);
+      expect(data).toEqual([{ actor_id: actorId }]);
+
+      await updateVersionSettings(examiner, examVersionId, { settings: before });
+    });
+
+    it('a reviewer and a student cannot', async () => {
+      const settings = await stored();
+      for (const caller of [reviewer, student]) {
+        const outcome = await updateVersionSettings(caller, examVersionId, { settings });
+        expect('error' in outcome).toBe(true);
+      }
+      expect(await stored()).toEqual(settings);
+    });
+
+    it('an invalid block is refused whole', async () => {
+      const outcome = await updateVersionSettings(examiner, examVersionId, {
+        settings: { ...(await stored()), integrityTier: 'T9' },
+      });
+      expect(outcome).toMatchObject({ status: 400 });
+    });
+  });
+
   describe('4 · validate and publish', () => {
     it('validates the draft through the engine', async () => {
       const outcome = await validateDraft(examiner, examVersionId);
@@ -427,6 +471,19 @@ describeDb('Pass 2 · exam builder and scheduling', () => {
         .eq('id', examVersionId);
       expect(error).not.toBeNull();
       expect(error?.message).toMatch(/published/i);
+    });
+  });
+
+  describe('4b · a published version keeps its settings', () => {
+    it('refuses the owner', async () => {
+      const read = () =>
+        serviceClient().from('exam_versions').select('settings_jsonb').eq('id', examVersionId).single();
+      const before = (await read()).data!.settings_jsonb as Record<string, unknown>;
+      const outcome = await updateVersionSettings(examiner, examVersionId, {
+        settings: { ...before, integrityTier: 'T1' },
+      });
+      expect('error' in outcome).toBe(true);
+      expect((await read()).data!.settings_jsonb).toEqual(before);
     });
   });
 

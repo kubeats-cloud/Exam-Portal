@@ -38,6 +38,7 @@ export const AuditAction = z.enum([
   'exam.create',
   'exam.version_create',
   'exam.publish',
+  'exam.settings_update',
   'section.create',
   'section.update',
   'section.delete',

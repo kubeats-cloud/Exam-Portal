@@ -134,6 +134,15 @@ export async function updateVersionSettings(
 
   if (error) return { error: error.message, status: error.code === '42501' ? 409 : 400 };
   if (count === 0) return { error: 'Exam version not found or not editable', status: 404 };
+
+  const audit = await recordAuditEvent(supabase, {
+    action: 'exam.settings_update',
+    entity: 'exam_version',
+    entityId: examVersionId,
+    after: { settings: parsed.data.settings },
+  });
+  if ('error' in audit) console.error('[audit] exam.settings_update failed', audit.error);
+
   return { ok: true };
 }
 

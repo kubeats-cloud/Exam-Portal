@@ -9,6 +9,7 @@ import {
   SearchIcon,
   UploadIcon,
 } from './icons';
+import { FilteredTable } from './filtered-table';
 
 /**
  * The component kit — the deployed KU Exam360 prototype's components, as React.
@@ -411,9 +412,9 @@ export function SearchBox({
 /**
  * The panel-wrapped table nearly every list page uses.
  *
- * `search` renders the reference's search box. Wiring it to a filter is each
- * page's business and most pages have no such endpoint, so it is opt-in and
- * does nothing by itself.
+ * `search` renders the reference's search box, which filters the rows ALREADY ON
+ * THE PAGE (`FilteredTable`). It is not a server search: a page that loads only
+ * its latest 200 rows searches those 200.
  *
  * The table scrolls inside its own container rather than widening the page: a
  * result sheet with eight columns must not make the whole console scroll
@@ -442,34 +443,41 @@ export function DataTable({
 } & React.HTMLAttributes<HTMLElement>) {
   const hasRows = Array.isArray(children) ? children.length > 0 : Boolean(children);
 
+  const table = (
+    <div className="table-wrap">
+      <table className="table">
+        <thead>
+          <tr>
+            {/* The header cells are a fixed, page-authored list; there is
+                no identity to key on and the list never reorders. */}
+            {head.map((cell, index) => (
+              <th key={index} scope="col">
+                {cell}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+
   return (
     <Card title={title} aside={aside} {...rest}>
-      {search || toolbar ? (
-        <div className="row between" style={{ marginBottom: 16 }}>
-          {search ? <SearchBox placeholder={search} /> : <span />}
-          {toolbar}
-        </div>
-      ) : null}
-
-      {hasRows ? (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                {/* The header cells are a fixed, page-authored list; there is
-                    no identity to key on and the list never reorders. */}
-                {head.map((cell, index) => (
-                  <th key={index} scope="col">
-                    {cell}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>{children}</tbody>
-          </table>
-        </div>
+      {hasRows && search ? (
+        <FilteredTable placeholder={search} toolbar={toolbar}>
+          {table}
+        </FilteredTable>
       ) : (
-        <div className="empty">{empty ?? 'Nothing to show yet.'}</div>
+        <>
+          {toolbar ? (
+            <div className="row between" style={{ marginBottom: 16 }}>
+              <span />
+              {toolbar}
+            </div>
+          ) : null}
+          {hasRows ? table : <div className="empty">{empty ?? 'Nothing to show yet.'}</div>}
+        </>
       )}
     </Card>
   );

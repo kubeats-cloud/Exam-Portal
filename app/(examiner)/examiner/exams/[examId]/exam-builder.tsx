@@ -3,8 +3,23 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { resolveIntegrity } from '@/lib/engine';
-import { LearnMore } from '@/app/_components/kit';
+import { ButtonLink, FormField, FormGrid, LearnMore } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
+import {
+  markingIssues,
+  newSection,
+  toScoringPolicy,
+  type MarkingDraft,
+  type PartialCreditChoice,
+  type SectionDraft,
+} from '@/app/_screens/exam-draft';
+import {
+  MarksEachField,
+  NegativeMarkingFields,
+  PartialCreditField,
+} from '@/app/_screens/exam-fields';
+import { BankSelect, QuestionPicker, useQuestionData } from '@/app/_screens/question-source';
+import { DraftSettings } from './draft-settings';
 
 /**
  * The exam builder: sections, fixed questions, draw rules, and publish.
@@ -130,7 +145,10 @@ export function ExamBuilder({
         {frozen ? (
           <p className="muted">
             Published {new Date(version.publishedAt!).toLocaleString('en-GB')}. A published version
-            can no longer be changed.
+            can no longer be changed.{' '}
+            <ButtonLink href="/examiner/schedules" variant="secondary" size="sm">
+              Schedule it
+            </ButtonLink>
           </p>
         ) : (
           <PublishPanel
@@ -166,6 +184,8 @@ export function ExamBuilder({
           </LearnMore>
         </div>
       </section>
+
+      {!frozen ? <DraftSettings versionId={version.id} settings={version.settings} /> : null}
 
       {sections.map((section) => (
         <SectionCard
@@ -278,6 +298,8 @@ function SectionCard({
         {policy?.marksOverride ? ` · ${policy.marksOverride} marks per question` : ''}
       </p>
 
+      {!frozen ? <SectionEditor section={section} busy={busy !== null} onCall={onCall} /> : null}
+
       {section.rules.length > 0 ? (
         <div className="table-wrap">
           <table className="table">
@@ -354,6 +376,144 @@ function SectionCard({
   );
 }
 
+/** Name, time limit and marking of a draft section, through the Pass 2 PATCH. */
+function SectionEditor({
+  section,
+  busy,
+  onCall,
+}: {
+  section: Section;
+  busy: boolean;
+  onCall: (label: string, url: string, init: RequestInit) => Promise<unknown>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [minutes, setMinutes] = useState('');
+  const [marking, setMarking] = useState<MarkingDraft>(() => markingOf(section.scoringPolicy));
+  const id = `edit-${section.ord}`;
+  const problem =
+    markingIssues(marking)[0] ??
+    (minutes !== '' && !(Number(minutes) >= 1 && Number(minutes) <= 1440)
+      ? 'Time limit must be between 1 and 1440 minutes.'
+      : null);
+
+  if (!open) {
+    return (
+      <p>
+        <button
+          className="btn outline btn-small"
+          type="button"
+          data-testid={id}
+          onClick={() => {
+            setTitle(section.title);
+            setMinutes(section.durationSec === null ? '' : String(section.durationSec / 60));
+            setMarking(markingOf(section.scoringPolicy));
+            setOpen(true);
+          }}
+        >
+          Edit marks and time
+        </button>
+      </p>
+    );
+  }
+
+  return (
+    <div className="spaced">
+      <FormGrid>
+        <FormField label="Section name" htmlFor={`${id}-title`}>
+          <input
+            id={`${id}-title`}
+            type="text"
+            maxLength={200}
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+          />
+        </FormField>
+        <FormField
+          label="Section time limit (minutes, optional)"
+          htmlFor={`${id}-minutes`}
+          hint="Needed only when each section has its own time limit."
+        >
+          <input
+            id={`${id}-minutes`}
+            type="number"
+            min={1}
+            max={1440}
+            step="any"
+            value={minutes}
+            onChange={(event) => setMinutes(event.target.value)}
+          />
+        </FormField>
+        <MarksEachField
+          id={`${id}-marks`}
+          marking={marking}
+          onChange={(patch) => setMarking((now) => ({ ...now, ...patch }))}
+        />
+        <PartialCreditField
+          id={`${id}-partial`}
+          marking={marking}
+          onChange={(patch) => setMarking((now) => ({ ...now, ...patch }))}
+        />
+      </FormGrid>
+      <NegativeMarkingFields
+        id={id}
+        marking={marking}
+        onChange={(patch) => setMarking((now) => ({ ...now, ...patch }))}
+      />
+      {problem ? (
+        <p className="alert" role="alert">
+          {problem}
+        </p>
+      ) : null}
+      <div className="btn-row spaced">
+        <button
+          className="btn primary"
+          type="button"
+          disabled={busy || problem !== null || title.trim() === ''}
+          data-testid={`${id}-save`}
+          onClick={async () => {
+            const saved = await onCall('section', `/api/v1/sections/${section.id}`, {
+              method: 'PATCH',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                title,
+                durationSec: minutes === '' ? null : Math.round(Number(minutes) * 60),
+                scoringPolicy: toScoringPolicy(marking),
+              }),
+            });
+            if (saved !== null) setOpen(false);
+          }}
+        >
+          Save section
+        </button>
+        <button className="btn outline" type="button" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Read, never cast: a jsonb column can hold anything. */
+function markingOf(policy: unknown): MarkingDraft {
+  const stored = policy as {
+    partialCredit?: unknown;
+    negativeMarking?: { enabled?: unknown; override?: unknown };
+    marksOverride?: unknown;
+  } | null;
+  const credit = stored?.partialCredit;
+  const text = (value: unknown) => (typeof value === 'number' ? String(value) : '');
+  return {
+    marksEach: text(stored?.marksOverride),
+    negative: stored?.negativeMarking?.enabled !== false,
+    penalty: text(stored?.negativeMarking?.override),
+    partialCredit:
+      credit === 'partial' || credit === 'partial_with_penalty'
+        ? (credit satisfies PartialCreditChoice)
+        : 'none',
+  };
+}
+
 function AddRuleForms({
   section,
   banks,
@@ -375,6 +535,10 @@ function AddRuleForms({
   const [marksOverride, setMarksOverride] = useState('');
   const [poolSize, setPoolSize] = useState<number | null>(null);
   const [questionIds, setQuestionIds] = useState('');
+  const [picking, setPicking] = useState<SectionDraft>(() => newSection(0, 0));
+  const data = useQuestionData();
+  const pasted = questionIds.split(',').map((id) => id.trim()).filter(Boolean);
+  const chosen = [...picking.picks.map((pick) => pick.versionId), ...pasted];
 
   function filterBody() {
     return {
@@ -413,36 +577,62 @@ function AddRuleForms({
   if (mode === 'fixed') {
     return (
       <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
-        <label className="field" htmlFor={`fixed-${section.id}`}>
-          <span>
-            Question version ids <span className="muted">(comma separated)</span>
-          </span>
-          <input
-            id={`fixed-${section.id}`}
-            type="text"
-            value={questionIds}
-            placeholder="paste ids from the bank browser"
-            onChange={(e) => setQuestionIds(e.target.value)}
-          />
-        </label>
+        <BankSelect
+          id={`pick-${section.ord}`}
+          section={picking}
+          banks={banks}
+          data={data}
+          onChange={(patch) => setPicking((now) => ({ ...now, ...patch }))}
+        />
+        {data.error ? (
+          <p className="alert" role="alert">
+            {data.error}
+          </p>
+        ) : null}
+        <QuestionPicker
+          id={`pick-${section.ord}`}
+          section={picking}
+          data={data}
+          onChange={(patch) => setPicking((now) => ({ ...now, ...patch }))}
+        />
+        <details className="learn-more">
+          <summary>Add by question ID instead</summary>
+          <label className="field" htmlFor={`fixed-${section.id}`}>
+            <span>
+              Question version ids <span className="muted">(comma separated)</span>
+            </span>
+            <input
+              id={`fixed-${section.id}`}
+              type="text"
+              value={questionIds}
+              onChange={(e) => setQuestionIds(e.target.value)}
+            />
+          </label>
+        </details>
         <button
           className="btn primary"
           type="button"
-          disabled={busy !== null || questionIds.trim().length === 0}
+          disabled={busy !== null || chosen.length === 0 || chosen.length > 200}
+          data-testid={`pick-${section.ord}-add`}
           onClick={async () => {
-            await onCall('rule', `/api/v1/sections/${section.id}/rules`, {
+            const added = await onCall('rule', `/api/v1/sections/${section.id}/rules`, {
               method: 'POST',
               headers: { 'content-type': 'application/json' },
               body: JSON.stringify({
-                questionVersionIds: questionIds.split(',').map((id) => id.trim()).filter(Boolean),
+                questionVersionIds: chosen,
                 marksOverride: marksOverride === '' ? null : Number(marksOverride),
               }),
             });
+            // A refusal keeps the ticks: nobody should have to choose them twice.
+            if (added === null) return;
             setQuestionIds('');
+            setPicking(newSection(0, 0));
             setMode('none');
           }}
         >
-          Add
+          {chosen.length > 200
+            ? 'Add at most 200 at a time'
+            : `Add ${chosen.length || ''} question${chosen.length === 1 ? '' : 's'}`.replace('  ', ' ')}
         </button>{' '}
         <button className="btn outline" type="button" onClick={() => setMode('none')}>
           Cancel
@@ -600,7 +790,7 @@ function AddSectionForm({
   const [partialCredit, setPartialCredit] = useState<'none' | 'partial' | 'partial_with_penalty'>(
     'none',
   );
-  const [negativeEnabled, setNegativeEnabled] = useState(true);
+  const [negativeEnabled, setNegativeEnabled] = useState(false);
   const [negativeOverride, setNegativeOverride] = useState('');
 
   return (

@@ -8,7 +8,7 @@ export const metadata = { title: 'Create examination' };
 export const dynamic = 'force-dynamic';
 
 /**
- * Create examination — the prototype's eight-step `builder()`, in the
+ * Create examination — the four-screen flow, in the
  * Administrator workspace.
  *
  * The banks and cohorts are read on the SERVER under this user's own
@@ -27,7 +27,7 @@ export default async function AdminExamWizardPage() {
   return (
     <AppShell
       title="Create examination"
-      subtitle="Configure the assessment before publishing."
+      subtitle="Name it, choose questions, set the basics, publish."
       profile={profile}
       breadcrumb={[consoleCrumb('admin'), { label: 'Examinations', href: `${CONSOLE_BASE['admin']}/exams` }]}
       pageLabel="Create examination"

@@ -1,24 +1,18 @@
 import 'server-only';
-import { ButtonLink, Card, InfoNote, LearnMore } from '@/app/_components/kit';
+import { Card, InfoNote, LearnMore } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
+import { ExportButtons } from './export-buttons';
 
 /**
  * The three per-sitting exports (parity backlog §E #10).
  *
- * A Server Component with three links in it. There is no client state to hold:
- * each one is a `GET` that re-reads under the caller's own permissions, which
- * is the rule the prototype port established for every export in this portal —
- * a file built in the browser from a page's props drifts from the database the
- * moment anything changes.
+ * The file is still built by the server route under the caller's own
+ * permissions; `ExportButtons` only decides what happens to the ANSWER. A plain
+ * link put a refusal on a blank page as raw JSON.
  *
- * ## Why the marksheet is still a LINK when nothing is released
- *
- * It is rendered as a disabled-looking secondary with the reason beside it, and
- * the route refuses with the same sentence. Both halves on purpose: hiding the
- * button would leave somebody hunting for a marksheet that exists, and offering
- * it without the sentence would make the refusal look like a fault. The route's
- * refusal is the authority — this is which buttons to explain, not who may
- * press them.
+ * The marksheet stays pressable before release, and says why it refuses: hiding
+ * it would leave somebody hunting for a marksheet that exists. The route's
+ * refusal is the authority; this is only how it is shown.
  */
 export function ScheduleExports({
   scheduleId,
@@ -35,50 +29,21 @@ export function ScheduleExports({
       <Card title="Export this sitting">
         <p className="muted">Download reports for this exam sitting.</p>
 
-        <div className="row wrap spaced">
-          <ButtonLink
-            href={`${base}/attendance.csv`}
-            variant="secondary"
-            icon={(p) => <Icon {...p} name="users" />}
-            prefetch={false}
-            data-testid="export-attendance"
-          >
-            Attendance
-          </ButtonLink>
-
-          {released > 0 ? (
-            <ButtonLink
-              href={`${base}/marksheet.csv`}
-              variant="secondary"
-              icon={(p) => <Icon {...p} name="chart" />}
-              prefetch={false}
-              data-testid="export-marksheet"
-            >
-              Marksheet
-            </ButtonLink>
-          ) : (
-            <ButtonLink
-              href={`${base}/marksheet.csv`}
-              variant="ghost"
-              icon={(p) => <Icon {...p} name="lock" />}
-              prefetch={false}
-              data-testid="export-marksheet"
-              title="Results have not been released for this sitting"
-            >
-              Marksheet — not released
-            </ButtonLink>
-          )}
-
-          <ButtonLink
-            href={`${base}/incidents.csv`}
-            variant="secondary"
-            icon={(p) => <Icon {...p} name="alert" />}
-            prefetch={false}
-            data-testid="export-incidents"
-          >
-            Incidents
-          </ButtonLink>
-        </div>
+        <ExportButtons
+          items={[
+            { href: `${base}/attendance.csv`, label: 'Attendance', icon: 'users', testId: 'export-attendance' },
+            released > 0
+              ? { href: `${base}/marksheet.csv`, label: 'Marksheet', icon: 'chart', testId: 'export-marksheet' }
+              : {
+                  href: `${base}/marksheet.csv`,
+                  label: 'Marksheet — not released',
+                  icon: 'lock',
+                  testId: 'export-marksheet',
+                  quiet: true,
+                },
+            { href: `${base}/incidents.csv`, label: 'Incidents', icon: 'alert', testId: 'export-incidents' },
+          ]}
+        />
 
         <InfoNote
           icon={(p) => <Icon {...p} name="shield" />}
