@@ -10,7 +10,10 @@ import { signInAsExaminer } from './fixtures';
  * appears in the shared demo candidate's portal.
  */
 const RUN = Date.now().toString(36);
-const BANK = `Wizard bank ${RUN}`;
+// Named to sort first: a well-used local database holds more banks than one
+// PostgREST read returns (1,000), and the later ones are missing from the lists.
+const BANK = `0 Wizard bank ${RUN}`;
+const LARGE_BANK = `0 Large bank ${RUN}`;
 const GROUP = `Wizard group ${RUN}`;
 
 const db = () =>
@@ -242,6 +245,83 @@ test('an unfinished exam saves as a draft whose settings can still change', asyn
     data: { settings: version.settings_jsonb },
   });
   expect(refused.ok()).toBe(false);
+});
+
+test('any question in a bank of more than 200 can be found and ticked', async ({ page }) => {
+  await signInAsExaminer(page);
+  const made = await page.request.post('/api/v1/banks', { data: { name: LARGE_BANK } });
+  const largeId = ((await made.json()) as { bank: { id: string } }).bank.id;
+  const rows = Array.from(
+    { length: 230 },
+    (_, n) => `mcq_single,Large question ${n + 1} is 100%_sure,Yes,No,A,2,1`,
+  );
+  const file = {
+    name: 'large.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(['type,stem,optionA,optionB,correct,marks,negative', ...rows].join('\n')),
+  };
+  const dry = await page.request.post('/api/v1/imports/dry-run', {
+    multipart: { file, bankId: largeId },
+  });
+  const { fingerprint } = (await dry.json()) as { fingerprint: string };
+  const commit = await page.request.post('/api/v1/imports/commit', {
+    multipart: { file, bankId: largeId, fingerprint },
+  });
+  expect(commit.ok()).toBe(true);
+
+  // Ask which ones the first page leaves out, rather than assuming an order.
+  const list = async (query: string) => {
+    const response = await page.request.get(
+      `/api/v1/banks/${largeId}/questions?status=published&limit=200${query}`,
+    );
+    expect(response.ok()).toBe(true);
+    const body = (await response.json()) as {
+      questions: Array<{ question_versions: Array<{ stem_rich: string }> }>;
+    };
+    return body.questions.map((question) => question.question_versions[0]!.stem_rich);
+  };
+  const first = new Set(await list(''));
+  expect(first.size).toBe(200);
+  const missing = rows.map((row) => row.split(',')[1]!).find((stem) => !first.has(stem))!;
+  // Wildcards in the search are text, not patterns.
+  expect(await list(`&q=${encodeURIComponent('100%_sure')}`)).toHaveLength(200);
+  expect(await list(`&q=${encodeURIComponent('Large%sure')}`)).toHaveLength(0);
+
+  await page.goto('/examiner/exams/new');
+  await page.fill('#w-title', `Wizard large ${RUN}`);
+  await page.getByTestId('wizard-next').click();
+  await page.getByTestId('q-bank').selectOption({ label: LARGE_BANK });
+  const boxes = page.getByTestId('q-list').getByRole('checkbox');
+  await expect(boxes).toHaveCount(200);
+
+  const search = page.getByPlaceholder('Search the whole bank');
+  await search.fill(missing.toUpperCase());
+  await expect(boxes).toHaveCount(1);
+  await boxes.first().check();
+  await expect(page.getByTestId('q-picked')).toContainText('1 ticked');
+
+  // The tick, and the row it belongs to, outlast the search.
+  await search.fill('');
+  await expect(boxes).toHaveCount(201);
+  await expect(page.getByTestId('q-list').getByLabel(missing)).toBeChecked();
+});
+
+test('the draft tile counts drafts, not every question', async ({ page }) => {
+  await signInAsExaminer(page);
+  // Through RLS as this examiner: the tile covers the banks they can see.
+  const { data: examiner } = await db()
+    .from('question_banks')
+    .select('owner_id')
+    .eq('id', bankId)
+    .single();
+  const { count } = await db()
+    .from('questions')
+    .select('id, question_banks!inner(owner_id)', { count: 'exact', head: true })
+    .eq('status', 'draft')
+    .eq('question_banks.owner_id', examiner!.owner_id);
+  await page.goto('/examiner/banks');
+  const tile = page.locator('.metric', { hasText: 'Draft questions' });
+  await expect(tile.locator('.num')).toHaveText(String(count));
 });
 
 test('the search box over a table filters it', async ({ page }) => {

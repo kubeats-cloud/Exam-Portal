@@ -31,12 +31,17 @@ export interface BankOption {
   name: string;
 }
 
+/** `capped`: a full page came back, so there may be more matches. */
+type SearchOutcome = 'done' | 'capped' | 'failed';
+
 export interface QuestionData {
   banks: Record<string, BankQuestion[] | undefined>;
   pools: Record<string, PoolInfo | undefined>;
   error: string | null;
   loadBank: (bankId: string) => Promise<void>;
   loadPool: (section: Pick<SectionDraft, 'bankId' | 'filter'>) => Promise<void>;
+  /** Searches the whole bank and adds the matches to `banks`. */
+  searchBank: (bankId: string, text: string) => Promise<SearchOutcome>;
 }
 
 const NO_FILTER = { tags: '', type: '', difficultyMin: '', difficultyMax: '' };
@@ -77,40 +82,7 @@ export function useQuestionData(): QuestionData {
     loaded.current.add(bankId);
     void loadPool({ bankId, filter: NO_FILTER });
     try {
-      const response = await fetch(
-        `/api/v1/banks/${bankId}/questions?status=published&limit=${PAGE}`,
-      );
-      if (!response.ok) throw new Error();
-      const body = (await response.json()) as {
-        questions: Array<{
-          current_version_id: string | null;
-          tags: string[];
-          question_versions: Array<{
-            id: string;
-            type: string;
-            stem_rich: string;
-            default_marks: number;
-            negative_marks: number;
-          }>;
-        }>;
-      };
-      const rows = body.questions.flatMap((question) => {
-        const current = question.question_versions.find(
-          (version) => version.id === question.current_version_id,
-        );
-        return current
-          ? [
-              {
-                versionId: current.id,
-                stem: current.stem_rich,
-                type: typeLabel(current.type),
-                marks: Number(current.default_marks),
-                negative: Number(current.negative_marks),
-                tags: question.tags,
-              },
-            ]
-          : [];
-      });
+      const rows = await fetchQuestions(bankId);
       setBanks((current) => ({ ...current, [bankId]: rows }));
       setError(null);
     } catch {
@@ -119,7 +91,64 @@ export function useQuestionData(): QuestionData {
     }
   }
 
-  return { banks, pools, error, loadBank, loadPool };
+  async function searchBank(bankId: string, text: string): Promise<SearchOutcome> {
+    try {
+      const found = await fetchQuestions(bankId, text);
+      // Added, not swapped in: a question ticked here stays listed afterwards.
+      setBanks((current) => {
+        const rows = current[bankId] ?? [];
+        const known = new Set(rows.map((row) => row.versionId));
+        return {
+          ...current,
+          [bankId]: [...rows, ...found.filter((row) => !known.has(row.versionId))],
+        };
+      });
+      setError(null);
+      return found.length >= PAGE ? 'capped' : 'done';
+    } catch {
+      setError('Could not search the bank. Change the search to try again.');
+      return 'failed';
+    }
+  }
+
+  return { banks, pools, error, loadBank, loadPool, searchBank };
+}
+
+async function fetchQuestions(bankId: string, text?: string): Promise<BankQuestion[]> {
+  const query = new URLSearchParams({ status: 'published', limit: String(PAGE) });
+  if (text) query.set('q', text);
+  const response = await fetch(`/api/v1/banks/${bankId}/questions?${query}`);
+  if (!response.ok) throw new Error();
+  const body = (await response.json()) as {
+    questions: Array<{
+      current_version_id: string | null;
+      tags: string[];
+      question_versions: Array<{
+        id: string;
+        type: string;
+        stem_rich: string;
+        default_marks: number;
+        negative_marks: number;
+      }>;
+    }>;
+  };
+  return body.questions.flatMap((question) => {
+    const current = question.question_versions.find(
+      (version) => version.id === question.current_version_id,
+    );
+    return current
+      ? [
+          {
+            versionId: current.id,
+            stem: current.stem_rich,
+            type: typeLabel(current.type),
+            marks: Number(current.default_marks),
+            negative: Number(current.negative_marks),
+            tags: question.tags,
+          },
+        ]
+      : [];
+  });
 }
 
 function typeLabel(type: string): string {
@@ -239,7 +268,13 @@ export function QuestionSource({
           </FormGrid>
         )
       ) : (
-        <QuestionPicker id={id} section={section} data={data} onChange={onChange} />
+        <QuestionPicker
+          key={section.bankId}
+          id={id}
+          section={section}
+          data={data}
+          onChange={onChange}
+        />
       )}
     </>
   );
@@ -249,7 +284,12 @@ function filtered(section: SectionDraft): boolean {
   return Object.values(section.filter).some((value) => value.trim() !== '');
 }
 
-/** The tick list for the chosen bank. Ticks survive switching banks. */
+/**
+ * The tick list for the chosen bank. Ticks survive switching banks.
+ *
+ * Give it `key={section.bankId}`, so a search does not carry over to a bank it
+ * was never run against.
+ */
 export function QuestionPicker({
   id,
   section,
@@ -262,9 +302,14 @@ export function QuestionPicker({
   onChange: (patch: Partial<SectionDraft>) => void;
 }) {
   const [search, setSearch] = useState('');
+  const [remote, setRemote] = useState<'idle' | 'searching' | SearchOutcome>('idle');
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const latest = useRef('');
   const { bankId, picks } = section;
   const rows = data.banks[bankId];
   const size = data.pools[poolKey({ bankId, filter: NO_FILTER })]?.size ?? 0;
+  /** A full first page means the bank may hold more than was loaded. */
+  const partial = rows !== undefined && (rows.length >= PAGE || size > rows.length);
   const picked = new Set(picks.map((pick) => pick.versionId));
   const elsewhere = picks.filter((pick) => pick.bankId !== bankId).length;
 
@@ -274,6 +319,21 @@ export function QuestionPicker({
       needle === '' || `${row.stem} ${row.type} ${row.tags.join(' ')}`.toLowerCase().includes(needle),
   );
   const unticked = shown.filter((row) => !picked.has(row.versionId));
+
+  function changeSearch(value: string) {
+    setSearch(value);
+    if (!partial) return;
+    const text = value.trim();
+    latest.current = text;
+    clearTimeout(timer.current);
+    if (text === '') return setRemote('idle');
+    setRemote('searching');
+    timer.current = setTimeout(async () => {
+      const outcome = await data.searchBank(bankId, text);
+      // A slower, older search must not report on behalf of a newer one.
+      if (latest.current === text) setRemote(outcome);
+    }, 300);
+  }
 
   const summary = (
     <p className="row between wrap">
@@ -304,14 +364,15 @@ export function QuestionPicker({
     <>
       <div className="row between wrap spaced">
         <SearchBox
-          placeholder="Search these questions"
+          placeholder={partial ? 'Search the whole bank' : 'Search these questions'}
+          maxLength={200}
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={(event) => changeSearch(event.target.value)}
         />
         <button
           className="btn outline btn-small"
           type="button"
-          disabled={unticked.length === 0}
+          disabled={unticked.length === 0 || remote === 'searching'}
           onClick={() =>
             onChange({
               picks: [
@@ -347,12 +408,22 @@ export function QuestionPicker({
             </label>
           </li>
         ))}
-        {shown.length === 0 ? <li className="muted">No question matches your search.</li> : null}
+        {shown.length === 0 ? (
+          <li className="muted">
+            {remote === 'searching' ? 'Searching…' : 'No question matches your search.'}
+          </li>
+        ) : null}
       </ul>
 
-      {size > rows.length ? (
-        <p className="small">
-          Showing the first {rows.length} of {size} questions. To use the whole bank, pick at random.
+      {partial && remote !== 'failed' ? (
+        <p className="small" role="status" data-testid={`${id}-partial`}>
+          {remote === 'searching'
+            ? 'Searching the whole bank…'
+            : remote === 'capped'
+              ? 'Many questions match. Type more words to narrow the search.'
+              : needle === ''
+                ? `${rows.length} questions listed. Search by question text to find any other in this bank.`
+                : 'The whole bank was searched by question text.'}
         </p>
       ) : null}
       {summary}

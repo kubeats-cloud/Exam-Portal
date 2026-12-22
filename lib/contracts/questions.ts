@@ -464,6 +464,8 @@ export type CreateBankInput = z.infer<typeof CreateBankInput>;
 export const ListQuestionsInput = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
   status: QuestionStatus.optional(),
+  /** Text to find in the current version's stem, anywhere in the bank. */
+  q: z.string().trim().min(1).max(200).optional(),
 });
 export type ListQuestionsInput = z.infer<typeof ListQuestionsInput>;
 

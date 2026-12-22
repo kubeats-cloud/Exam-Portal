@@ -51,7 +51,14 @@ export async function BanksScreen({
 
   /* Counting questions per bank is a separate read because RLS reaches them
      through the bank, not the other way round. */
-  const { data: questions } = await supabase.from('questions').select('id, bank_id, status');
+  const { data: questions } = await supabase.from('questions').select('id, bank_id');
+
+  /* Counted by the database: the read above stops at PostgREST's 1,000-row cap,
+     so filtering it here would miss drafts in a large deployment. */
+  const { count: drafts } = await supabase
+    .from('questions')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'draft');
 
   const counts = new Map<string, number>();
   for (const question of questions ?? []) {
@@ -59,7 +66,6 @@ export async function BanksScreen({
   }
 
   const rows = banks ?? [];
-  const drafts = (questions ?? []).filter((question) => question.status !== 'active').length;
 
   return (
     <AppShell
@@ -105,8 +111,8 @@ export async function BanksScreen({
         />
         <StatCard
           label="Draft questions"
-          value={drafts}
-          caption="Not yet active"
+          value={drafts ?? '—'}
+          caption="Not yet published"
           tone="warn"
           icon={(p) => <Icon {...p} name="edit" />}
         />

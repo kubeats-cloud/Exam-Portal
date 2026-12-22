@@ -590,6 +590,7 @@ function AddRuleForms({
           </p>
         ) : null}
         <QuestionPicker
+          key={picking.bankId}
           id={`pick-${section.ord}`}
           section={picking}
           data={data}

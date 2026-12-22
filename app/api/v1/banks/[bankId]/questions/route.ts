@@ -38,13 +38,20 @@ export async function GET(
       `id, bank_id, status, tags, difficulty, external_ref, current_version_id, created_at,
        question_versions!question_versions_question_id_fkey (
          id, version, type, stem_rich, payload_jsonb, default_marks, negative_marks
-       )`,
+       ),
+       current:question_versions!questions_current_version_fk ( id )`,
     )
     .eq('bank_id', id.data)
     .order('created_at')
     .limit(parsed.data.limit);
 
   if (parsed.data.status) builder = builder.eq('status', parsed.data.status);
+
+  if (parsed.data.q) {
+    // Matched on the CURRENT version only: wording an edit removed is not a hit.
+    const literal = parsed.data.q.replace(/[\\%_]/g, (char) => `\\${char}`);
+    builder = builder.ilike('current.stem_rich', `%${literal}%`).not('current', 'is', null);
+  }
 
   const { data, error } = await builder;
   if (error) return serverError(error.message);
