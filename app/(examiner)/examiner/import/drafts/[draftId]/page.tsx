@@ -60,8 +60,8 @@ export default async function DraftReviewPage({
     >
 
       <section className="panel">
-          <p className="muted" style={{ marginBottom: '0.35rem' }}>
-          Step 2 of 2 — the file is uploaded; this is where you check it.
+        <p className="muted" style={{ marginBottom: '0.35rem' }}>
+          Step 2 of 2: check your questions
         </p>
         <h2>{draft.sourceFilename}</h2>
         <p className="muted" style={{ marginBottom: 0 }}>
@@ -146,7 +146,7 @@ function Unparseable({ draft }: { draft: ImportDraftView }) {
       </ul>
 
       <p>
-        <strong>Nothing was written to the question bank.</strong> Two things work from here:
+        <strong>Nothing was written to the question bank.</strong> You can:
       </p>
 
       <ul>
@@ -154,13 +154,10 @@ function Unparseable({ draft }: { draft: ImportDraftView }) {
           <a href="/api/v1/imports/sample" download>
             Download the sample question paper
           </a>{' '}
-          and compare its layout with yours — questions numbered <code>1.</code>, options
-          lettered <code>(A)</code> one per line, and the answers either beside each question or
-          under an <b>Answer Key</b> heading at the end.
+          and match your layout to it, then try again.
         </li>
         <li>
-          <Link href="/examiner/import">Use the spreadsheet template</Link> — the reliable path,
-          and the right one for a paper that exists only as a scan.
+          <Link href="/examiner/import">Use the spreadsheet template</Link> instead.
         </li>
         <li>
           <Link href={`/examiner/banks/${draft.bankId}`}>Add the questions by hand</Link> in the
@@ -170,9 +167,8 @@ function Unparseable({ draft }: { draft: ImportDraftView }) {
 
       {draft.notes.looksScanned ? (
         <p className="muted" style={{ marginBottom: 0 }}>
-          A scan is a picture of a page: there are no characters in it to read. Recognising text in
-          images is not part of this import — if you have the original Word or LaTeX document,
-          exporting that to PDF will import cleanly.
+          This looks like a scan, which cannot be read. If you have the original document, save that
+          as a PDF and upload it.
         </p>
       ) : null}
     </section>

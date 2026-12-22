@@ -112,14 +112,11 @@ export function IdentityCheck({
         <section className="panel">
           <h2>You have declined the camera check</h2>
           <p>
-            <strong>Nothing has been captured.</strong> No photograph of you or of your ID card has
-            been taken or stored, and none will be.
+            <strong>Nothing has been captured.</strong> No photograph has been taken or stored.
           </p>
           <p data-testid="identity-alternative">{proctoring.declineAlternative}</p>
           <p className="muted" style={{ marginBottom: 0 }}>
-            Declining does not affect your marks. If you would rather continue with the camera
-            check after all, tell the invigilator — they can reopen it for you or let you start
-            without it.
+            Declining does not affect your marks. If you change your mind, tell the invigilator.
           </p>
         </section>
       </main>
@@ -145,16 +142,16 @@ export function IdentityCheck({
         <section className="panel">
           <h2>Before you begin: identity check</h2>
           <p>
-            This exam asks you to confirm who you are before the timer starts. Please read this
-            carefully — you can decline, and there is another way to sit the exam if you do.
+            This exam checks who you are before the timer starts. You can decline and sit the exam
+            another way.
           </p>
 
           <h3>What is captured</h3>
           <ul>
             {proctoring.requireIdCard ? (
               <li>
-                <strong>One photograph of your ID card</strong> — you can take it with the camera or
-                choose a photo already on this device.
+                <strong>One photograph of your ID card</strong>, taken now or chosen from this
+                device.
               </li>
             ) : null}
             {proctoring.requireFace ? (
@@ -267,8 +264,8 @@ export function IdentityCheck({
 
       {proctoring.verdict === 'rejected' ? (
         <p className="alert" role="alert" data-testid="identity-rejected">
-          An invigilator could not confirm your identity from the photographs. Speak to them — they
-          can check in person and let you start. You can also take the photographs again below.
+          An invigilator could not confirm your identity. Speak to them, or take the photographs
+          again below.
         </p>
       ) : null}
 
@@ -292,8 +289,7 @@ export function IdentityCheck({
             </p>
           ) : (
             <p>
-              Hold your university ID card so the photograph and the name are readable, and take the
-              picture — or choose a photo of it from this device.
+              Take a clear photograph of your university ID card, or choose one from this device.
             </p>
           )}
 
@@ -360,10 +356,7 @@ export function IdentityCheck({
       <section className="panel">
         <h2>{done ? 'Ready' : 'Not finished yet'}</h2>
         {done ? (
-          <p>
-            Both photographs have been received. An invigilator will check them — you do not have to
-            wait for that, and you can start now.
-          </p>
+          <p>Both photographs have been received. You can start now.</p>
         ) : (
           <p className="muted" data-testid="identity-outstanding">
             {proctoring.gate.message ??
@@ -382,8 +375,8 @@ export function IdentityCheck({
         </button>
 
         <p className="muted" style={{ marginTop: '0.75rem', marginBottom: 0 }}>
-          If the camera will not work on this machine, tell the invigilator. They can let you start
-          without it — you will not be penalised.
+          Camera not working? Tell the invigilator. They can let you start without it, with no
+          penalty.
         </p>
       </section>
     </main>

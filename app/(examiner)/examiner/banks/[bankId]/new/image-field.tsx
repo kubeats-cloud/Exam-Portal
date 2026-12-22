@@ -157,10 +157,7 @@ export function ImageField({
           onChange={(event) => setAltText(event.target.value)}
         />
       </label>
-      <p className="muted">
-        This is read aloud to a candidate using a screen reader, and shown to anyone whose image
-        fails to load. Describe what the picture shows, not that it is a picture.
-      </p>
+      <p className="muted">Describe what the picture shows. Screen readers read this aloud.</p>
 
       <button
         className="btn primary"

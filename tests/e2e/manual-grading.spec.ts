@@ -282,7 +282,7 @@ test.describe('Pass 8 · manual grading, written and photographed answers', () =
       await signInAsGrader(graderPage);
       await graderPage.goto('/examiner/grading');
 
-      const queue = graderPage.getByTestId('grading-queue');
+      const queue = graderPage.getByTestId('grading-queue-panel');
       await expect(queue).toBeVisible();
 
       /**

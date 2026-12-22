@@ -11,6 +11,7 @@ import {
   StatCard,
   StatRow,
   StatusBadge,
+  LearnMore,
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
 import { initialsOf } from '@/app/_components/brand';
@@ -249,20 +250,13 @@ export async function StudentsScreen({
 
       <div className="spaced">
         <InfoNote icon={(p) => <Icon {...p} name="lock" />}>
-          A university&rsquo;s own students are provisioned by the directory or on first
-          institutional sign-in, and that is still the path to prefer.{' '}
-          <strong>Add candidate</strong> and <strong>Bulk import candidates</strong> are for the
-          case that model does not cover: an <strong>external candidate</strong> with no
-          institutional address, sitting an entrance or a certification paper. Both create an
-          account holding the <code>student</code> role on this organisation and nothing else —
-          the role key is fixed inside the server function, so neither control has a field an
-          elevation could travel in — and every creation is audited with the administrator who
-          asked for it. An address that already has an account is <strong>reported and left
-          alone</strong>, never overwritten. What <strong>Roles</strong> changes is an existing
-          account&rsquo;s portal access: a grant in <code>user_roles</code>, scoped to this
-          organisation, with its reason, and audited in the same transaction. Claim-based
-          elevation through the identity provider can never produce <code>super_admin</code> or a
-          global scope, refused at four layers; those two come only from an explicit act here.
+          Use <strong>Add candidate</strong> for people without a university account.
+          <LearnMore>
+            <p>
+              University students appear automatically the first time they sign in. Accounts you add
+              here are students only; use <strong>Roles</strong> to give someone staff access.
+            </p>
+          </LearnMore>
         </InfoNote>
       </div>
     </AppShell>

@@ -181,29 +181,16 @@ export async function ResultsScreen({
 
         <Card title="Result publication">
           <InfoNote icon={(p) => <Icon {...p} name="mail" />}>
-            Results are released per SITTING, from that sitting&rsquo;s own console — where the
-            person pressing the button can see who is still ungraded. Release is one-way: a
-            correction is a re-mark, not a retraction, and a trigger refuses to clear a release
-            even for the service role.
+            Open a sitting below to release its results. Once released, results cannot be hidden
+            again.
           </InfoNote>
-          <div className="spaced">
-            <InfoNote icon={(p) => <Icon {...p} name="lock" />}>
-              Until a result is released it does not appear in a candidate&rsquo;s portal at all —
-              there is no held row carrying a total for a client to hide. Where an examination
-              asks for it, releasing also sends the result by email, once, claimed before it is
-              sent so a second release cannot send it twice.
-            </InfoNote>
-          </div>
         </Card>
       </div>
 
       {(schedules ?? []).length === 0 && rows.length > 0 ? (
         <div className="spaced">
           <InfoNote icon={(p) => <Icon {...p} name="lock" />}>
-            The figures above cover every mark your organisation holds. Naming the individual
-            sittings behind them needs a delivery-staff role (examiner, invigilator, reviewer or
-            administrator), which the analyst role deliberately does not carry — so the breakdown
-            below is empty while the totals are not.
+            These figures cover all results. Your role does not show individual sittings.
           </InfoNote>
         </div>
       ) : null}

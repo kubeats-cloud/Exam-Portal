@@ -54,9 +54,8 @@ export default async function CaptureRoute({
           {outcome.error}
         </p>
         <p className="muted">
-          Go back to the exam on your computer and show the QR code again. A capture link works
-          once and expires after a few minutes, which is what stops it being useful to anyone
-          else.
+          Go back to the exam on your computer and show the QR code again. Each link works once and
+          expires after a few minutes.
         </p>
       </main>
     );

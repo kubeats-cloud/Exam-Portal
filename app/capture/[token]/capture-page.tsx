@@ -77,8 +77,7 @@ export function CapturePage({
           <strong>I have taken the photo</strong> if it has not appeared yet.
         </p>
         <p className="muted">
-          This link has now been used and will not work again. To add another photo, show a new
-          QR code on the exam screen.
+          This link has been used. For another photo, show a new QR code on the exam screen.
         </p>
       </main>
     );

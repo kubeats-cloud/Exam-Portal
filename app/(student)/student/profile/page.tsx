@@ -99,9 +99,8 @@ export default async function ProfilePage() {
 
         <div className="spaced">
           <InfoNote icon={(p) => <Icon {...p} name="lock" />}>
-            These details come from the university directory and your examination enrolment, so
-            they are not editable here. Contact your examination coordinator to correct a name or
-            a cohort, and the IT help desk for a password reset.
+            To correct your details, contact your examination coordinator. For a password reset,
+            contact the IT help desk.
           </InfoNote>
         </div>
       </Card>

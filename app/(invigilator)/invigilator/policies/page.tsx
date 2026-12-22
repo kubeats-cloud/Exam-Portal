@@ -73,17 +73,14 @@ export default async function PoliciesPage({
       ) : (
         <div className="grid split">
           <Card title={`Warning configuration · ${board.examTitle}`}>
-            <FactRow label="Integrity tier">
-              {tier === 'T1' ? 'T1 — browser signals counted' : 'T0 — no signals counted'}
+            <FactRow label="Monitoring">
+              {tier === 'T1' ? 'Monitored: warnings are counted' : 'Standard: nothing is counted'}
             </FactRow>
             <FactRow label="Allowed warnings">{tier === 'T1' ? maxWarnings : '—'}</FactRow>
             <CheckRow>
               <div>
                 <b>When the limit is exceeded</b>
-                <p className="small">
-                  Decided by the server in the transaction that records the event, never by the
-                  browser.
-                </p>
+                <p className="small">Applied automatically by the exam server.</p>
               </div>
               <StatusBadge variant={tier === 'T1' ? 'warning' : 'neutral'}>
                 {tier === 'T1' ? 'Auto-suspend & submit' : 'Not enforced'}
@@ -95,10 +92,7 @@ export default async function PoliciesPage({
             <CheckRow>
               <div>
                 <b>Tab switching &amp; focus loss</b>
-                <p className="small">
-                  Related browser events inside the policy&rsquo;s window are coalesced into one
-                  warning.
-                </p>
+                <p className="small">Switching away once counts as one warning.</p>
               </div>
               <StatusBadge variant={tier === 'T1' ? 'success' : 'neutral'}>
                 {tier === 'T1' ? 'Counted' : 'Off'}
@@ -118,9 +112,7 @@ export default async function PoliciesPage({
             <CheckRow>
               <div>
                 <b>Single active session</b>
-                <p className="small">
-                  A second device signing into the same paper is refused, whatever the tier.
-                </p>
+                <p className="small">Only one device can be used for a paper at a time.</p>
               </div>
               <StatusBadge variant="success">Always on</StatusBadge>
             </CheckRow>
@@ -129,7 +121,7 @@ export default async function PoliciesPage({
               <div>
                 <b>Identity capture</b>
                 <p className="small">
-                  An identity card and a live photograph, with consent, before the paper starts.
+                  An ID card and a live photograph, taken with consent before the start.
                 </p>
               </div>
               <StatusBadge variant={proctoring?.identityCheck ? 'success' : 'neutral'}>
@@ -142,7 +134,7 @@ export default async function PoliciesPage({
                 <b>Periodic stills</b>
                 <p className="small">
                   {proctoring?.liveSnapshots && proctoring.snapshotIntervalSec
-                    ? `One photograph every ${Math.round(proctoring.snapshotIntervalSec / 60)} minutes, capped by the engine and applied by Postgres.`
+                    ? `One photograph about every ${Math.round(proctoring.snapshotIntervalSec / 60)} minutes.`
                     : 'No still photographs are taken during this paper.'}
                 </p>
               </div>
@@ -156,35 +148,30 @@ export default async function PoliciesPage({
             <Stack>
               <InfoNote tone={tier === 'T1' ? 'warn' : 'neutral'}>
                 {tier === 'T1'
-                  ? `${maxWarnings} warnings are permitted. Warning ${maxWarnings + 1} suspends the attempt and finalises it for review.`
-                  : 'Browser signals are recorded for the audit trail on this paper but do not count towards a limit.'}
+                  ? `${maxWarnings} warnings are allowed. The next one ends the exam and sends it for review.`
+                  : 'Leaving the exam is recorded, but does not count as a warning.'}
               </InfoNote>
 
               <div>
                 <h3>What an invigilator can change</h3>
-                <p>
-                  Not this. A proctoring policy is frozen with the published exam version so that a
-                  paper&rsquo;s rules cannot move under the candidates sitting it; changing one
-                  means publishing a new version, which is an examiner&rsquo;s act and is audited.
-                </p>
+                <p>These rules are fixed once the exam is published.</p>
               </div>
 
               <div>
                 <h3>What you can do instead</h3>
                 <ul className="plain-list">
                   <li>
-                    <b>Pause</b> — the clock stops for one candidate and resuming gives the time
-                    back, to the whole paper and to each open section.
+                    <b>Pause</b>: stops one candidate&rsquo;s clock. The time is given back when you
+                    resume.
                   </li>
                   <li>
-                    <b>Extend</b> — more time on the server&rsquo;s clock, with a reason recorded.
+                    <b>Extend</b>: gives more time.
                   </li>
                   <li>
-                    <b>Reopen</b> — a submitted or suspended attempt goes back to the candidate.
+                    <b>Reopen</b>: lets a candidate continue a submitted or suspended exam.
                   </li>
                   <li>
-                    <b>Unlock</b> — clears a login throttle for a candidate you have identified in
-                    person.
+                    <b>Unlock</b>: lets a candidate sign in again after too many failed attempts.
                   </li>
                   <li>
                     <b>Verify, reject or waive</b> an identity capture.
@@ -193,10 +180,8 @@ export default async function PoliciesPage({
               </div>
 
               <InfoNote>
-                Exceptions are the point of having a human in the hall. Network interruptions,
-                assistive technology and an authorised upload must never be treated as misconduct
-                automatically — every action you take asks for a reason and writes it to the audit
-                log beside your name, which is the record an appeal turns on.
+                Do not treat connection problems or assistive technology as misconduct. Every action
+                you take is recorded with your reason.
               </InfoNote>
 
               <div>

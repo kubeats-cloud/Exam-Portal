@@ -84,11 +84,7 @@ export default async function MyResultsPage() {
 
       {results.length === 0 ? (
         <Card title="Nothing published yet">
-          <p>
-            A result appears here once it has been released. Submitting an exam does not publish a
-            score — your examination office decides when marks go out, and most exams hold them
-            until the sitting window has closed for everybody.
-          </p>
+          <p>Your results appear here once the examination office releases them.</p>
           <div className="spaced">
             <ActionLink href="/student" icon={ClockIcon}>
               Back to my dashboard

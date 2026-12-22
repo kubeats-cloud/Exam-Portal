@@ -89,7 +89,7 @@ export function AccommodationsPanel({
       setMessage(
         body.timeMultiplier === 1
           ? 'Set back to the standard duration.'
-          : `Saved. This candidate gets ${body.timeMultiplier}× the paper’s duration, applied by the server when their attempt starts.`,
+          : `Saved. This candidate gets ${body.timeMultiplier}× the normal time.`,
       );
       setNote('');
       router.refresh();
@@ -167,17 +167,8 @@ export function AccommodationsPanel({
 
       {candidates.length === 0 ? (
         <p className="muted spaced">
-          {/*
-            `profiles_select_org_admin` is the only policy that returns somebody
-            else's profile, so an examiner reaches this exam and its provisions
-            but not the directory a provision names. Say which role can, rather
-            than offering an empty picker: the rows above are still shown, by
-            the part of the id they carry, because a provision in force is a
-            fact an examiner is entitled to see on their own paper.
-          */}
-          Granting one needs the candidate directory, which only an organisation administrator can
-          read — so the picker is empty here. Ask them to add the provision; it will appear above
-          and apply to every sitting of this examination.
+          {/* An examiner can see provisions but not the directory (RLS), so say who can. */}
+          Only an organisation administrator can add extra time. Ask one to set it up.
         </p>
       ) : (
         <div className="spaced">
@@ -210,10 +201,7 @@ export function AccommodationsPanel({
               data-testid="accommodation-multiplier"
               onChange={(event) => setMultiplier(event.target.value)}
             />
-            <span className="field-hint">
-              Between 1.0 and 3.0, at most two decimal places — the bounds are a constraint on the
-              table, not a rule of this form. 1.25 is the usual 25% provision.
-            </span>
+            <span className="field-hint">From 1 to 3. For example, 1.25 gives 25% extra time.</span>
           </label>
 
           <label className="field" htmlFor="accommodation-note">
@@ -250,11 +238,8 @@ export function AccommodationsPanel({
 
       <div className="spaced">
         <p className="small">
-          <Icon name="clock" size={14} /> A provision applies to this examination, every version
-          of it and every sitting of it — the key is the candidate and the paper, not the window.
-          The extra time is applied by <code>start_attempt()</code> from Postgres&rsquo;s own clock,
-          so it is in the deadline the candidate&rsquo;s timer counts down to rather than something
-          an invigilator has to remember to add.
+          <Icon name="clock" size={14} /> Extra time is added automatically every time this
+          candidate sits this exam.
         </p>
       </div>
     </section>

@@ -65,7 +65,7 @@ export function IntegrityWarningOverlay({
               You have <strong data-testid="warnings-left">{left}</strong> warning
               {left === 1 ? '' : 's'} left.{' '}
               {willSuspend
-                ? 'If this happens again after that, your exam will be submitted automatically and you will not be able to continue.'
+                ? 'After that, your exam will be submitted automatically and you cannot continue.'
                 : 'Each one is recorded for the invigilator.'}
             </>
           ) : willSuspend ? (
@@ -79,8 +79,8 @@ export function IntegrityWarningOverlay({
         </p>
 
         <p className="muted">
-          Stay on this tab until you submit. These warnings are counted on the server, so
-          reloading the page or closing the browser does not reset them.
+          Stay on this tab until you submit. Reloading or closing the page does not reset your
+          warnings.
         </p>
 
         <div className="modal-footer">
@@ -125,8 +125,7 @@ export function SuspendedScreen({
 
       <section className="panel" style={{ borderColor: 'var(--danger)' }}>
         <p style={{ fontSize: '1.1rem' }}>
-          Your exam was suspended and submitted automatically because the exam rules were
-          breached more times than this paper allows.
+          Your exam was submitted automatically because the exam rules were broken too many times.
         </p>
 
         <table className="table">
@@ -181,13 +180,11 @@ export function SupersededScreen() {
 
       <section className="panel" style={{ borderColor: 'var(--warn)' }}>
         <p style={{ fontSize: '1.05rem' }}>
-          Your exam has been opened in another window, another browser or on another device, so
-          this one is no longer active. Answers cannot be saved from here.
+          Your exam was opened in another window or device, so answers cannot be saved from here.
         </p>
         <p>
-          Go back to the window where you were working. If you cannot find it, reload this page
-          to take the exam back over — and tell your invigilator if you did not open it
-          yourself.
+          Go back to that window, or reload this page to continue here. If you did not open it
+          yourself, tell your invigilator.
         </p>
         <button className="btn primary" type="button" onClick={() => window.location.reload()}>
           Reload and take over
@@ -228,8 +225,7 @@ export function PausedOverlay() {
           candidate mid-exam. The person who paused them is standing in the room.
         */}
         <p className="muted" style={{ marginBottom: 0 }}>
-          Please wait. The exam will continue by itself as soon as it is resumed — do not reload
-          or close this page.
+          The exam will continue by itself. Do not reload or close this page.
         </p>
       </div>
     </div>

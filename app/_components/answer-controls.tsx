@@ -88,8 +88,8 @@ export function EssayAnswer({
 
       {overLimit ? (
         <p className="alert" role="status" data-testid="essay-over-limit">
-          You are past the suggested limit. Nothing is cut off and your whole answer is saved —
-          the marker may take length into account.
+          You are past the suggested limit. Your whole answer is saved, but the marker may consider
+          its length.
         </p>
       ) : null}
       {underMinimum ? (
@@ -401,8 +401,8 @@ function PhoneHandoff({
       {token === null ? (
         <>
           <p className="muted">
-            Take the photo on your phone. A link will appear as a QR code; it works once and
-            expires in a few minutes.
+            Scan the QR code with your phone to take the photo. It works once and expires in a few
+            minutes.
           </p>
           <button
             className="btn outline"

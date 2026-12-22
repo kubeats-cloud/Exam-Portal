@@ -73,11 +73,7 @@ export default async function IdentityPage({
         </Card>
       ) : !asksForIdentity ? (
         <Card title={`${sitting.examTitle} — no identity check`}>
-          <p>
-            This examination does not ask for an identity check, so nothing has been captured and
-            there is nothing to verify. Whether a paper asks is frozen with its published version;
-            it is an examiner&rsquo;s decision, not an invigilator&rsquo;s.
-          </p>
+          <p>This exam does not ask for an identity check, so there is nothing to verify.</p>
           <div className="spaced">
             <SittingPicker sittings={sittings} current={sitting.id} />
           </div>
@@ -175,11 +171,8 @@ export default async function IdentityPage({
 
           <div className="spaced">
             <InfoNote icon={(p) => <Icon {...p} name="shield" />}>
-              Verify by eye. No facial recognition is performed at any point, and no face template
-              is computed or stored — the portal holds two photographs and your verdict, nothing
-              more. Captures are deleted automatically after this examination&rsquo;s retention
-              period ({board?.proctoring.retentionDays ?? 0} days), measured from when each one was
-              taken.
+              Compare the two photographs yourself; no facial recognition is used. Photographs are
+              deleted {board?.proctoring.retentionDays ?? 0} days after they are taken.
             </InfoNote>
           </div>
         </>

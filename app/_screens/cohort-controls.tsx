@@ -116,9 +116,7 @@ export function CreateCohortPanel() {
             data-testid="cohort-name"
             onChange={(event) => setName(event.target.value)}
           />
-          <span className="field-hint">
-            Unique within your organisation. This is the name the schedule picker shows.
-          </span>
+          <span className="field-hint">Must be different from your other cohorts.</span>
         </label>
 
         <label className="field" htmlFor="cohort-status">
@@ -269,9 +267,7 @@ export function CohortRowActions({ cohort }: { cohort: CohortSummary }) {
             <option value="archived">Archived</option>
           </select>
           <span className="field-hint">
-            Archiving keeps the cohort and everybody in it, and stops offering it when a sitting is
-            scheduled. It is reversible: last year&rsquo;s section still names who sat last
-            year&rsquo;s paper.
+            Archived cohorts are kept but not offered for new exams. You can undo this.
           </span>
         </div>
 
@@ -279,20 +275,15 @@ export function CohortRowActions({ cohort }: { cohort: CohortSummary }) {
           <p className="notice warn">
             <Icon name="alert" />
             <span>
-              This cohort is assigned to {cohort.assignmentCount}{' '}
-              {cohort.assignmentCount === 1 ? 'sitting' : 'sittings'}. Archiving does{' '}
-              <strong>not</strong> un-assign it — candidates already assigned still sit the paper.
-              Remove the assignment on the sitting itself if that is what you mean.
+              Assigned to {cohort.assignmentCount}{' '}
+              {cohort.assignmentCount === 1 ? 'exam sitting' : 'exam sittings'}. Archiving does{' '}
+              <strong>not</strong> remove candidates from them.
             </span>
           </p>
         ) : null}
 
         <p className="small">
-          There is no Delete here. <code>assignments.cohort_id</code> cascades, so deleting a cohort
-          would silently remove it from every scheduled sitting — including one that opens tomorrow
-          — and leave any attempt already created behind with nothing explaining why. Un-assigning a
-          sitting is a decision about an exam and belongs on the schedule, where it is audited as
-          such.
+          Cohorts cannot be deleted, because that would remove them from scheduled exams.
         </p>
       </Modal>
     </>
@@ -512,11 +503,8 @@ export function CohortMembersButton({
           <div className="notice">
             <Icon name="lock" />
             <span>
-              Your roles cannot read the candidate directory, so there is nobody to pick from here.{' '}
-              <code>profiles_select_org_admin</code> is the only policy that returns somebody
-              else&rsquo;s profile — an <strong>organisation administrator</strong> can add members
-              to this cohort. You can still create, rename and archive cohorts, and see who is in
-              them.
+              Only an <strong>organisation administrator</strong> can add members. Ask one to add
+              them to this cohort.
             </span>
           </div>
         ) : (
@@ -587,12 +575,7 @@ export function CohortMembersButton({
               </div>
             )}
 
-            <p className="small">
-              Anyone in the directory can be added — eligibility for a sitting is the cohort, and a
-              staff account sitting a paper to check it is an ordinary thing to want. The badges say
-              which accounts hold the student role so that is a deliberate choice rather than a
-              surprise.
-            </p>
+            <p className="small">Anyone can be added, including staff who want to check a paper.</p>
           </>
         )}
       </Modal>

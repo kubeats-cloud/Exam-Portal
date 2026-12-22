@@ -183,11 +183,9 @@ export function BulkCandidatesButton({ orgName }: { orgName: string }) {
           <>
             <form onSubmit={runDryRun}>
               <p className="muted">
-                A spreadsheet of external candidates for{' '}
-                <strong>{orgName || 'your organisation'}</strong>. Three columns —{' '}
-                <code>email</code>, <code>fullName</code> and an optional <code>phone</code> —
-                matched by <strong>header text, never by position</strong>, so the rest of the
-                registry&rsquo;s sheet can stay where it is.
+                Upload a list with <code>email</code>, <code>fullName</code> and optional{' '}
+                <code>phone</code> columns to add candidates to{' '}
+                <strong>{orgName || 'your organisation'}</strong>.
               </p>
 
               <div className="field">
@@ -210,9 +208,8 @@ export function BulkCandidatesButton({ orgName }: { orgName: string }) {
                   }}
                 />
                 <span className="field-hint">
-                  Macro-enabled (<code>.xlsm</code>) and legacy (<code>.xls</code>) workbooks are
-                  not accepted — open one and save the sheet as <code>.xlsx</code> or{' '}
-                  <code>CSV UTF-8</code>.
+                  Older <code>.xls</code> and macro <code>.xlsm</code> files must be saved as{' '}
+                  <code>.xlsx</code> or CSV first.
                 </span>
               </div>
 
@@ -223,12 +220,10 @@ export function BulkCandidatesButton({ orgName }: { orgName: string }) {
                   data-testid="bulk-send-email"
                   onChange={(event) => setSendEmail(event.target.checked)}
                 />
-                <span>
-                  Email each candidate their sign-in details and a link to choose a password
-                </span>
+                <span>Email each candidate a link to set their password</span>
               </label>
 
-              <p>
+              <div className="btn-row">
                 <button
                   className="btn primary"
                   type="submit"
@@ -236,22 +231,18 @@ export function BulkCandidatesButton({ orgName }: { orgName: string }) {
                   disabled={busy !== null || !file}
                 >
                   {busy === 'preview' ? 'Checking…' : 'Check the roster'}
-                </button>{' '}
-                <a
-                  className="btn outline"
-                  href="/api/v1/admin/candidates/template"
-                  download
-                >
-                  Template (XLSX)
-                </a>{' '}
+                </button>
+                <a className="btn outline" href="/api/v1/admin/candidates/template" download>
+                  Excel template
+                </a>
                 <a
                   className="btn outline"
                   href="/api/v1/admin/candidates/template?format=csv"
                   download
                 >
-                  Template (CSV)
+                  CSV template
                 </a>
-              </p>
+              </div>
             </form>
 
             {preview ? <Preview preview={preview} /> : null}
@@ -342,16 +333,9 @@ function Preview({ preview }: { preview: CandidateDryRunResult }) {
 
       <p className="muted" style={{ marginTop: '0.75rem' }}>
         {preview.ready ? (
-          <>
-            Nothing has been created yet. An address that already has an account is{' '}
-            <strong>skipped and left exactly as it is</strong> — never renamed, never re-roled and
-            never given a new password.
-          </>
+          <>Nothing has been created yet. Existing accounts will be skipped and not changed.</>
         ) : preview.invalid > 0 ? (
-          <>
-            Nothing has been created. Fix the rows flagged above and upload the sheet again —
-            enrolment does not begin while a row cannot be used at all.
-          </>
+          <>Nothing has been created. Fix the rows marked above and upload the list again.</>
         ) : (
           <>Nothing in this sheet would create an account.</>
         )}

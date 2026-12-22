@@ -1,5 +1,5 @@
 import 'server-only';
-import { ButtonLink, Card, InfoNote } from '@/app/_components/kit';
+import { ButtonLink, Card, InfoNote, LearnMore } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
 
 /**
@@ -33,11 +33,7 @@ export function ScheduleExports({
   return (
     <div className="spaced">
       <Card title="Export this sitting">
-        <p className="muted">
-          Three reports scoped to this sitting alone. Each is re-read from the database under your
-          own permissions when you click it, so a file cannot contain a row this console could not
-          show you — and no cache keeps a copy.
-        </p>
+        <p className="muted">Download reports for this exam sitting.</p>
 
         <div className="row wrap spaced">
           <ButtonLink
@@ -84,29 +80,23 @@ export function ScheduleExports({
           </ButtonLink>
         </div>
 
-        <InfoNote icon={(p) => <Icon {...p} name="shield" />} tone={released > 0 ? 'neutral' : 'warn'}>
-          <p style={{ marginTop: 0 }}>
-            <strong>The marksheet contains released marks only.</strong>{' '}
-            {released > 0
-              ? `${released} ${released === 1 ? 'result is' : 'results are'} released on this sitting and ` +
-                'will appear. A result still held is absent from the file, not shown as a zero.'
-              : 'Nothing is released on this sitting yet, so the export is refused rather than ' +
-                'handing you a file of marks no candidate has been told. Release the results ' +
-                'above, then export.'}{' '}
-            Staff may read a held result on screen — somebody has to look at the marks before
-            deciding to publish them — but a CSV is a copy that leaves the building, and an
-            attempt still awaiting marking has no result row at all.
-          </p>
-          <p style={{ marginBottom: 0 }}>
-            <strong>Candidate names appear only if your roles can read the directory.</strong>{' '}
-            <code>profiles_select_org_admin</code> is the only policy that returns somebody
-            else&rsquo;s profile, so an examiner&rsquo;s file carries candidate IDs with the name
-            column empty. It is left empty rather than filled with the ID, which would be a
-            heading telling you something untrue. <strong>Attendance</strong> lists every assigned
-            candidate — somebody who never opened the paper appears as{' '}
-            <code>ASSIGNED_NO_ATTEMPT</code>, not as absent, because whether they were in the hall
-            is an invigilator&rsquo;s observation and this file cannot know it.
-          </p>
+        <InfoNote
+          icon={(p) => <Icon {...p} name="shield" />}
+          tone={released > 0 ? 'neutral' : 'warn'}
+        >
+          {released > 0
+            ? `The marksheet includes ${released} released ${released === 1 ? 'result' : 'results'}. Held results are left out.`
+            : 'Release the results first to download the marksheet.'}
+          <LearnMore>
+            <p>
+              Papers still waiting to be marked are not in the marksheet. Attendance lists everyone
+              assigned; <code>ASSIGNED_NO_ATTEMPT</code> means they never opened the paper.
+            </p>
+            <p>
+              Candidate names appear only for administrators. Other staff see candidate IDs with the
+              name left blank.
+            </p>
+          </LearnMore>
         </InfoNote>
       </Card>
     </div>

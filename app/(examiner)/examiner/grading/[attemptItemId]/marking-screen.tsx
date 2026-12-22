@@ -173,16 +173,13 @@ export function MarkingScreen({ item }: { item: GradingItemView }) {
 
       {takenOver ? (
         <p className="alert" role="status" data-testid="claimed-elsewhere">
-          Another marker had this item open when you arrived. You may still mark it — the claim is
-          advisory and nothing is locked — but check with them first if you can, so the paper does
-          not get two people&rsquo;s attention and another none.
+          Another marker also has this answer open. Check with them before you mark it.
         </p>
       ) : null}
 
       {reconciling ? (
         <p className="alert" role="alert" data-testid="disputed-banner">
-          The independent marks on this item disagree by more than the exam allows. Your mark
-          settles it and replaces them.
+          The two marks differ by more than this exam allows. Your mark will be the final one.
         </p>
       ) : null}
 
@@ -213,8 +210,8 @@ export function MarkingScreen({ item }: { item: GradingItemView }) {
               <li key={artifact.id} className="artifact">
                 {artifact.scanStatus === 'infected' ? (
                   <span className="alert" role="alert">
-                    This file was quarantined by the file check and cannot be opened. Refer it to
-                    the exam office rather than marking it zero.
+                    This file failed the safety check and cannot be opened. Refer it to the exam
+                    office; do not mark it zero.
                   </span>
                 ) : artifact.kind === 'image' ? (
                   <a
@@ -255,8 +252,7 @@ export function MarkingScreen({ item }: { item: GradingItemView }) {
 
         {item.responseText === null && item.artifacts.length === 0 ? (
           <p className="muted" data-testid="no-answer">
-            The candidate left this question blank. Record the mark you judge it to be worth —
-            usually zero, but that is still your decision to make and to record.
+            No answer was given. You still need to record a mark, usually zero.
           </p>
         ) : null}
       </section>

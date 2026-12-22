@@ -185,12 +185,12 @@ export function LiveBoard({
         <p className="small spaced" style={{ marginBottom: 0 }}>
           {board.integrityTier === 'T1' ? (
             <>
-              Integrity tier <strong>T1</strong> · {board.maxWarnings} warning
+              <strong>Monitored exam</strong> · {board.maxWarnings} warning
               {board.maxWarnings === 1 ? '' : 's'} allowed before an exam is suspended ·{' '}
             </>
           ) : (
             <>
-              Integrity tier <strong>T0</strong> · signals are recorded but never counted ·{' '}
+              <strong>Standard exam</strong> · no warnings are counted ·{' '}
             </>
           )}
           {board.proctoring.identityCheck ? (
@@ -510,10 +510,10 @@ function ConfirmAction({
   const who = row.fullName || row.email;
 
   const blurb: Record<Action, string> = {
-    pause: `Stop ${who}'s clock. They cannot answer while paused, and the time they wait is added back when you resume.`,
-    resume: `Restart ${who}'s clock and give back the paused time. Their deadline moves out by however long they waited.`,
+    pause: `Stop ${who}'s clock. The paused time is added back when you resume.`,
+    resume: `Restart ${who}'s clock and give back the paused time.`,
     extend: `Add time to ${who}'s deadline. Their timer updates within half a minute, without a reload.`,
-    reopen: `Put ${who}'s submitted exam back in progress with a fresh deadline. Any held marks for it are discarded and it will be marked again when they resubmit. This is refused if their result has already been released.`,
+    reopen: `Let ${who} continue with a new deadline. Any held marks are discarded. Not possible once their result is released.`,
     unlock: `Clear ${who}'s failed sign-in lockout so they can try again immediately.`,
   };
 

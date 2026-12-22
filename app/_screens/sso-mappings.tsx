@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DataTable, FormField, FormGrid, InfoNote, StatusBadge } from '@/app/_components/kit';
-import { Icon } from '@/app/_components/icons';
+import { Icon, type IconProps } from '@/app/_components/icons';
 
 /**
  * Claim-based role provisioning — the editor for `sso_role_mappings` (Pass 11).
@@ -32,6 +32,10 @@ import { Icon } from '@/app/_components/icons';
  */
 
 /** Every role a claim may grant. `super_admin` is structurally excluded. */
+/* Module level, not inline: an inline arrow is a new component every keystroke. */
+const AlertGlyph = (props: IconProps) => <Icon {...props} name="alert" />;
+const LockGlyph = (props: IconProps) => <Icon {...props} name="lock" />;
+
 const GRANTABLE = [
   'org_admin',
   'examiner',
@@ -104,7 +108,7 @@ export function SsoMappingsPanel({
 
   if (orgId === null) {
     return (
-      <InfoNote icon={(p) => <Icon {...p} name="alert" />}>
+      <InfoNote icon={AlertGlyph}>
         Your account is not attached to an organisation, so there is nothing to scope a rule to.
       </InfoNote>
     );
@@ -126,7 +130,7 @@ export function SsoMappingsPanel({
       <DataTable
         title="Claim-based role rules"
         head={['Provider', 'Claim', 'Group value', 'Grants', 'Scope', '']}
-        empty="No rule is configured. Every staff role is granted explicitly until one is."
+        empty="No rules yet. Staff roles are given by hand."
         data-testid="sso-mappings-table"
       >
         {mappings.map((row) => (
@@ -186,7 +190,7 @@ export function SsoMappingsPanel({
           <FormField
             label={<span>Claim</span>}
             htmlFor="sso-claim"
-            hint="Which token claim carries the group. Every directory names it differently."
+            hint="The directory field that holds the group name."
           >
             <input
               id="sso-claim"
@@ -246,21 +250,12 @@ export function SsoMappingsPanel({
       </div>
 
       <div className="spaced">
-        <InfoNote icon={(p) => <Icon {...p} name="lock" />}>
-          A rule grants its role in <strong>this organisation only</strong>, and never{' '}
-          <code>super_admin</code> or a global scope — refused by the request schema, by the
-          engine when a login tries to use one, by the function, and by a constraint on the table.
-          Four layers for one rule, because whoever can edit a directory group would otherwise own
-          the deployment. Every save and every removal is audited.
+        <InfoNote icon={LockGlyph}>
+          Rules apply to <strong>this organisation only</strong> and can never create a super admin.
           {elevationEnabled ? null : (
             <>
               {' '}
-              <strong>
-                Claim elevation is switched off in this deployment, so these rules are stored and
-                not applied.
-              </strong>{' '}
-              An institution that has not decided which groups mean &ldquo;examiner&rdquo; should
-              not find out by somebody becoming one.
+              <strong>Rules are saved but not in use, because this feature is switched off.</strong>
             </>
           )}
         </InfoNote>

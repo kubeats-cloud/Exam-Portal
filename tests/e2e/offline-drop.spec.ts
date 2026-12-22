@@ -231,7 +231,7 @@ test.describe('offline drop', () => {
 
     // Answer the last question, then submit immediately — the answer must not be
     // lost to the race between the save and the finalise.
-    const lastPosition = await page.locator('.palette-cell').count();
+    const lastPosition = await page.getByTestId(/^palette-\d+$/).count();
     await page.getByTestId(`palette-${lastPosition}`).click();
     await expect(page.getByTestId('question')).toHaveAttribute(
       'data-position',

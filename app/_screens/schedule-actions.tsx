@@ -91,7 +91,7 @@ export function ScheduleRowActions({
 
       setMessage(
         action === 'cancel'
-          ? 'Cancelled. It no longer appears to candidates, to the invigilator boards or to the pre-create worker.'
+          ? 'Cancelled. Candidates and invigilators no longer see it.'
           : 'Saved. Candidates see the new window immediately.',
       );
       setConfirmCancel(false);
@@ -156,9 +156,7 @@ export function ScheduleRowActions({
         ) : null}
 
         <p className="muted">
-          Currently <strong>{status}</strong>. The two instants below are entered in{' '}
-          <strong>your own</strong> browser&rsquo;s zone and stored in UTC; the zone field is what
-          the window is RENDERED in for everybody else.
+          Currently <strong>{status}</strong>. Enter times in <strong>your own</strong> time zone.
         </p>
 
         <div className="field">
@@ -189,10 +187,7 @@ export function ScheduleRowActions({
             value={zone}
             onChange={(event) => setZone(event.target.value)}
           />
-          <span className="field-hint">
-            Checked against the database&rsquo;s own zone table by a trigger, so a typo is refused
-            rather than stored.
-          </span>
+          <span className="field-hint">The zone candidates see, for example Asia/Kolkata.</span>
         </div>
 
         <div className="field">
@@ -208,17 +203,12 @@ export function ScheduleRowActions({
         </div>
 
         {status === 'cancelled' ? (
-          <p className="small">
-            This sitting is cancelled. Reinstating one is deliberately not offered here: candidates
-            and invigilators have been told it is off, so bringing it back is a new sitting with a
-            new window.
-          </p>
+          <p className="small">This sitting is cancelled. To run it again, create a new one.</p>
         ) : confirmCancel ? (
           <div className="alert" role="alert">
             <p style={{ marginTop: 0 }}>
-              <strong>Cancel this sitting?</strong> It disappears from every candidate&rsquo;s list
-              and from the invigilator boards, and no further attempts are pre-created. Attempts
-              already sat are untouched — their answers, marks and results stay exactly as they are.
+              <strong>Cancel this sitting?</strong> Candidates will no longer see it. Exams already
+              taken are kept. This cannot be undone.
             </p>
             <button
               className="btn primary"

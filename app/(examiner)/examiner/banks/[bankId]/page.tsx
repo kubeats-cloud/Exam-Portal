@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireGroup } from '@/lib/auth/guard';
 import { AppShell } from '@/app/_components/app-shell';
+import { LearnMore } from '@/app/_components/kit';
 import { createClient } from '@/lib/db/server';
-import { Uuid } from '@/lib/contracts';
+import { QUESTION_TYPE_LABELS, Uuid } from '@/lib/contracts';
 import { RevealAnswerKey } from './reveal-answer-key';
 
 export const metadata = { title: 'Bank' };
@@ -55,6 +56,9 @@ export default async function BankPage({
       pageLabel="Browse questions"
       actions={
         <>
+          <a className="btn outline" href={`/api/v1/banks/${bankId}/qti-export`}>
+            Export (QTI)
+          </a>
           <Link className="btn outline" href="/examiner/import">
             Import questions
           </Link>
@@ -64,37 +68,22 @@ export default async function BankPage({
         </>
       }
     >
+      {/*
+        Pass 13's export is a plain link in the header, because the response IS
+        the file: the route authorises (a package contains the mark scheme) and
+        reads every answer key through get_answer_key(), which audits each one.
+      */}
       <p className="muted">
-        {bank.description || 'No description.'} · {questions?.length ?? 0} questions ·{' '}
-        {bank.owner_id === profile.id ? 'owned by you' : 'owned by a colleague'}
+        {questions?.length ?? 0} questions ·{' '}
+        {bank.owner_id === profile.id ? 'owned by you' : 'owned by a colleague'}. Exported files
+        contain the answers, so keep them safe.
       </p>
-
-      <p>
-        <Link className="btn primary" href={`/examiner/banks/${bankId}/new`}>
-          Write a question
-        </Link>{' '}
-        <Link className="btn outline" href="/examiner/import">
-          Import from a file
-        </Link>{' '}
-        {/*
-          Pass 13. A plain link, because the response IS the file: the route
-          authorises (a package contains the mark scheme), reads every answer key
-          through get_answer_key() — which audits each one — and streams a zip.
-          A fetch-and-blob would add a spinner and lose the browser's own
-          download handling.
-        */}
-        <a className="btn outline" href={`/api/v1/banks/${bankId}/qti-export`}>
-          Export as QTI 2.1
-        </a>
-      </p>
-
-      <p className="muted">
-        A QTI 2.1 export is a zip of standard <code>&lt;assessmentItem&gt;</code> XML plus an IMS
-        manifest, readable by any QTI 2.1 system, and re-importable here. It contains the{' '}
-        <strong>answer keys</strong>, so treat the file as you would a question paper. Coding
-        questions are not included — QTI 2.1 has no interaction for them — and the package&rsquo;s
-        README lists everything else the format cannot carry.
-      </p>
+      <LearnMore>
+        <p>
+          The export is a QTI 2.1 package that other assessment systems can read. Coding questions
+          are not included; the README inside lists anything else that was left out.
+        </p>
+      </LearnMore>
 
       <section className="panel">
         <h2>Questions</h2>
@@ -105,8 +94,8 @@ export default async function BankPage({
                 <tr>
                   <th>Ref</th>
                   <th>Type</th>
-                  <th>Stem</th>
-                  <th>Answers</th>
+                  <th>Question</th>
+                  <th>Options</th>
                   <th>Marks</th>
                   <th>Tags</th>
                   <th>Answer key</th>
@@ -150,10 +139,14 @@ export default async function BankPage({
                     <tr key={question.id}>
                       <td className="muted">{question.external_ref ?? '—'}</td>
                       <td>
-                        <code>{current?.type ?? '—'}</code>
+                        {(QUESTION_TYPE_LABELS as Record<string, string>)[
+                          current?.type ?? ''
+                        ]?.split(' — ')[0] ??
+                          current?.type ??
+                          '—'}
                       </td>
-                      <td style={{ maxWidth: '20rem' }}>{current?.stem_rich ?? '—'}</td>
-                      <td className="muted">
+                      <td className="cell-text">{current?.stem_rich ?? '—'}</td>
+                      <td className="muted cell-text">
                         {answerList}
                         {imageCount > 0 ? (
                           <>

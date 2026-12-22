@@ -106,9 +106,7 @@ export function SebPanel({
       setConfigKey('');
       setBrowserKeys('');
       setQuitPassword('');
-      setMessage(
-        'Saved, and the .seb file regenerated. Keys are stored hashed-or-unreadable and are never returned.',
-      );
+      setMessage('Saved. The .seb file has been updated.');
     } catch {
       setError('Network error. Nothing was saved.');
     } finally {
@@ -178,11 +176,7 @@ export function SebPanel({
 
           {!requireSeb ? (
             <p className="muted">
-              This version&rsquo;s settings do not require Safe Exam Browser, so nothing here is
-              enforced at the door. The requirement is{' '}
-              <code>settings_jsonb.seb.require_seb</code>, frozen with the version and set when the
-              examination is created — a published paper&rsquo;s lockdown must not change under the
-              candidates sitting it. Keys may still be entered now and rotated later.
+              This exam does not require Safe Exam Browser, so these keys are not in use.
             </p>
           ) : null}
 
@@ -217,8 +211,7 @@ export function SebPanel({
                 onChange={(event) => setBrowserKeys(event.target.value)}
               />
               <span className="field-hint">
-                One per SEB build in use at the centre, separated by spaces, commas or new lines.
-                Saving REPLACES the stored set — this is how a key is rotated after a lab upgrade.
+                One key per line. Saving replaces all the existing keys.
               </span>
             </label>
 
@@ -246,10 +239,7 @@ export function SebPanel({
                 data-testid="seb-quit-password"
                 onChange={(event) => setQuitPassword(event.target.value)}
               />
-              <span className="field-hint">
-                Hashed before storage and never kept in plaintext, which is also why it cannot be
-                read back or shown here.
-              </span>
+              <span className="field-hint">Note it down: it cannot be shown again.</span>
             </label>
 
             <button
@@ -268,14 +258,17 @@ export function SebPanel({
             switch it on is taken. A control that claims more than it enforces is
             worse than no control at all.
           */}
-          <div className="spaced" data-testid="seb-assurance">
-            <h3>What this does and does not guarantee</h3>
+          <p className="muted small">
+            Safe Exam Browser makes cheating harder, not impossible. Supervise the room as well.
+          </p>
+          <details className="learn-more" data-testid="seb-assurance">
+            <summary>Learn more: what this does and does not guarantee</summary>
             <ul className="plain-list">
               {status.assurance.map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
-          </div>
+          </details>
         </>
       )}
     </section>

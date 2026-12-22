@@ -85,9 +85,8 @@ export function DocumentUpload({
     <>
       <form className="panel" onSubmit={upload}>
         <h2>PDF-assisted import (PDF, Q&amp;A document or QTI package)</h2>
-        <p className="muted" style={{ marginTop: '-0.35rem' }}>
-          For when all you have is last year&rsquo;s paper. The file is read in the background
-          and you check every question before anything is written.
+        <p className="muted">
+          Turn an existing question paper into questions. You check each one before it is added.
         </p>
 
         {error ? (
@@ -147,7 +146,7 @@ export function DocumentUpload({
             data-testid="draft-file"
           />
           <span className="field-hint">
-            A spreadsheet does not go here &mdash; use <b>Structured spreadsheet</b> above.
+            For CSV or Excel files, use <b>Structured spreadsheet</b> above.
           </span>
         </label>
 
@@ -160,13 +159,6 @@ export function DocumentUpload({
           {busy ? 'Uploading…' : 'Upload and read'}
         </button>
 
-        <p className="muted" style={{ marginTop: '0.75rem' }}>
-          The file is read in the background and turned into <strong>draft</strong> questions.
-          You are then taken to the <strong>review screen</strong>, where you check every question
-          one at a time; nothing is added to the bank until you press confirm there, and this path
-          never publishes on its own. Figures are not imported; attach them by hand afterwards.
-        </p>
-
         {/*
           The layout specification, on the screen where the file is chosen.
 
@@ -178,15 +170,12 @@ export function DocumentUpload({
           that satisfies every one of them and can be uploaded as it stands.
         */}
         <details className="spaced" data-testid="draft-help">
-          <summary>
-            <b>What this importer can read</b> — and a sample paper to compare yours against
-          </summary>
+          <summary>Learn more: supported layouts and a sample paper</summary>
 
           <div style={{ marginTop: '0.75rem' }}>
             <p>
-              Questions are recognised by the conventions a printed paper already uses. A
-              document that does not follow them is reported as unreadable rather than guessed
-              at, and nothing is written.
+              Your document should follow this layout. If it cannot be read, nothing is added.
+              Pictures are not imported, so add them afterwards.
             </p>
 
             <ul>
@@ -197,37 +186,30 @@ export function DocumentUpload({
               ))}
             </ul>
 
+            <p>
+              <strong>QTI packages:</strong> version 2.1 only. Questions this portal cannot support
+              are marked for you to rewrite or leave out.
+            </p>
+
             <pre className="sample-document" aria-label="Sample question paper layout">
               {SAMPLE_DOCUMENT_LINES.join('\n')}
             </pre>
 
             <p style={{ marginBottom: 0 }}>
               <a className="btn outline btn-small" href="/api/v1/imports/sample" download>
-                Download the sample paper (PDF)
+                Sample paper (PDF)
               </a>{' '}
               <a
                 className="btn outline btn-small"
                 href="/api/v1/imports/sample?format=txt"
                 download
               >
-                Download it as a text document
+                Sample paper (text)
               </a>{' '}
-              <span className="muted">
-                Either file imports as it stands — upload one to see the whole path work.
-              </span>
+              <span className="muted">Upload either file to try it out.</span>
             </p>
           </div>
         </details>
-
-        <p className="muted" style={{ marginBottom: 0 }}>
-          A <strong>QTI 2.1 content package</strong> (a zip holding{' '}
-          <code>imsmanifest.xml</code> and one XML file per question) maps multiple choice,
-          true/false, numeric entry, ordering, matching, extended text and uploads onto this
-          platform&rsquo;s own question types. Anything it cannot represent — a hotspot question,
-          an exact-match short answer, an item asking two questions at once — is{' '}
-          <strong>flagged for you on the review screen</strong>, never dropped quietly and never
-          guessed at. QTI 1.2 and QTI 3.0 packages are not read.
-        </p>
       </form>
 
       {drafts.length > 0 ? (

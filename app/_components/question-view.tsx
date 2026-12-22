@@ -349,7 +349,7 @@ export function QuestionView({
            */
           <p className="muted" data-testid="artifact-preview">
             {question.type === 'photo_upload'
-              ? 'The candidate attaches photographs here — from a file, this machine’s camera, or their phone via a QR code.'
+              ? 'Candidates add photographs here, from a file, a camera or their phone.'
               : 'The candidate attaches a file here.'}
           </p>
         )

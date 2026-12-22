@@ -193,16 +193,10 @@ export function RoleGrantButton({
             data-testid={`role-reason-${userId}`}
             onChange={(event) => setReason(event.target.value)}
           />
-          <span className="field-hint">
-            Required. An audit of an exam board asks who made this person an examiner and why; a
-            blank answer is no answer.
-          </span>
+          <span className="field-hint">Required. This is kept on record.</span>
         </div>
 
-        <p className="small">
-          The grant is scoped to this organisation. Taking authority away is as ordinary and as
-          audited as giving it, which is why both are on one form.
-        </p>
+        <p className="small">Applies to this organisation only.</p>
       </Modal>
     </>
   );

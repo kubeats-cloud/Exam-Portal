@@ -685,6 +685,23 @@ export function InfoNote({
 }
 
 /**
+ * A longer explanation, closed until somebody asks for it.
+ *
+ * Screens carry ONE line of help; anything longer goes in here. Native
+ * `<details>`, for the reasons given on `FAQAccordion`. It is block content, so
+ * it belongs beside a `<p>` or inside an `InfoNote`, never inside a `<p>` or a
+ * `<label>`.
+ */
+export function LearnMore({ children }: { children: React.ReactNode }) {
+  return (
+    <details className="learn-more">
+      <summary>Learn more</summary>
+      <div className="learn-more-body">{children}</div>
+    </details>
+  );
+}
+
+/**
  * A labelled progress bar.
  *
  * `value` is a percentage, clamped here so a caller's bad arithmetic produces a

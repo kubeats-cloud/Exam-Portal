@@ -304,9 +304,7 @@ export async function marksheetExport(
 
   if (released.length === 0) {
     return {
-      error:
-        'Results have not been released for this sitting. A marksheet contains released marks ' +
-        'only — release the results first, then export.',
+      error: 'Results have not been released for this sitting. Release them first, then export.',
       status: 409,
     };
   }

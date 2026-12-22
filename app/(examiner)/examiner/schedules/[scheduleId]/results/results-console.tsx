@@ -149,8 +149,8 @@ export function ResultsConsole({
         {summary.graded < summary.attempts ? (
           <p className="muted">
             {summary.attempts - summary.graded} attempt
-            {summary.attempts - summary.graded === 1 ? '' : 's'} not graded yet. Only finalised
-            attempts are marked; the worker picks up the rest automatically.
+            {summary.attempts - summary.graded === 1 ? ' is' : 's are'} not graded yet. This updates
+            automatically.
           </p>
         ) : null}
 
@@ -158,15 +158,12 @@ export function ResultsConsole({
           <p className="alert" role="status" data-testid="marking-outstanding">
             <strong>
               {progress.attemptsAwaitingMarking} paper
-              {progress.attemptsAwaitingMarking === 1 ? '' : 's'} still need a person to mark them.
+              {progress.attemptsAwaitingMarking === 1 ? '' : 's'} still to be marked by hand
             </strong>{' '}
-            {progress.pending} question{progress.pending === 1 ? '' : 's'} unmarked
+            ({progress.pending} question{progress.pending === 1 ? '' : 's'}
             {progress.inReview > 0 ? `, ${progress.inReview} being marked` : ''}
-            {progress.disputed > 0
-              ? `, ${progress.disputed} disputed and waiting for a senior marker`
-              : ''}
-            . Those attempts have no result at all yet, so releasing now publishes the rest of the
-            cohort and leaves them out — and a release cannot be undone.{' '}
+            {progress.disputed > 0 ? `, ${progress.disputed} disputed` : ''}). Releasing now leaves
+            them out and cannot be undone.{' '}
             <Link href="/examiner/grading">Open the marking queue</Link>
           </p>
         ) : null}
@@ -174,9 +171,10 @@ export function ResultsConsole({
         {confirming ? (
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
             <p>
-              <strong>Release {summary.held} held result{summary.held === 1 ? '' : 's'}?</strong>{' '}
-              Candidates will see their marks immediately and will be emailed. This cannot be
-              undone.
+              <strong>
+                Release {summary.held} result{summary.held === 1 ? '' : 's'}?
+              </strong>{' '}
+              Candidates will see their marks right away. This cannot be undone.
             </p>
             <label className="field">
               <span>Note for the audit trail (optional)</span>
@@ -223,9 +221,8 @@ export function ResultsConsole({
 
         {!summary.windowClosed && summary.releasePolicy === 'after_close' ? (
           <p className="muted" style={{ marginTop: '0.75rem', marginBottom: 0 }}>
-            This exam releases automatically when the window closes. Releasing now overrides that —
-            use it only if you intend candidates to see their marks while others may still be
-            sitting.
+            Results release automatically when the exam closes. Releasing now shows marks while
+            others may still be writing.
           </p>
         ) : null}
       </section>
@@ -260,7 +257,7 @@ function AnalyticsPanel({
         <p className="muted" style={{ marginBottom: 0 }}>
           {analytics?.status === 'failed'
             ? `The last computation failed: ${analytics.error ?? 'unknown error'}. It has been requeued.`
-            : 'Being computed by the worker. Reload in a moment — analytics are never computed inside a page request.'}
+            : 'Being prepared. Reload in a moment.'}
         </p>
       </section>
     );

@@ -389,10 +389,7 @@ export function ExamRunner({
       ) : null}
 
       {!session.online ? (
-        <p className="alert offline-banner" role="status" data-testid="offline-banner">
-          You are offline. Your answers are being stored on this device and will sync automatically
-          when the connection returns. Keep working.
-        </p>
+        <p className="alert offline-banner" role="status" data-testid="offline-banner">You are offline. Keep working: your answers are saved on this device and will be sent when you reconnect.</p>
       ) : null}
 
       {session.fatal ? (
@@ -634,7 +631,7 @@ export function ExamRunner({
 
             <p className="small spaced">
               {proctoring?.liveSnapshots && proctoring.consent === 'consented'
-                ? 'Still photographs only — no video and no sound are recorded, and no face matching is performed. Only the invigilators for this sitting can see them.'
+                ? 'Still photographs only: no video, sound or face matching. Only exam staff can see them.'
                 : 'No photograph, video or sound is recorded during this examination.'}
             </p>
           </section>
@@ -800,14 +797,8 @@ function ReadyScreen({
             {state.timeMultiplier > 1 ? ' (including your approved extra time)' : ''}.
           </li>
           <li>Your answers save automatically as you work.</li>
-          <li>
-            If your connection drops, keep answering — answers are stored on this device and sync
-            when the connection returns.
-          </li>
-          <li>
-            The exam submits itself when the time runs out. You can submit earlier from the Submit
-            button.
-          </li>
+          <li>If your connection drops, keep answering. Your answers are sent when it returns.</li>
+          <li>The exam submits itself when time runs out. You can also submit earlier.</li>
           <li>Use the palette on the right to move between questions and mark any for review.</li>
         </ul>
       </section>
@@ -841,14 +832,8 @@ function ReadyScreen({
                 ? 'After that your exam is submitted automatically and you cannot continue.'
                 : 'Each further occurrence is recorded for the invigilator.'}
             </li>
-            <li>
-              The count is kept on the server. Reloading the page, clearing your browser or
-              using a different device does not reset it.
-            </li>
-            <li>
-              Only one window may sit this exam at a time. Opening it elsewhere takes over, and
-              this one stops saving.
-            </li>
+            <li>Reloading the page or changing device does not reset it.</li>
+            <li>Use only one window. Opening the exam elsewhere stops this one from saving.</li>
             {integrity.countedEvents > 0 ? (
               <li data-testid="integrity-prior-count">
                 <strong>
@@ -859,10 +844,7 @@ function ReadyScreen({
               </li>
             ) : null}
           </ul>
-          <p className="muted" style={{ marginBottom: 0 }}>
-            If your browser will not open full screen, carry on — you will not be penalised for
-            that. Tell the invigilator so it is on the record.
-          </p>
+          <p className="muted" style={{ marginBottom: 0 }}>If full screen does not open, carry on and tell the invigilator. You will not be penalised.</p>
         </section>
       ) : null}
 
@@ -899,10 +881,7 @@ function ReadyScreen({
               {proctoring.retentionDays === 1 ? '' : 's'}, seen only by the invigilators and
               reviewers for this session, and then deleted.
             </li>
-            <li>
-              <strong>You can decline.</strong> The next screen explains exactly what is captured
-              and offers another way to sit the exam.
-            </li>
+            <li><strong>You can decline.</strong> The next screen explains the other way to sit the exam.</li>
           </ul>
         </section>
       ) : null}

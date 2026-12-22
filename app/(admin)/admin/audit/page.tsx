@@ -75,11 +75,7 @@ export default async function AuditPage() {
 
       <div className="spaced">
         <InfoNote icon={(p) => <Icon {...p} name="lock" />}>
-          Append-only, enforced four ways: no UPDATE or DELETE policy, revoked grants,
-          statement-level triggers that reject UPDATE, DELETE and TRUNCATE even for the service
-          role, and no foreign key out of this table that a cascade could travel along. An action
-          missing from the audit vocabulary is silently not audited, so a new one is added to the
-          enum in the same commit as the code that emits it.
+          This log is permanent: entries cannot be edited or deleted by anyone.
         </InfoNote>
       </div>
     </AppShell>

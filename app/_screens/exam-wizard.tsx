@@ -15,8 +15,9 @@ import {
   Toggle,
   WizardProgress,
   WizardRail,
+  LearnMore,
 } from '@/app/_components/kit';
-import { Icon } from '@/app/_components/icons';
+import { Icon, type IconProps } from '@/app/_components/icons';
 
 /**
  * Create examination — the prototype's eight-step `builder()`.
@@ -67,7 +68,17 @@ const STEPS = [
   'Review & publish',
 ];
 
+/*
+  Declared once, at module level. Written inline (`icon={(p) => …}`) each of
+  these was a NEW component type on every keystroke, so React unmounted and
+  rebuilt it, the same mistake that costs an input its focus.
+*/
+const ShieldIcon = (props: IconProps) => <Icon {...props} name="shield" />;
+const UploadIcon = (props: IconProps) => <Icon {...props} name="upload" />;
+
 interface SectionDraft {
+  /** Stable identity for the list key; never sent to the server. */
+  uid: number;
   title: string;
   bankId: string;
   drawCount: number;
@@ -95,7 +106,7 @@ export function ExamWizard({
 
   /* 2 — question paper */
   const [sections, setSections] = useState<SectionDraft[]>([
-    { title: 'Section A', bankId: banks[0]?.id ?? '', drawCount: 10 },
+    { uid: 0, title: 'Section A', bankId: banks[0]?.id ?? '', drawCount: 10 },
   ]);
 
   /* 3 — marking scheme and navigation */
@@ -287,7 +298,7 @@ export function ExamWizard({
           {step === 1 ? (
             <>
               <h2>Basic information</h2>
-              <p>Set the examination&rsquo;s identity. Everything else can change until it is published.</p>
+              <p>Give your exam a name and a short description.</p>
               <FormGrid>
                 <FormField label="Examination name" htmlFor="w-title">
                   <input
@@ -303,7 +314,7 @@ export function ExamWizard({
                 <FormField
                   label="Course code and description"
                   htmlFor="w-description"
-                  hint="Begin with the course code — the candidate's screens read it from here."
+                  hint="Start with the course code. Candidates see it."
                 >
                   <input
                     id="w-description"
@@ -322,20 +333,17 @@ export function ExamWizard({
             <>
               <h2>Question paper</h2>
               <p>
-                A paper is composed of sections, each drawing questions from a bank. The draw is
-                SEEDED per candidate, so everybody sits a different paper of the same shape and the
-                same paper twice if they reload.
+                Choose where questions come from. Each candidate gets their own random selection.
               </p>
 
               {banks.length === 0 ? (
                 <InfoNote tone="warn">
-                  You have no active question bank to draw from. Create one and import or author
-                  questions into it first — a section with nothing to draw cannot be published.
+                  You need a question bank with questions in it first.
                 </InfoNote>
               ) : (
                 <Stack>
                   {sections.map((section, index) => (
-                    <div className="panel" key={index}>
+                    <div className="panel" key={section.uid}>
                       <FormGrid>
                         <FormField label="Section title" htmlFor={`w-section-${index}`}>
                           <input
@@ -401,6 +409,7 @@ export function ExamWizard({
                         setSections((current) => [
                           ...current,
                           {
+                            uid: Math.max(-1, ...current.map((entry) => entry.uid)) + 1,
                             title: `Section ${String.fromCharCode(65 + current.length)}`,
                             bankId: banks[0]?.id ?? '',
                             drawCount: 10,
@@ -414,9 +423,8 @@ export function ExamWizard({
                   </div>
 
                   <InfoNote>
-                    Fixed questions, pool filters by tag, type and difficulty, per-section scoring
-                    and marks overrides are all set in the section builder after this wizard —
-                    which is also where the draft is validated and published.
+                    You can pick specific questions and adjust marks on the next screen, after
+                    creating the exam.
                   </InfoNote>
                 </Stack>
               )}
@@ -426,7 +434,7 @@ export function ExamWizard({
           {step === 3 ? (
             <>
               <h2>Marking scheme and navigation</h2>
-              <p>How long the paper runs, and how a candidate may move through it.</p>
+              <p>Set the time limit and how candidates move between questions.</p>
               <FormGrid>
                 <FormField label="Timing" htmlFor="w-timing">
                   <select
@@ -470,9 +478,7 @@ export function ExamWizard({
               <CheckRow>
                 <div>
                   <b>Shuffle question order per candidate</b>
-                  <p className="small">
-                    Seeded, so a candidate&rsquo;s own order is stable across reloads.
-                  </p>
+                  <p className="small">Each candidate sees the questions in a different order.</p>
                 </div>
                 <Toggle
                   on={shuffleQuestions}
@@ -494,9 +500,8 @@ export function ExamWizard({
 
               <div className="spaced">
                 <InfoNote>
-                  Negative marking, partial credit and per-question marks overrides are set per
-                  SECTION in the builder, because a paper commonly marks its choice section and
-                  its written section differently.
+                  Negative marking and part marks are set for each section after you create the
+                  exam.
                 </InfoNote>
               </div>
             </>
@@ -511,7 +516,7 @@ export function ExamWizard({
                 <FormField
                   label="Eligible cohort"
                   htmlFor="w-cohort"
-                  hint="Carried through to the Schedules screen, where the sitting is created."
+                  hint="You will choose the cohort again when you schedule the exam."
                 >
                   <select
                     id="w-cohort"
@@ -530,10 +535,7 @@ export function ExamWizard({
 
               <div className="spaced">
                 <InfoNote tone="warn">
-                  A sitting can only be scheduled against a PUBLISHED version — a database trigger
-                  enforces it, because the paper must not change under an assigned candidate. So
-                  this step records who should sit it; the window itself is created on the
-                  Schedules screen once you have published, which is one click from here.
+                  Choose dates and times on the Schedules screen after you publish.
                 </InfoNote>
               </div>
             </>
@@ -542,17 +544,17 @@ export function ExamWizard({
           {step === 5 ? (
             <>
               <h2>Proctoring settings</h2>
-              <p>What the server watches for, and what it does about it.</p>
+              <p>Choose how closely candidates are monitored.</p>
 
               <FormGrid>
-                <FormField label="Integrity tier" htmlFor="w-tier">
+                <FormField label="Monitoring" htmlFor="w-tier">
                   <select
                     id="w-tier"
                     value={integrityTier}
                     onChange={(event) => setIntegrityTier(event.target.value as 'T0' | 'T1')}
                   >
-                    <option value="T0">T0 — randomised papers only</option>
-                    <option value="T1">T1 — monitored: full screen, tab-switch warnings</option>
+                    <option value="T0">Standard — leaving the exam is not counted</option>
+                    <option value="T1">Monitored — warnings for leaving the exam</option>
                   </select>
                 </FormField>
                 {integrityTier === 'T1' ? (
@@ -573,9 +575,7 @@ export function ExamWizard({
                 <CheckRow>
                   <div>
                     <b>Run the examination in full screen</b>
-                    <p className="small">
-                      Leaving full screen is counted where the browser supports it at all.
-                    </p>
+                    <p className="small">Leaving full screen counts as a warning.</p>
                   </div>
                   <Toggle
                     on={fullscreenRequired}
@@ -589,8 +589,7 @@ export function ExamWizard({
                 <div>
                   <b>Identity check before the paper starts</b>
                   <p className="small">
-                    An identity card and a live photograph, with consent. No face recognition is
-                    performed at any point.
+                    Candidates photograph their ID card and themselves, with consent.
                   </p>
                 </div>
                 <Toggle
@@ -603,10 +602,7 @@ export function ExamWizard({
               <CheckRow>
                 <div>
                   <b>Periodic still photographs</b>
-                  <p className="small">
-                    Stills, never video. The interval and the cap are the engine&rsquo;s and are
-                    applied by the database.
-                  </p>
+                  <p className="small">Occasional photographs during the exam. Never video.</p>
                 </div>
                 <Toggle
                   on={liveSnapshots}
@@ -629,9 +625,8 @@ export function ExamWizard({
                 <div>
                   <b>Require Safe Exam Browser</b>
                   <p className="small">
-                    Every request is verified against the centre&rsquo;s keys, and a browser that
-                    cannot produce them is refused. Enter the keys on the examination&rsquo;s page
-                    after it is created, or nobody will be able to sit it.
+                    Only lab computers with your centre&rsquo;s keys can open the exam. Add the keys
+                    after creating it, or nobody can start.
                   </p>
                 </div>
                 <Toggle
@@ -643,11 +638,15 @@ export function ExamWizard({
               </CheckRow>
 
               {requireSeb ? (
-                <InfoNote icon={(p) => <Icon {...p} name="shield" />}>
-                  A Config Key can be recomputed from the <code>.seb</code> file it came from, so
-                  this raises the cost of cheating and does not make the browser trustworthy.
-                  Supervised invigilation is still what the paper depends on. The lockdown also
-                  cannot run on a phone, which is why the photograph hand-off stays outside it.
+                <InfoNote icon={ShieldIcon}>
+                  This does not replace an invigilator in the room.
+                  <LearnMore>
+                    <p>
+                      It makes cheating harder but not impossible, because a determined person can
+                      copy the settings. It does not run on phones, so candidates can still
+                      photograph handwritten answers with theirs.
+                    </p>
+                  </LearnMore>
                 </InfoNote>
               ) : null}
 
@@ -681,7 +680,7 @@ export function ExamWizard({
                   <FormField
                     label="What a candidate who declines is offered"
                     htmlFor="w-decline"
-                    hint="Required. A refusal path that leads nowhere is not a question."
+                    hint="Required. Tell candidates what to do instead."
                   >
                     <textarea
                       id="w-decline"
@@ -694,11 +693,9 @@ export function ExamWizard({
               ) : null}
 
               <div className="spaced">
-                <InfoNote icon={(p) => <Icon {...p} name="shield" />}>
-                  The warning count and the suspend decision are the SERVER&rsquo;s, taken in the
-                  transaction that records the event — no request body has a field for a count. A
-                  candidate suspended in error can be reopened from the invigilator console, with
-                  a reason that goes to the audit log.
+                <InfoNote icon={ShieldIcon}>
+                  Warnings are counted automatically. An invigilator can reopen an exam that was
+                  stopped by mistake.
                 </InfoNote>
               </div>
             </>
@@ -709,34 +706,21 @@ export function ExamWizard({
               <h2>Answer upload settings</h2>
               <p>How a candidate attaches written or photographed working.</p>
 
-              <InfoNote icon={(p) => <Icon {...p} name="upload" />}>
-                Which capture methods an answer offers is a property of the QUESTION TYPE, not of
-                the examination. A <code>photo_upload</code> question offers all three wherever it
-                appears — the file picker, the in-browser camera, and a single-use phone hand-off
-                scoped to that one question — and a <code>file_upload</code> question offers the
-                picker. There is nothing to switch on here, so there are no switches.
+              <InfoNote icon={UploadIcon}>
+                Nothing to set here. Upload options depend on the question type you choose.
               </InfoNote>
 
               <div className="spaced">
                 <FactRow label="Pages per answer">Up to 5</FactRow>
                 <FactRow label="Maximum file size">10 MB per page</FactRow>
-                <FactRow label="Accepted types">
-                  JPEG, PNG and PDF — decided from the BYTES, never from what the browser claims
-                </FactRow>
-                <FactRow label="Phone hand-off">
-                  Single-use, expiring, scoped to one question, carries no session
-                </FactRow>
-                <FactRow label="Storage">
-                  A private bucket with no policy: one way in, one way out, both authorised by the
-                  portal&rsquo;s own predicates
-                </FactRow>
+                <FactRow label="Accepted types">JPEG, PNG and PDF</FactRow>
+                <FactRow label="Phone hand-off">A one-time QR code for each question</FactRow>
+                <FactRow label="Storage">Private</FactRow>
               </div>
 
               <div className="spaced">
                 <InfoNote tone="warn">
-                  The content-type gate verifies magic bytes against the declared type and refuses
-                  archives and SVG. It is not antivirus, and it is named and documented as what it
-                  is.
+                  File types are checked, but files are not scanned for viruses.
                 </InfoNote>
               </div>
             </>
@@ -768,7 +752,7 @@ export function ExamWizard({
               <CheckRow>
                 <div>
                   <b>Show the score</b>
-                  <p className="small">A released result with this off confirms submission only.</p>
+                  <p className="small">If off, candidates only see that they submitted.</p>
                 </div>
                 <Toggle
                   on={showScore}
@@ -791,8 +775,7 @@ export function ExamWizard({
                 <div>
                   <b>Let candidates review their answers</b>
                   <p className="small">
-                    Opens the answer key. Only after release, and never while any sitting of this
-                    paper is still open.
+                    Shows correct answers, only after release and once every sitting has closed.
                   </p>
                 </div>
                 <Toggle
@@ -803,11 +786,7 @@ export function ExamWizard({
               </CheckRow>
 
               <div className="spaced">
-                <InfoNote>
-                  Releasing a score early is a choice; releasing a KEY early is a leak — which is
-                  why answer review is gated four ways and one of them is &ldquo;no sitting of this
-                  paper is still open&rdquo;.
-                </InfoNote>
+                <InfoNote>Use &ldquo;When the window closes&rdquo; if you are unsure.</InfoNote>
               </div>
             </>
           ) : null}
@@ -829,8 +808,8 @@ export function ExamWizard({
                   .filter(Boolean)
                   .join(' and ') || 'none'}
               </FactRow>
-              <FactRow label="Integrity">
-                {integrityTier === 'T1' ? `T1 · ${maxWarnings} warnings` : 'T0'}
+              <FactRow label="Monitoring">
+                {integrityTier === 'T1' ? `Monitored · ${maxWarnings} warnings` : 'Standard'}
               </FactRow>
               <FactRow label="Proctoring">
                 {[identityCheck ? 'identity check' : null, liveSnapshots ? 'stills' : null]
@@ -849,10 +828,9 @@ export function ExamWizard({
 
               <Divider />
 
-              <InfoNote icon={(p) => <Icon {...p} name="shield" />}>
-                Creating writes a DRAFT version. Nothing is live until you publish it in the
-                section builder — publishing freezes the paper and its settings, after which only a
-                new version can change them.
+              <InfoNote icon={ShieldIcon}>
+                Check these settings now: they cannot be edited after this step. Candidates see nothing until you
+                publish and schedule the exam.
               </InfoNote>
 
               {progress ? <p className="small spaced">{progress}</p> : null}

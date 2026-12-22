@@ -640,7 +640,7 @@ export function Receipt({
 
           <p className="spaced" data-testid="receipt-reason">
             {suspended
-              ? 'This exam was suspended and submitted automatically because the exam rules were breached more times than this paper allows. Your answers up to that point have been saved and an invigilator will review it.'
+              ? 'This exam was suspended and submitted because the exam rules were broken too many times. Your answers are saved and an invigilator will review it.'
               : submitReason === 'invigilator'
                 ? 'An invigilator submitted this exam on your behalf.'
                 : auto
@@ -706,8 +706,7 @@ export function Receipt({
           </div>
 
           <p className="small spaced">
-            Keep the reference above. Results are released according to this exam&apos;s policy —
-            submitting does not publish a score.
+            Keep the reference above. Your result will appear once it is released.
           </p>
         </section>
 

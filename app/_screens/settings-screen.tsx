@@ -112,10 +112,7 @@ export async function SettingsScreen({
 
           <div className="spaced">
             <InfoNote icon={(p) => <Icon {...p} name="clock" />}>
-              A sitting&rsquo;s zone is a rendering hint validated against the database&rsquo;s own
-              zone table; the instant itself is UTC. An examination&rsquo;s duration, navigation
-              mode, marking scheme and release policy are frozen with its published version and
-              are set in the builder, not here.
+              Exam settings such as duration and marking are set in each exam, not here.
             </InfoNote>
           </div>
         </Card>
@@ -126,24 +123,19 @@ export async function SettingsScreen({
               <h3>Set in the deployment environment</h3>
               <ul className="plain-list">
                 <li>
-                  <b>Identity provider</b> — issuer, client id and secret. A secret in the
-                  database would be a secret in every dump of it.
+                  <b>Identity provider</b>: institutional sign-in
                 </li>
                 <li>
-                  <b>Result email</b> — provider and sender. Delivery is claimed before it is
-                  sent, so a second release cannot send a result twice.
+                  <b>Result email</b>: provider and sender
                 </li>
                 <li>
-                  <b>Code execution</b> — the Judge0 service runs unmodified on its own network
-                  with no published port, reachable only from the server and the worker.
+                  <b>Code execution</b>: runs coding answers
                 </li>
                 <li>
-                  <b>Staff multi-factor</b> — enforced when switched on, and a factor that exists
-                  is always required whether or not enforcement is.
+                  <b>Staff multi-factor</b>: two-step sign-in
                 </li>
                 <li>
-                  <b>Capture retention</b> — the sweeper deletes each photograph a fixed number of
-                  days after it was TAKEN, not after the attempt ended.
+                  <b>Capture retention</b>: automatic photograph deletion
                 </li>
               </ul>
             </div>
@@ -153,18 +145,15 @@ export async function SettingsScreen({
               <ul className="plain-list">
                 <li>Duration, grace, timing mode and navigation mode</li>
                 <li>Marking scheme, negative marking and partial-credit policy</li>
-                <li>Integrity tier, warning allowance and what exceeding it does</li>
+                <li>Monitoring, number of warnings and what happens after the last one</li>
                 <li>Identity check, still photographs and their interval</li>
                 <li>Release policy, score visibility and answer review</li>
               </ul>
             </div>
 
             <InfoNote icon={(p) => <Icon {...p} name="lock" />}>
-              Nothing in these two lists is editable here, deliberately. Deployment configuration
-              is a deploy; examination policy is a new published version. Both are auditable acts,
-              and a console switch would make neither. The one thing on this screen that IS
-              configuration rather than either — which directory group grants which role — is
-              below, because it is a table an administrator changes and every change is audited.
+              These cannot be changed on this screen. Contact your technical team, or publish a new
+              version of the exam.
             </InfoNote>
           </Stack>
         </Card>

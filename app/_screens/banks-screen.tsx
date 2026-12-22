@@ -76,7 +76,8 @@ export async function BanksScreen({
           >
             Import questions
           </ButtonLink>
-          {rows[0] ? (
+          {/* Only when there is no doubt which bank it means; every row has its own Add. */}
+          {rows.length === 1 && rows[0] ? (
             <ButtonLink
               href={`${EDITOR_BASE}/banks/${rows[0].id}/new`}
               variant="primary"

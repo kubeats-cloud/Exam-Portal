@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { requireGroup } from '@/lib/auth/guard';
+import { inZone } from '@/app/_components/result-format';
 import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { Uuid } from '@/lib/contracts';
@@ -21,6 +22,12 @@ export const dynamic = 'force-dynamic';
  * the page cannot start a 120,000-row aggregation on a request thread
  * (docs/BUILD-SPEC.md §11: "generated async, cached, paginated").
  */
+const RELEASE_WORDS: Record<string, string> = {
+  immediate: 'as soon as a paper is marked',
+  after_close: 'when the exam closes',
+  manual: 'by staff',
+};
+
 export default async function ScheduleResultsPage({
   params,
   searchParams,
@@ -97,9 +104,10 @@ export default async function ScheduleResultsPage({
       pageLabel="Results"
     >
       <p className="muted">
-        {schedule.name ? `${schedule.name} · ` : ''}window closes{' '}
-        {new Date(schedule.closes_at).toISOString()} ({schedule.timezone}) · release policy{' '}
-        <code>{version?.settings_jsonb?.feedback?.releasePolicy ?? 'after_close'}</code>
+        Exam closes {inZone(schedule.closes_at, schedule.timezone)} ({schedule.timezone}) · results
+        are released{' '}
+        {RELEASE_WORDS[version?.settings_jsonb?.feedback?.releasePolicy ?? 'after_close'] ??
+          'by staff'}
       </p>
 
       <ResultsConsole

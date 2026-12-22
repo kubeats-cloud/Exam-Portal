@@ -11,6 +11,7 @@ import {
   StatCard,
   StatRow,
   StatusBadge,
+  LearnMore,
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
 import { EDITOR_BASE, consoleCrumb, type ConsoleKind } from './console';
@@ -155,11 +156,13 @@ export async function GradingScreen({
 
       <div className="spaced">
         <InfoNote icon={(p) => <Icon {...p} name="lock" />}>
-          Marking is blind unless an examination has switched that off: you are shown a question
-          and an answer, not whose it is. That is a property of the schema rather than of this
-          screen — the marking queue holds no candidate column, and the role cannot read one.
-          Where an examination asks for double marking, two DISTINCT markers are required and a
-          disagreement beyond the tolerance is resolved by the rule the paper set.
+          Marking is anonymous unless the exam says otherwise.
+          <LearnMore>
+            <p>
+              If an exam uses double marking, two different people mark each answer. If their marks
+              differ too much, the exam&rsquo;s own rule decides what happens.
+            </p>
+          </LearnMore>
         </InfoNote>
       </div>
     </AppShell>

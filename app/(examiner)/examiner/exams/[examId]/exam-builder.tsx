@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { resolveIntegrity } from '@/lib/engine';
+import { LearnMore } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
 
 /**
@@ -128,9 +129,8 @@ export function ExamBuilder({
         </h2>
         {frozen ? (
           <p className="muted">
-            Published {new Date(version.publishedAt!).toISOString()}. This version is frozen —
-            sections, questions and settings can no longer change. Create a new version to make
-            edits.
+            Published {new Date(version.publishedAt!).toLocaleString('en-GB')}. A published version
+            can no longer be changed.
           </p>
         ) : (
           <PublishPanel
@@ -150,21 +150,21 @@ export function ExamBuilder({
           file, and the route authorises it (the package contains the mark
           scheme) and audits it.
         */}
-        <p style={{ marginBottom: 0 }}>
+        <div className="spaced">
           <a
             className="btn outline btn-small"
             href={`/api/v1/exam-versions/${version.id}/qti-export`}
             data-testid="qti-export-exam"
           >
-            Export this version as QTI 2.1
-          </a>{' '}
-          <span className="muted">
-            A zip holding an <code>&lt;assessmentTest&gt;</code> and every question it can draw on.
-            A draw rule becomes a QTI <code>selection</code> over the pool as it stands today.
-            Timing, navigation and integrity settings are this platform&rsquo;s own and are listed
-            in the package&rsquo;s README rather than written into the file.
-          </span>
-        </p>
+            Export (QTI)
+          </a>
+          <LearnMore>
+            <p>
+              For moving the exam to another assessment system. The file contains the answers, so
+              keep it safe. Timing and exam-security settings are not included.
+            </p>
+          </LearnMore>
+        </div>
       </section>
 
       {sections.map((section) => (
@@ -241,7 +241,7 @@ function PublishPanel({
       <button className="btn primary" type="button" onClick={onPublish} disabled={busy}>
         {busy ? 'Publishing…' : 'Publish this version'}
       </button>{' '}
-      <span className="muted">Publishing freezes the version so it can be scheduled.</span>
+      <span className="muted">Once published, it can be scheduled but no longer changed.</span>
     </>
   );
 }
@@ -724,8 +724,7 @@ function PreviewPanel({ versionId, examId }: { versionId: string; examId: string
     <section className="panel">
       <h2>Preview a candidate&apos;s paper</h2>
       <p className="muted">
-        The same deterministic composition the delivery worker runs: one seed always produces one
-        paper. Answer keys are structurally absent from this view.
+        See an example of the paper a candidate would get. Answers are not shown.
       </p>
 
       <label className="field" htmlFor={`seed-${examId}`}>
@@ -804,7 +803,7 @@ function IntegritySummary({ settings }: { settings: unknown }) {
 
   return (
     <p className="muted" data-testid="integrity-summary" style={{ marginBottom: 0 }}>
-      <strong>Integrity {resolved.tier}</strong> —{' '}
+      <strong>{resolved.enforced ? 'Monitored' : 'Standard'} exam</strong>:{' '}
       {resolved.enforced ? (
         <>
           {resolved.fullscreenRequired ? 'full screen, and ' : ''}
@@ -816,7 +815,7 @@ function IntegritySummary({ settings }: { settings: unknown }) {
           .
         </>
       ) : (
-        'randomised papers only. Tab switching is recorded for review but never counted or acted on.'
+        'Leaving the exam is recorded, but candidates are not warned or stopped.'
       )}
     </p>
   );

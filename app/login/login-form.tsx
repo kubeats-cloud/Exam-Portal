@@ -168,10 +168,7 @@ export function LoginForm({ redirectTo }: { redirectTo?: string | undefined }) {
           </button>
         }
       >
-        <p>
-          Password resets are handled by the university IT help desk. Contact them with your
-          student or staff ID and they will issue a new one.
-        </p>
+        <p>Contact the university IT help desk with your student or staff ID.</p>
       </Modal>
     </form>
   );

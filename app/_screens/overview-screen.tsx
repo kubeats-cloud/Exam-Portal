@@ -257,10 +257,7 @@ export async function OverviewScreen({
           <Divider />
 
           <InfoNote icon={(p) => <Icon {...p} name="shield" />}>
-            Every figure on this page is counted from rows it already read, under your own
-            permissions — nothing here is a cached aggregate and nothing was fetched to fill a
-            tile. Per-sitting analytics are computed by the worker and read from the cache on a
-            sitting&rsquo;s own results console.
+            For detailed results, open an exam under Results &amp; analytics.
           </InfoNote>
         </Card>
       </div>

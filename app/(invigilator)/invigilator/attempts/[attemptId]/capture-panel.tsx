@@ -160,9 +160,7 @@ export function CapturePanel({
         <section className="panel" data-testid="proctoring-off">
           <h2>Proctoring is off for this exam</h2>
           <p className="muted" style={{ marginBottom: 0 }}>
-            This exam version has no identity check and takes no snapshots, so there is nothing
-            captured for {candidateName}. That is a property of the published exam
-            version and cannot be changed for a sitting in progress.
+            This exam has no identity check or photographs for {candidateName}.
           </p>
         </section>
       ) : null}
@@ -177,14 +175,13 @@ export function CapturePanel({
             </p>
           ) : identity.purgedAt ? (
             <p className="muted" data-testid="identity-purged">
-              These photographs were destroyed on {fmt(identity.purgedAt)} under the retention
-              policy. The record that a check happened is kept; the images are gone.
+              These photographs were deleted on {fmt(identity.purgedAt)}, as scheduled. The record
+              of the check is kept.
             </p>
           ) : identity.consent === 'declined' ? (
             <p data-testid="identity-declined">
-              <strong>{candidateName} declined the camera check.</strong> Nothing was captured, and
-              nothing will be. They were told to take the alternative route; waive the check below
-              if they are now sitting under your supervision.
+              <strong>{candidateName} declined the camera check.</strong> Nothing was captured.
+              Waive the check below if they are sitting with you.
             </p>
           ) : identity.consent === null ? (
             <p className="muted">Consent has not been answered yet.</p>
@@ -276,9 +273,8 @@ export function CapturePanel({
           </div>
 
           <p className="muted" style={{ marginTop: '0.75rem', marginBottom: 0 }}>
-            A candidate can start as soon as the photographs are taken — they do not wait for your
-            check. Rejecting stops them until you have seen them in person; waiving lets somebody
-            start whose camera will not work, or who declined and is sitting here with you.
+            Candidates do not wait for your check. Reject stops them; Waive lets them start without
+            photographs.
           </p>
         </section>
       ) : null}
@@ -296,9 +292,8 @@ export function CapturePanel({
 
           {view.snapshots.length === 0 ? (
             <p className="muted" data-testid="no-snapshots">
-              No stills yet. They begin once the paper is on screen — a gap here during a sitting is
-              worth a look, because the series is written by the server rather than reported by the
-              browser.
+              No photographs yet. They start once the paper is open, so check on a candidate with
+              none.
             </p>
           ) : (
             <div
@@ -387,8 +382,8 @@ export function CapturePanel({
               {pending === 'verify'
                 ? `Record that the photographs match ${candidateName}.`
                 : pending === 'reject'
-                  ? `Record that you could not confirm ${candidateName} from the photographs. They will not be able to start until you check in person or waive the check.`
-                  : `Let ${candidateName} start without the camera check — a broken webcam, a declined check they are sitting here for, or any other reason you can account for.`}
+                  ? `${candidateName} will not be able to start until you check them in person or waive the check.`
+                  : `Let ${candidateName} start without the camera check.`}
             </p>
 
             <label className="field" htmlFor="capture-note">

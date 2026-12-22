@@ -145,11 +145,8 @@ export default async function IncidentsPage({
 
       <div className="spaced">
         <InfoNote icon={(p) => <Icon {...p} name="shield" />}>
-          A warning count is the server&rsquo;s, taken in the transaction that recorded the event —
-          nothing a browser sends can change it. Related signals inside the policy&rsquo;s window
-          are coalesced into one warning, so one alt-tab is one warning even though it fires two
-          browser events. Network interruptions and accessibility tools are not misconduct: pause
-          or extend the attempt from the live board rather than letting the limit decide.
+          Connection problems and accessibility tools are not misconduct: pause or extend the
+          candidate from the live board.
         </InfoNote>
       </div>
     </AppShell>

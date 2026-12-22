@@ -1677,3 +1677,116 @@ a.panel {
   font-weight: 400;
   white-space: normal;
 }
+
+/* ---------------------------------------------------------------------------
+   "Learn more": the long explanation behind a one-line hint.
+   ------------------------------------------------------------------------- */
+.learn-more {
+  margin: 6px 0;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.learn-more > summary {
+  width: fit-content;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.learn-more-body {
+  max-width: 70ch;
+  padding-top: 8px;
+}
+
+.learn-more-body > :first-child {
+  margin-top: 0;
+}
+
+.learn-more-body > :last-child {
+  margin-bottom: 0;
+}
+
+/* A row of buttons that belong together: one gap, wraps on a narrow screen. */
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ---------------------------------------------------------------------------
+   Cells that hold SENTENCES: a question, its answers, a list of problems.
+
+   `.table` is nowrap, so a stem given only a max-width did not wrap; it painted
+   straight over the answer column beside it. These cells wrap, and a long
+   unbroken token (a URL, a formula) breaks instead of escaping.
+   ------------------------------------------------------------------------- */
+.table .cell-text {
+  min-width: 14rem;
+  max-width: 24rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------------------
+   Breathing room in a stacked form.
+
+   The reference lays every field out in a `.grid`, whose gap does this. A field
+   placed directly in a panel or a dialog had no gap at all, so each hint sat on
+   the next label. Direct children only: a field inside a grid keeps the grid's.
+   ------------------------------------------------------------------------- */
+.panel > .field,
+.panel > .field + .btn,
+.spaced > .field,
+.spaced > .field + .btn,
+.panel > .btn-row,
+.modal > .field,
+.modal form > .field,
+.modal form > .btn-row {
+  margin-top: 16px;
+}
+
+.panel > h2 + p,
+.panel > h2 + .table-wrap {
+  margin-top: 8px;
+}
+
+.content > .panel + .panel,
+.content > .learn-more + .panel,
+.spaced > .panel + .panel {
+  margin-top: 18px;
+}
+
+/* Two fields side by side, one with a hint: without this the other's input
+   stretches to fill the row. */
+.field {
+  align-content: start;
+}
+
+/* The exam page's build stages, as a row. The student's pre-exam rail also
+   carries `.stepper`, with `.steps`, and keeps its own layout. */
+.stepper:not(.steps) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+  font-size: 13px;
+}
+
+.stepper:not(.steps) > li {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.stepper:not(.steps) > li[data-done]::before {
+  content: '\2713\00a0';
+}
+
+.stepper:not(.steps) > li[aria-current] {
+  border-color: currentColor;
+  color: var(--ink);
+  font-weight: 700;
+}

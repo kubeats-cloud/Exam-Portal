@@ -2,7 +2,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { BankRow, ImportCommitResult, ImportDryRunResult } from '@/lib/contracts';
+import {
+  QUESTION_TYPE_LABELS,
+  type BankRow,
+  type ImportCommitResult,
+  type ImportDryRunResult,
+} from '@/lib/contracts';
 
 /**
  * Upload → row-by-row preview → confirm (docs/BUILD-SPEC.md §8).
@@ -115,10 +120,7 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
     return (
       <section className="panel">
         <h2>No question banks</h2>
-        <p className="muted">
-          Create a bank before importing questions. A bank is the authorisation root: you own it,
-          and your org admins can see it.
-        </p>
+        <p className="muted">Create a question bank first, then come back to import questions.</p>
       </section>
     );
   }
@@ -127,9 +129,8 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
     <>
       <form className="panel" onSubmit={runDryRun}>
         <h2>Structured spreadsheet (CSV / Excel)</h2>
-        <p className="muted" style={{ marginTop: '-0.35rem' }}>
-          The reliable path. One template, two formats, every row checked before anything is
-          written.
+        <p className="muted">
+          Fill in the template and upload it. You see a preview before anything is added.
         </p>
 
         <label className="field" htmlFor="bank">
@@ -186,9 +187,8 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
             }}
           />
           <span className="field-hint">
-            Both formats use the same template columns and the same checks. Macro-enabled
-            (<code>.xlsm</code>) and legacy (<code>.xls</code>) workbooks are not accepted — open
-            one and save the sheet as <code>.xlsx</code> or <code>CSV UTF-8</code>.
+            Older <code>.xls</code> and macro <code>.xlsm</code> files must be saved as{' '}
+            <code>.xlsx</code> or CSV first.
           </span>
         </label>
 
@@ -212,20 +212,22 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
           ) : null}
         </label>
 
-        <button
-          className="btn primary"
-          type="submit"
-          data-testid="import-preview"
-          disabled={busy !== null || !file}
-        >
-          {busy === 'preview' ? 'Checking…' : 'Preview import'}
-        </button>{' '}
-        <a className="btn outline" href="/api/v1/imports/template">
-          Template (XLSX)
-        </a>{' '}
-        <a className="btn outline" href="/api/v1/imports/template?format=csv">
-          Template (CSV)
-        </a>
+        <div className="btn-row">
+          <button
+            className="btn primary"
+            type="submit"
+            data-testid="import-preview"
+            disabled={busy !== null || !file}
+          >
+            {busy === 'preview' ? 'Checking…' : 'Preview import'}
+          </button>
+          <a className="btn outline" href="/api/v1/imports/template">
+            Excel template
+          </a>
+          <a className="btn outline" href="/api/v1/imports/template?format=csv">
+            CSV template
+          </a>
+        </div>
       </form>
 
       {error ? (
@@ -238,13 +240,8 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
         <section className="panel" data-testid="import-committed">
           <h2>Imported</h2>
           <p>
-            <strong>{committed.questionsCreated}</strong> questions and{' '}
-            <strong>{committed.versionsCreated}</strong> versions were written to the bank from{' '}
+            <strong>{committed.questionsCreated}</strong> questions were added from{' '}
             <code>{committed.fileName}</code>.
-          </p>
-          <p className="muted">
-            Audit event #{committed.auditEventId ?? '—'} · fingerprint{' '}
-            <code>{committed.fingerprint.slice(0, 12)}…</code>
           </p>
         </section>
       ) : null}
@@ -295,7 +292,7 @@ function Preview({
 
         {Object.keys(preview.columnMap).length > 0 ? (
           <details>
-            <summary className="muted">How the columns were matched (by header, not position)</summary>
+            <summary className="muted">How your columns were matched</summary>
             <div className="table-wrap" style={{ marginTop: '0.75rem' }}>
               <table className="table">
                 <thead>
@@ -330,10 +327,10 @@ function Preview({
                   <th>Row</th>
                   <th>Status</th>
                   <th>Type</th>
-                  <th>Stem</th>
+                  <th>Question</th>
                   <th>Answer</th>
                   <th>Marks</th>
-                  <th>Errors</th>
+                  <th>Problems</th>
                 </tr>
               </thead>
               <tbody>
@@ -343,11 +340,11 @@ function Preview({
                     <td style={{ color: row.ok ? 'var(--ok)' : 'var(--danger)', fontWeight: 600 }}>
                       {row.ok ? 'OK' : 'Error'}
                     </td>
-                    <td>{row.type ? <code>{row.type}</code> : '—'}</td>
-                    <td style={{ maxWidth: '22rem' }}>{row.stem || '—'}</td>
-                    <td>{row.answerSummary || '—'}</td>
+                    <td>{typeName(row.type)}</td>
+                    <td className="cell-text">{row.stem || '—'}</td>
+                    <td className="cell-text">{row.answerSummary || '—'}</td>
                     <td className="muted">{row.marks}</td>
-                    <td>
+                    <td className={row.issues.length > 0 ? 'cell-text' : undefined}>
                       {row.issues.length === 0 ? (
                         <span className="muted">—</span>
                       ) : (
@@ -377,10 +374,7 @@ function Preview({
         <h2>Confirm</h2>
         {preview.clean ? (
           <>
-            <p>
-              All {preview.totalRows} rows are valid. Importing writes {preview.totalRows} questions,
-              each with version 1, to the bank.
-            </p>
+            <p>All {preview.totalRows} questions are ready to import.</p>
             <button
               className="btn primary"
               type="button"
@@ -393,13 +387,18 @@ function Preview({
           </>
         ) : (
           <p className="muted">
-            Nothing has been written. Fix the rows flagged above and upload the file again — an
-            import only proceeds when every row is valid.
+            Nothing has been added. Fix the rows marked above and upload the file again.
           </p>
         )}
       </section>
     </>
   );
+}
+
+/** "Multiple choice" for `mcq_single`: the first half of the shared label. */
+function typeName(type: string | null | undefined): string {
+  if (!type) return '—';
+  return (QUESTION_TYPE_LABELS as Record<string, string>)[type]?.split(' — ')[0] ?? type;
 }
 
 function readError(payload: unknown, fallback: string): string {

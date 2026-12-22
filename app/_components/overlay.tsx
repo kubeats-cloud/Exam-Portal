@@ -45,6 +45,19 @@ export function Modal({
   const panel = useRef<HTMLDivElement | null>(null);
   const opener = useRef<Element | null>(null);
 
+  /*
+    The latest `onClose`, read through a ref so it is NOT a dependency of the
+    effect below. Every caller passes an inline arrow, so its identity changes on
+    every render of the parent, and the parent re-renders on every keystroke of a
+    controlled input inside the dialog. As a dependency it re-ran the effect each
+    time: the cleanup focused the opener, the setup focused the panel, and the
+    field lost focus after one character.
+  */
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!open) return;
 
@@ -55,7 +68,7 @@ export function Modal({
     document.body.style.overflow = 'hidden';
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') close.current();
     };
     document.addEventListener('keydown', onKey);
 
@@ -64,7 +77,7 @@ export function Modal({
       document.body.style.overflow = previousOverflow;
       if (opener.current instanceof HTMLElement) opener.current.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

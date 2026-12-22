@@ -132,24 +132,22 @@ export default async function ExamDetailPage({
         <Card title="Examination instructions">
           <Stack>
             <p>
-              Complete the device and identity checks before starting. Remain inside the
-              examination window. Only permitted resources may be used.
+              Complete the checks before you start, and stay in the exam window until you submit.
             </p>
             <p>
-              Image-based questions can be enlarged. Handwritten and uploaded responses may be
-              attached using your computer, your webcam, or an approved phone hand-off.
+              You can upload handwritten answers from this computer, your webcam or your phone,
+              where a question allows it.
             </p>
             {maxWarnings !== null ? (
               <InfoNote tone="warn">
                 Warning limit: {maxWarnings}.{' '}
                 {suspends
-                  ? `The next qualifying violation after ${maxWarnings} warnings will finalise the attempt.`
-                  : 'Further events are flagged for an invigilator to review rather than ending the attempt.'}
+                  ? `One more after ${maxWarnings} ends your exam.`
+                  : 'After that, an invigilator will review it.'}
               </InfoNote>
             ) : (
               <InfoNote>
-                Your answers are saved to the server as you work. If your connection drops they are
-                held in this browser and sent as soon as it returns.
+                Your answers are saved as you work, even if your connection drops.
               </InfoNote>
             )}
           </Stack>

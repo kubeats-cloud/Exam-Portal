@@ -79,27 +79,19 @@ export function DraftWaiting({ draftId, status }: { draftId: string; status: str
       <h2>{status === 'parsing' ? 'Reading the document…' : 'Waiting to be read…'}</h2>
 
       <p className="muted">
-        Questions are extracted in the background, so you can leave this page and come back. You
-        will be asked to check every question before anything is added to the bank — this is{' '}
-        <strong>step 2 of 2</strong>, and nothing has been written yet.
+        You can leave this page and come back. You will check every question before it is added.
       </p>
 
       {stalled ? (
         <p className="notice err" role="status" data-testid="draft-stalled">
           <span>
-            <strong>This document still has not been read.</strong> The import worker is probably
-            not running — ask whoever looks after the deployment to check it (
-            <code>npm run worker:start</code>, and the Redis it connects to). Nothing has been
-            written and nothing has been lost: the document stays queued and is read as soon as
-            the worker is back.
+            <strong>This document has not been read yet.</strong> It is safe and still in the queue;
+            ask your administrator to check that the import service is running.
           </span>
         </p>
       ) : slow ? (
         <p className="notice warn" role="status" data-testid="draft-slow">
-          <span>
-            Still waiting. A long paper can take a minute; if this panel is still here shortly,
-            the import worker is probably not running.
-          </span>
+          <span>Still reading. A long paper can take a minute.</span>
         </p>
       ) : null}
     </section>

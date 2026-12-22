@@ -151,9 +151,7 @@ export function AddCandidateButton({ orgName }: { orgName: string }) {
         ) : (
           <>
             <p className="muted">
-              For an external candidate with no {orgName ? `${orgName} ` : 'university '}
-              address. The account is created in <strong>{orgName || 'your organisation'}</strong>{' '}
-              and holds the <strong>student</strong> role and nothing else.
+              Creates a student account in <strong>{orgName || 'your organisation'}</strong>.
             </p>
 
             <div className="field">
@@ -167,9 +165,7 @@ export function AddCandidateButton({ orgName }: { orgName: string }) {
                 data-testid="candidate-name"
                 onChange={(event) => setFullName(event.target.value)}
               />
-              <span className="field-hint">
-                As it should appear on the attendance sheet and the marksheet.
-              </span>
+              <span className="field-hint">As it should appear on marksheets.</span>
             </div>
 
             <div className="field">
@@ -184,8 +180,7 @@ export function AddCandidateButton({ orgName }: { orgName: string }) {
                 onChange={(event) => setEmail(event.target.value)}
               />
               <span className="field-hint">
-                This is also the username. An address that already has an account is reported, never
-                overwritten.
+                They sign in with this. Existing accounts are not changed.
               </span>
             </div>
 
@@ -200,10 +195,7 @@ export function AddCandidateButton({ orgName }: { orgName: string }) {
                 data-testid="candidate-phone"
                 onChange={(event) => setPhone(event.target.value)}
               />
-              <span className="field-hint">
-                Ordinary contact details — how an invigilator reaches them on the morning of the
-                paper. It is not a second factor and nothing is sent to it.
-              </span>
+              <span className="field-hint">So exam staff can reach them.</span>
             </div>
 
             <label className="row" style={{ gap: '0.6rem', marginTop: '0.75rem' }}>
@@ -213,14 +205,7 @@ export function AddCandidateButton({ orgName }: { orgName: string }) {
                 data-testid="candidate-send-email"
                 onChange={(event) => setSendEmail(event.target.checked)}
               />
-              <span>
-                Email them their sign-in details and a link to choose a password
-                <span className="muted">
-                  {' '}
-                  — a no-op if this deployment has no email provider configured; the credential
-                  file below always works.
-                </span>
-              </span>
+              <span>Email them a link to set their password</span>
             </label>
           </>
         )}

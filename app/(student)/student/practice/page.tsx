@@ -78,10 +78,8 @@ export default async function PracticePage() {
 
             <div className="spaced">
               <InfoNote icon={(p) => <Icon {...p} name="help" />}>
-                A practice paper runs on the same runner, the same timer and the same answer
-                outbox as a graded one, so nothing about the interface changes on the day. Its
-                marks are recorded against this sitting only; whether they are released is the
-                examiner&rsquo;s choice, like any other paper.
+                This works exactly like a real exam, so you can get used to it. Your examiner
+                decides whether marks are shown.
               </InfoNote>
             </div>
           </>
@@ -89,10 +87,7 @@ export default async function PracticePage() {
           <>
             <div className="empty">No practice sitting has been scheduled for you.</div>
             <InfoNote icon={(p) => <Icon {...p} name="help" />}>
-              A practice paper is a real examination your department schedules and labels as
-              practice. Ask your examination coordinator to assign one if you would like to
-              rehearse the interface — it opens through the same readiness checks and the same
-              runner as a graded paper.
+              Ask your examination coordinator if you would like a practice exam.
             </InfoNote>
           </>
         )}

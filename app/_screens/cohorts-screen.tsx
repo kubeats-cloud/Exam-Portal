@@ -240,22 +240,12 @@ export async function CohortsScreen({
       <div className="spaced">
         {canManage ? (
           <InfoNote icon={(p) => <Icon {...p} name="shield" />}>
-            A cohort is who is <strong>eligible</strong> for a sitting: assign one on{' '}
-            <strong>Schedules &amp; batches</strong> and everybody in it can open that paper. Every
-            change here is audited in the same transaction — <code>cohort.create</code>,{' '}
-            <code>cohort.update</code>, <code>cohort.member_add</code>,{' '}
-            <code>cohort.member_remove</code> — and the database decides each one through the
-            policies that have governed these two tables since the first migration. There is no{' '}
-            <strong>Delete</strong>: an assignment cascades from a cohort, so deleting one would
-            silently un-assign every sitting it is on. Archiving retires it instead, and is
-            reversible.
+            Everyone in a cohort can sit the exams it is assigned to. Assign cohorts on{' '}
+            <strong>Schedules &amp; batches</strong>.
           </InfoNote>
         ) : (
           <InfoNote icon={(p) => <Icon {...p} name="lock" />}>
-            You can read every cohort in your organisation and change none — the four write policies
-            on <code>cohorts</code> and <code>cohort_members</code> name{' '}
-            <strong>super admin</strong>, <strong>organisation administrator</strong> and{' '}
-            <strong>examiner</strong>. Ask one of those to create a cohort or change who is in it.
+            You can view cohorts but not change them. Ask an administrator or examiner.
           </InfoNote>
         )}
       </div>

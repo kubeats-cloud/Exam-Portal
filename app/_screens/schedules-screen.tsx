@@ -230,9 +230,7 @@ export async function SchedulesScreen({
 
       <div className="spaced">
         <InfoNote icon={(p) => <Icon {...p} name="clock" />}>
-          Every window is stored in UTC and rendered in its own sitting&rsquo;s zone. Only a
-          PUBLISHED exam version can be scheduled — a database trigger enforces it, so the picker
-          offers nothing else: a paper must not change under an assigned candidate.
+          Only published exams can be scheduled.
         </InfoNote>
       </div>
     </AppShell>

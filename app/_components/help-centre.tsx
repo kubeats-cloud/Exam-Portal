@@ -27,15 +27,12 @@ const STUDENT_FAQ: { q: string; a: React.ReactNode }[] = [
     a: (
       <>
         <p>
-          When an examination asks for it, the readiness steps inside the exam window take you
-          through consent and then two photographs: your university identity card and a live
-          photograph of your face. Both are taken by your own browser and stored privately; an
-          invigilator compares them by eye.
+          If the exam asks for it, you take two photographs before starting: your ID card and
+          yourself. An invigilator compares them.
         </p>
         <p>
-          No face recognition, face geometry or biometric template is computed at any point. If you
-          would rather not be photographed, Decline is offered with the same weight as Continue and
-          your examination department&rsquo;s stated alternative is shown.
+          No face recognition is used. You can decline, and you will be shown another way to sit the
+          exam.
         </p>
       </>
     ),
@@ -44,11 +41,8 @@ const STUDENT_FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'What if my internet disconnects?',
     a: (
       <p>
-        Keep answering. Every answer is written to this browser&rsquo;s own storage before it is
-        sent, and the queue drains automatically when the connection returns — a reconnect sends
-        everything that was held, in order. The clock is the server&rsquo;s, so time lost offline
-        is not time added; if the disruption was long enough to matter, an invigilator can extend
-        or reopen the attempt.
+        Keep answering. Your answers are saved on this device and sent when you reconnect. The clock
+        keeps running, so tell your invigilator if you lose a lot of time.
       </p>
     ),
   },
@@ -56,10 +50,8 @@ const STUDENT_FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'How do phone uploads work?',
     a: (
       <p>
-        On a question that accepts photographs, the runner shows a QR code. Scanning it opens a
-        single-use page on your phone that can upload to <em>that question only</em>. The link
-        expires, is consumed the first time it is used successfully, and carries no session — so it
-        gives your phone permission to add one answer page and nothing else.
+        Scan the QR code shown with the question, then take the photo on your phone. Each code works
+        once, for that question only.
       </p>
     ),
   },
@@ -67,12 +59,9 @@ const STUDENT_FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'What happens if I receive a warning?',
     a: (
       <p>
-        Acknowledge it and return to the examination. The portal counts qualifying events — leaving
-        the examination window, exiting full screen — against the limit your examination sets, and
-        the count is kept by the server rather than the browser. Passing the limit either suspends
-        the attempt for review or is flagged for an invigilator, depending on the policy shown in
-        your examination&rsquo;s instructions. Genuine technical interruptions are reviewed by a
-        human, not treated as misconduct automatically.
+        Close the message and return to your exam. Leaving the exam window or full screen counts as
+        a warning, and too many can end your exam. Tell your invigilator if it was a technical
+        problem.
       </p>
     ),
   },
@@ -80,10 +69,8 @@ const STUDENT_FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'How do I recover a submitted attempt?',
     a: (
       <p>
-        A submitted attempt is final and cannot be reopened by you. If something went wrong, quote
-        the submission reference on your receipt to your examination coordinator — an invigilator
-        can reopen an attempt where the circumstances justify it, and every reopening is recorded
-        in the audit log with its reason.
+        You cannot reopen it yourself. Give the reference on your receipt to your examination
+        coordinator.
       </p>
     ),
   },
@@ -91,9 +78,8 @@ const STUDENT_FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'When do I get my result?',
     a: (
       <p>
-        When your examiner releases it. Auto-marked questions are scored as soon as you submit;
-        papers with written or uploaded answers wait for a marker. Until a result is released it
-        does not appear in My results at all — the portal holds no partial score for you to see.
+        When your examiner releases it. Written and uploaded answers take longer because a person
+        marks them.
       </p>
     ),
   },
@@ -104,10 +90,8 @@ const INVIGILATOR_FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'A candidate has been suspended. What can I do?',
     a: (
       <p>
-        Open the sitting&rsquo;s live board, inspect the candidate&rsquo;s integrity timeline, and
-        either reopen the attempt or leave it suspended for the examiner. Every action asks for a
-        reason, and the reason is written to the audit log beside your name — it is the record an
-        appeal turns on, so write it for someone who was not in the room.
+        Open the live board, check what happened, then reopen the exam or leave it for the examiner.
+        Give a clear reason, as it is kept on record.
       </p>
     ),
   },
@@ -115,10 +99,8 @@ const INVIGILATOR_FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'A candidate cannot sign in.',
     a: (
       <p>
-        Repeated failures lock an account and IP pair for a backing-off period. The live board has
-        an unlock action for exactly this: use it once you have identified the candidate in person.
-        The lock is per account <em>and</em> per address, because a lab shares one address and
-        locking the room is never the right answer.
+        Too many failed attempts lock the account for a short time. Check who they are, then use
+        Unlock on the live board.
       </p>
     ),
   },
@@ -126,9 +108,8 @@ const INVIGILATOR_FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'A candidate lost connection or their machine failed.',
     a: (
       <p>
-        Pause the attempt. The clock stops, the candidate&rsquo;s answers stay where they are, and
-        resuming gives the paused time back — to the whole paper and to each open section. If they
-        have already run out of time, extend or reopen instead.
+        Pause their exam. Resuming gives the time back. If their time has already run out, use
+        Extend or Reopen.
       </p>
     ),
   },
@@ -136,10 +117,8 @@ const INVIGILATOR_FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'How do I verify an identity capture?',
     a: (
       <p>
-        Identity verification shows the identity card and the live photograph side by side. Compare
-        them yourself and approve, reject, or waive. A rejection stops the paper; a waiver overrides
-        everything, including a rejection, because an invigilator standing next to the candidate has
-        better evidence than a photograph.
+        Compare the ID card with the live photograph, then confirm, reject or waive. Rejecting stops
+        the exam; waiving always lets them start.
       </p>
     ),
   },
@@ -147,11 +126,9 @@ const INVIGILATOR_FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'What is NOT monitored?',
     a: (
       <p>
-        There is no video recording, no audio, no screen capture, no keystroke logging and no face
-        matching. The portal records the browser signals an examination&rsquo;s policy counts, and
-        periodic still photographs where the examination asks for them and the candidate consented.
-        Anything beyond that would need a third-party proctoring provider, which this deployment
-        does not have.
+        Video, sound, screens and typing are never recorded, and there is no face matching. The
+        portal records leaving the exam, blocked copy or paste and, where used, occasional
+        photographs.
       </p>
     ),
   },
@@ -187,8 +164,8 @@ export function HelpCentre({ audience }: { audience: 'student' | 'invigilator' }
                 <b>During an examination</b>
                 <p className="small">
                   {isStudent
-                    ? 'Raise your hand or call your invigilator. They can pause your attempt, extend your time, or reopen it — nobody outside the hall can do any of those.'
-                    : 'Contact the examination coordinator for the sitting. Only an examiner can release results or re-mark a paper.'}
+                    ? 'Raise your hand or call your invigilator.'
+                    : 'Contact the examination coordinator for the sitting.'}
                 </p>
               </div>
               <Icon name="shield" />
@@ -197,8 +174,8 @@ export function HelpCentre({ audience }: { audience: 'student' | 'invigilator' }
               <div>
                 <b>Outside an examination</b>
                 <p className="small">
-                  Your examination coordinator handles schedules, eligibility and results. The
-                  university IT help desk handles sign-in and password problems.
+                  Examination coordinator: schedules and results. IT help desk: sign-in and
+                  passwords.
                 </p>
               </div>
               <Icon name="mail" />
@@ -207,9 +184,7 @@ export function HelpCentre({ audience }: { audience: 'student' | 'invigilator' }
 
           <div className="spaced">
             <InfoNote icon={(p) => <Icon {...p} name="help" />}>
-              This portal has no support inbox of its own, and deliberately so: an examination
-              question that goes to a ticket queue is answered after the examination. Everything
-              urgent is handled by the person invigilating your hall.
+              For anything urgent, speak to the invigilator in your hall.
             </InfoNote>
           </div>
         </Card>

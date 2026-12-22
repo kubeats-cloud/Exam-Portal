@@ -553,9 +553,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
 
             {type === 'essay' ? (
               <p className="muted">
-                The limit is shown to the candidate and counted live. Nothing is cut off at
-                submission — an over-long answer is a marking decision, and a hard cutoff
-                mid-sentence is the lost-answer trap §10 exists to prevent.
+                Candidates see this limit, but longer answers are still accepted.
               </p>
             ) : null}
 
@@ -599,8 +597,8 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                   />
                 </label>
                 <p className="muted">
-                  The candidate chooses how to take them: a file from the device, this machine&rsquo;s
-                  camera, or their own phone through a QR code.
+                  Candidates can upload a file, use this computer&rsquo;s camera, or use their
+                  phone.
                 </p>
               </>
             ) : null}
@@ -610,9 +608,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                 <strong>Marking rubric</strong>
               </legend>
               <p className="muted">
-                What a marker awards against. Stored where an answer key is stored and read the
-                same way — a candidate can never see it, because a rubric is most of an answer.
-                Leave it empty to have markers enter a single mark instead.
+                Only markers see this. Leave it empty to give a single overall mark.
               </p>
 
               {criteria.map((criterion, index) => (
@@ -964,8 +960,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                   </label>
                 ))}
                 <p className="muted">
-                  Every prompt needs exactly one answer. A target may answer more than one prompt,
-                  and a target no prompt uses is a distractor.
+                  Give each prompt one answer. Targets can be reused or left as distractors.
                 </p>
               </fieldset>
             ) : null}
@@ -1027,8 +1022,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                     ))}
                 </ol>
                 <p className="muted">
-                  This is the order that scores full marks. The candidate sees the items shuffled
-                  from their own attempt seed.
+                  Put the items in the correct order. Candidates see them shuffled.
                 </p>
               </fieldset>
             ) : null}
@@ -1045,9 +1039,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
       <section className="panel">
         <h2>Images</h2>
         <p className="muted">
-          Every image needs alternative text. That text is read aloud to a candidate using a screen
-          reader and shown to anyone whose image does not load, so it is required rather than
-          encouraged.
+          Every image needs a short description for candidates who cannot see it.
         </p>
 
         <ImageFieldFor
@@ -1099,16 +1091,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
 
       <section className="panel">
         <h2>As the candidate will see it</h2>
-        <p className="muted">
-          Rendered by the exam runner&rsquo;s own component. Shown in the authored order — a real
-          candidate sees{' '}
-          {type === 'matching'
-            ? 'both columns'
-            : type === 'ordering'
-              ? 'the items'
-              : 'the options'}{' '}
-          shuffled from their attempt seed when the exam has shuffling on.
-        </p>
+        <p className="muted">Shown in the order you wrote it. Candidates may see it shuffled.</p>
         <QuestionView
           question={preview}
           answer={undefined}
@@ -1424,10 +1407,13 @@ export function FillInBlankFields({
                 seen.add(form);
               }
               return clashes.length > 0 ? (
-                <p className="alert alert-warn" role="status" data-testid={`blank-clash-${index + 1}`}>
-                  With these settings, {clashes.map((value) => `"${value}"`).join(', ')} already
-                  matches another answer above. Remove the duplicate, or turn on “capitalisation
-                  must match”.
+                <p
+                  className="alert alert-warn"
+                  role="status"
+                  data-testid={`blank-clash-${index + 1}`}
+                >
+                  {clashes.map((value) => `"${value}"`).join(', ')} already matches another answer.
+                  Remove it, or turn on “capitalisation must match”.
                 </p>
               ) : null;
             })()}

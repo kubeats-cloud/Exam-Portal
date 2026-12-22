@@ -233,9 +233,8 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
         </p>
 
         <p className="muted">
-          <strong>Nothing has been written to the question bank.</strong> These are drafts: they
-          become questions only when you press confirm at the bottom of this page. Where the
-          document did not state an answer, the field is left empty rather than guessed.
+          Nothing is added to the question bank until you confirm below. Missing answers are left
+          blank for you to fill in.
         </p>
 
         {draft.notes.issues.length > 0 ? (
@@ -287,25 +286,19 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
         {blocked ? (
           <p className="alert" role="status" data-testid="commit-blocked">
             {incomingCount === 0 ? (
-              <>
-                Every question here is excluded, so there is nothing to import. Bring one back in,
-                or discard this import.
-              </>
+              <>All questions are left out. Bring at least one back to import.</>
             ) : (
               <>
                 <strong>{outstanding.size}</strong> question{outstanding.size === 1 ? '' : 's'}{' '}
-                still need{outstanding.size === 1 ? 's' : ''} attention. Nothing can be imported
-                until every question that is coming in is complete — an import is all-or-nothing.
-                A question this platform cannot represent can be excluded instead.
+                still need{outstanding.size === 1 ? 's' : ''} attention. Complete or leave out each
+                one to continue.
               </>
             )}
           </p>
         ) : (
           <p>
-            All <strong>{incomingCount}</strong> question{incomingCount === 1 ? '' : 's'} coming in
-            are complete. Confirming adds them to{' '}
-            <strong>{draft.bankName ?? 'the bank'}</strong> as versioned questions, in one
-            transaction — if any single one fails, none of them is written.
+            <strong>{incomingCount}</strong> question{incomingCount === 1 ? ' is' : 's are'} ready
+            to add to <strong>{draft.bankName ?? 'the bank'}</strong>.
           </p>
         )}
 
@@ -316,7 +309,7 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
                 Add {incomingCount} question{incomingCount === 1 ? '' : 's'} to{' '}
                 {draft.bankName ?? 'the bank'}?
               </strong>{' '}
-              You have read and confirmed each question above, including its answer key.
+              Please make sure you have checked every answer.
             </p>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
               <button
@@ -491,7 +484,7 @@ function DraftQuestionCard({
         <span
           className="flag-count"
           data-tone={problems.length > 0 ? 'warn' : 'clear'}
-          title="How cleanly this question came out of the document. Advisory only — read it either way."
+          title="How clearly this question was read. Check it either way."
           data-testid={`confidence-${row.ordinal}`}
         >
           {row.confidence}%
@@ -674,8 +667,7 @@ function DraftQuestionCard({
 
           {manual ? (
             <p className="muted">
-              This question is marked by a person, so it has no answer key. It goes to the grading
-              queue when a candidate answers it.
+              This question is marked by a person, so it needs no answer here.
             </p>
           ) : (
           <fieldset

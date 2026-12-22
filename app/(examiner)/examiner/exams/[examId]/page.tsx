@@ -123,11 +123,6 @@ export default async function ExamPage({ params }: { params: Promise<{ examId: s
         </span>
       }
     >
-      <p className="muted">
-        {exam.description || 'No description.'} · status <strong>{exam.status}</strong> · mode{' '}
-        <code>{exam.mode_key}</code>
-      </p>
-
       {current ? (
         <ExamBuilder
           examId={exam.id}

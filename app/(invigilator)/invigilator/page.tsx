@@ -101,10 +101,7 @@ export default async function InvigilatorPage({
     >
       {sittings.length === 0 ? (
         <Card title="Nothing to watch">
-          <p>
-            No sitting is open or recently closed. A scheduled sitting appears here from the moment
-            it is created, and its board goes live when the window opens.
-          </p>
+          <p>No exam is open or recently closed. Scheduled exams appear here.</p>
         </Card>
       ) : (
         <>

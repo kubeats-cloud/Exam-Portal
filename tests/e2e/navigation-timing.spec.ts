@@ -307,8 +307,11 @@ test.describe('Pass 10 · navigation and timing modes', () => {
     // Quote-agnostic: JSON.stringify escapes the quotes around the section title.
     expect(JSON.stringify(await refused.json())).toMatch(/time for .?.?Part A.?.? has ended/i);
 
-    // The runner has been told, and offers the way on.
-    await expect(page.getByTestId('section-tab-1')).toHaveAttribute('data-status', 'locked');
+    // The runner has been told, and offers the way on. It learns from the
+    // heartbeat, which is every 30 seconds, so allow for a whole one.
+    await expect(page.getByTestId('section-tab-1')).toHaveAttribute('data-status', 'locked', {
+      timeout: 40_000,
+    });
 
     const next = await page.request.post(
       `/api/v1/attempts/${attemptId}/sections/${expired.sections[1]!.sectionId}/enter`,

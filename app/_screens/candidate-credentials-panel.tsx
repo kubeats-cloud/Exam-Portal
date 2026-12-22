@@ -71,9 +71,8 @@ export function CredentialPanel({
         <>
           <p className="notice warn">
             <span>
-              <strong>Download the credential file now.</strong> These temporary passwords are not
-              stored anywhere — not in the database, not in the queue, not in a log. This is the
-              only time they can be read, and closing this means resetting every account instead.
+              <strong>Download these passwords now.</strong> They cannot be shown again once you
+              close this.
             </span>
           </p>
 
@@ -120,10 +119,10 @@ export function CredentialPanel({
 
       <p className="muted" style={{ marginTop: '0.75rem' }}>
         {result.emailProvider === 'none'
-          ? 'No email provider is configured on this deployment, so nothing was posted to the candidates. Give them the credential file.'
+          ? 'Email is not set up, so nothing was sent. Give candidates the downloaded passwords.'
           : `${result.emailsQueued} welcome email${
               result.emailsQueued === 1 ? '' : 's'
-            } queued through ${result.emailProvider}. They carry a single-use link to choose a password — never the temporary one above.`}
+            } on the way, with a link to set a password.`}
       </p>
 
       {skips.length > 0 || failures.length > 0 ? (
