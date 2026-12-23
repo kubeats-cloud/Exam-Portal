@@ -20,7 +20,9 @@ import {
   StatusBadge,
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
-import { canOffer } from '@/app/_components/console-nav';
+import { canAuthor, canOffer } from '@/app/_components/console-nav';
+import { LoadError, figure } from '@/app/_components/load-error';
+import { plural } from '@/app/_components/result-format';
 import { CONSOLE_BASE, EDITOR_BASE, type ConsoleKind } from './console';
 
 /** Renders a UTC instant in the schedule's own zone. */
@@ -61,15 +63,14 @@ function lastSevenDays(nowMs: number): { label: string; from: number; to: number
  * member. Four tiles, then participation beside the operational overview, then
  * upcoming examinations beside recent activity.
  *
- * ## Every figure is counted from rows this page already reads
+ * ## Every figure is an exact count
  *
- * A dashboard number that costs an extra round trip on every load is a design
- * decision with an operational price. The four tiles, both charts and both
- * tables come from four queries — sittings, attempts over those sittings,
- * grading tasks, and the audit tail — and nothing else is fetched to fill a
- * tile. The reference's figures are literals; these are not, which is the whole
- * point.
+ * Asked of the database as `head: true` counts and never taken from the length
+ * of a read, which PostgREST stops at 1,000 rows without saying so. Candidates
+ * is the one figure that needs the rows, and it says "+" when they were cut.
  */
+const FINALISED = ['SUBMITTED', 'AUTO_SUBMITTED', 'NEEDS_MANUAL'];
+
 export async function OverviewScreen({
   profile,
   kind,
@@ -96,7 +97,7 @@ export async function OverviewScreen({
     fabricated zero, and the same shape as the other two: a query whose shape and
     whose reader disagreed, with no error anywhere because `?? 0` swallowed it.
   */
-  const [{ data: org }, { data: schedules }, { count: questionCount }, audit] = await Promise.all([
+  const [{ data: org }, scheduled, questionCount, audit, pending] = await Promise.all([
     profile.org_id
       ? supabase
           .from('orgs')
@@ -117,29 +118,35 @@ export async function OverviewScreen({
       .limit(60),
     supabase.from('questions').select('id', { count: 'exact', head: true }),
     listAuditEvents(supabase, { limit: 8 }),
+    /* The key is `attempt_item_id`: `id` does not exist, and asking for it read 00. */
+    supabase
+      .from('grading_tasks')
+      .select('attempt_item_id', { count: 'exact', head: true })
+      .neq('status', 'graded'),
   ]);
 
-  const sittings = schedules ?? [];
+  const sittings = scheduled.data ?? [];
   const scheduleIds = sittings.map((schedule) => schedule.id);
 
-  const { data: attempts } = scheduleIds.length
-    ? await supabase
-        .from('attempts')
-        .select('id, schedule_id, status, submitted_at, started_at, user_id')
-        .in('schedule_id', scheduleIds)
-        .limit(5000)
-    : { data: [] };
+  const days = lastSevenDays(nowMs);
+  const countAttempts = () =>
+    supabase
+      .from('attempts')
+      .select('id', { count: 'exact', head: true })
+      .in('schedule_id', scheduleIds);
 
-  /*
-    The manual-marking backlog. The primary key is `attempt_item_id`, not `id`
-    — asking for a column the table does not have made PostgREST refuse the
-    whole request, so this tile read 00 on a deployment with a queue in it.
-  */
-  const { data: tasks } = await supabase
-    .from('grading_tasks')
-    .select('attempt_item_id, status')
-    .neq('status', 'graded')
-    .limit(1000);
+  const [total, writing, submitted, people, ...perDay] = await Promise.all([
+    countAttempts(),
+    countAttempts().eq('status', 'IN_PROGRESS'),
+    countAttempts().in('status', FINALISED),
+    supabase.from('attempts').select('user_id').in('schedule_id', scheduleIds).limit(1000),
+    ...days.map((day) =>
+      countAttempts()
+        .in('status', FINALISED)
+        .gte('submitted_at', new Date(day.from).toISOString())
+        .lt('submitted_at', new Date(day.to).toISOString()),
+    ),
+  ]);
 
   const nowIso = new Date(nowMs).toISOString();
   const liveSittings = sittings.filter(
@@ -149,23 +156,21 @@ export async function OverviewScreen({
     .filter((schedule) => schedule.opens_at > nowIso)
     .sort((a, b) => (a.opens_at < b.opens_at ? -1 : 1));
 
-  const rows = attempts ?? [];
-  const sitting = rows.filter((row) => row.status === 'IN_PROGRESS');
-  const submitted = rows.filter(
-    (row) => row.status === 'SUBMITTED' || row.status === 'AUTO_SUBMITTED',
-  );
-  const candidates = new Set(rows.map((row) => row.user_id)).size;
+  const peopleRows = people.data ?? [];
+  const candidates = people.error
+    ? '—'
+    : new Set(peopleRows.map((row) => row.user_id)).size.toLocaleString('en-GB') +
+      (peopleRows.length < (total.count ?? 0) ? '+' : '');
 
-  /* Participation: submissions per day over the last week. Counted from the
-     attempt rows already loaded — no aggregation query, no cache to warm. */
-  const days = lastSevenDays(nowMs);
-  const bars = days.map((day) => ({
+  /* Participation: submissions per day over the last week. */
+  const bars = days.map((day, index) => ({
     label: day.label,
-    value: submitted.filter((row) => {
-      const ts = row.submitted_at ? Date.parse(row.submitted_at) : NaN;
-      return Number.isFinite(ts) && ts >= day.from && ts < day.to;
-    }).length,
+    value: perDay[index]?.count ?? 0,
   }));
+
+  const loadFailed = [scheduled, total, writing, submitted, people, ...perDay].some(
+    (read) => read.error,
+  );
 
   const campusSittings = sittings.filter((schedule) => schedule.centre_id !== null).length;
   const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
@@ -186,13 +191,11 @@ export async function OverviewScreen({
       pageLabel={faculty ? 'Faculty overview' : 'Overview'}
       /*
         One screen serves a full examiner, a reviewer, a grader and an analyst,
-        and they do not have the same authority: `canOffer()` is the same
-        question the sidebar asks, asked by the page's own body. A menu trimmed
-        to two items beside a button that goes to a seventh screen is no better
-        than the untrimmed menu.
+        and only the first may create an exam. A reviewer reaches every screen
+        an examiner does, so `canOffer()` would show the button to them too.
       */
       actions={
-        canOffer(profile, `${base}/exams/new`) ? (
+        canAuthor(profile) ? (
           <ButtonLink
             href={`${base}/exams/new`}
             variant="primary"
@@ -203,32 +206,48 @@ export async function OverviewScreen({
         ) : undefined
       }
     >
+      {loadFailed ? <LoadError /> : null}
+
       <StatRow>
         <StatCard
           label={faculty ? 'Question bank' : 'Scheduled sittings'}
-          value={faculty ? (questionCount ?? 0) : sittings.length}
+          value={
+            faculty
+              ? questionCount.error
+                ? '—'
+                : (questionCount.count ?? '—')
+              : scheduled.error
+                ? '—'
+                : sittings.length
+          }
           caption={faculty ? 'Questions you can reach' : 'Recent and upcoming'}
           icon={(p) => <Icon {...p} name="book" />}
         />
         <StatCard
           label="Live now"
-          value={String(liveSittings.length).padStart(2, '0')}
-          caption={sitting.length ? `${sitting.length} candidates writing` : 'No open window'}
+          value={scheduled.error ? '—' : String(liveSittings.length).padStart(2, '0')}
+          caption={
+            writing.count
+              ? `${plural(writing.count, 'candidate')} writing`
+              : liveSittings.length > 0
+                ? 'No one writing now'
+                : 'No open window'
+          }
           tone={liveSittings.length > 0 ? 'ok' : 'neutral'}
           icon={(p) => <Icon {...p} name="monitor" />}
         />
         <StatCard
           label="Candidates"
-          value={candidates.toLocaleString('en-GB')}
+          value={candidates}
           caption="Across these sittings"
           tone="info"
           icon={(p) => <Icon {...p} name="users" />}
         />
         <StatCard
           label="Pending reviews"
-          value={(tasks ?? []).length}
+          value={figure(pending)}
           caption="Manual evaluation queue"
-          tone={(tasks ?? []).length > 0 ? 'warn' : 'neutral'}
+          tone={(pending.count ?? 0) > 0 ? 'warn' : 'neutral'}
           icon={(p) => <Icon {...p} name="alert" />}
         />
       </StatRow>
@@ -251,7 +270,7 @@ export async function OverviewScreen({
               label="Remote sittings"
               value={pct(sittings.length - campusSittings, sittings.length)}
             />
-            <ProgressRow label="Attempts submitted" value={pct(submitted.length, rows.length)} />
+            <ProgressRow label="Attempts submitted" value={pct(submitted.count ?? 0, total.count ?? 0)} />
           </Stack>
 
           <Divider />

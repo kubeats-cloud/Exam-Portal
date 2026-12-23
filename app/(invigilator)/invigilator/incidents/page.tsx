@@ -4,33 +4,11 @@ import { AppShell } from '@/app/_components/app-shell';
 import { ActionLink, Card, CellStack, DataTable, InfoNote, StatusBadge } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
 import { SittingPicker } from '../sitting-picker';
+import { eventLabel } from '../board-format';
 import { boardFor, listSittings, resolveSitting, timeIn } from '../_data';
 
 export const metadata = { title: 'Incident review' };
 export const dynamic = 'force-dynamic';
-
-/** The event vocabulary, in words an invigilator would use in a report. */
-const EVENT_LABEL: Record<string, string> = {
-  visibility_hidden: 'Left the examination window',
-  window_blur: 'Window focus lost',
-  fullscreen_exit: 'Exited full screen',
-  fullscreen_enter: 'Entered full screen',
-  copy_attempt: 'Copy attempted',
-  paste_attempt: 'Paste attempted',
-  context_menu: 'Context menu opened',
-  devtools_suspected: 'Developer tools suspected',
-  session_conflict: 'Signed in from a second device',
-  heartbeat_gap: 'Connection lost',
-  suspended: 'Attempt suspended',
-  reopened: 'Attempt reopened',
-  paused: 'Attempt paused',
-  resumed: 'Attempt resumed',
-  extended: 'Time extended',
-};
-
-function eventLabel(type: string): string {
-  return EVENT_LABEL[type] ?? type.replace(/_/gu, ' ');
-}
 
 /**
  * Incident review — the prototype's `incidents()`.
@@ -63,9 +41,12 @@ export default async function IncidentsPage({
   const nowMs = Date.now();
   const supabase = await createClient();
 
-  const sittings = await listSittings(supabase, nowMs);
+  const { sittings, error: sittingsError } = await listSittings(supabase, nowMs);
   const sitting = resolveSitting(sittings, requested);
-  const board = sitting ? await boardFor(supabase, sitting.id) : null;
+  const { board, error: boardError } = sitting
+    ? await boardFor(supabase, sitting.id)
+    : { board: null, error: null };
+  const loadError = sittingsError ?? boardError;
 
   const rows = board?.rows ?? [];
   const byAttempt = new Map(rows.map((row) => [row.attemptId, row]));
@@ -76,7 +57,7 @@ export default async function IncidentsPage({
     is over ids the board already returned, so nothing is named here that the
     previous query did not already admit.
   */
-  const { data: events } = rows.length
+  const { data: events, error: eventsError } = rows.length
     ? await supabase
         .from('integrity_events')
         .select('id, attempt_id, type, counted, warning_number, server_ts')
@@ -86,7 +67,7 @@ export default async function IncidentsPage({
         )
         .order('id', { ascending: false })
         .limit(300)
-    : { data: [] };
+    : { data: [], error: null };
 
   const timezone = sitting?.timezone ?? 'UTC';
 
@@ -97,7 +78,18 @@ export default async function IncidentsPage({
       profile={profile}
       breadcrumb={[{ label: 'Live overview', href: '/invigilator' }]}
     >
-      {sitting ? (
+      {loadError ? (
+        <>
+          <p className="alert" role="alert">
+            {loadError}
+          </p>
+          <SittingPicker sittings={sittings} current={sitting?.id ?? null} />
+        </>
+      ) : eventsError ? (
+        <p className="alert" role="alert">
+          The incidents could not be loaded. Reload the page to try again.
+        </p>
+      ) : sitting ? (
         <DataTable
           title={`Incident timeline · ${sitting.examTitle}`}
           aside={<SittingPicker sittings={sittings} current={sitting.id} />}

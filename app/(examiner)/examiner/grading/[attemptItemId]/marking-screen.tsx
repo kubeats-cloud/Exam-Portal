@@ -4,6 +4,10 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { CriterionAward, GradingItemView, RecordMarkResult } from '@/lib/contracts';
+import { plural } from '@/app/_components/result-format';
+
+/** `Number('')` is 0, and a blank box is not a mark of zero. */
+const isNumber = (text: string): boolean => text.trim() !== '' && Number.isFinite(Number(text));
 
 /**
  * The marking screen (Pass 8).
@@ -85,10 +89,30 @@ export function MarkingScreen({ item }: { item: GradingItemView }) {
     };
   }, [item.attemptItemId]);
 
+  /** "Mark saved" describes what was saved, so any edit after it takes it away. */
+  function edited() {
+    setResult(null);
+  }
+
   async function save() {
-    setBusy(true);
     setError(null);
     setDetails([]);
+    setResult(null);
+
+    const missing = usingRubric
+      ? (item.rubric?.criteria ?? [])
+          .filter((criterion) => !isNumber(awards[criterion.id] ?? ''))
+          .map((criterion) => criterion.label)
+      : isNumber(score)
+        ? []
+        : [`Mark out of ${item.maxMarks}`];
+    if (missing.length > 0) {
+      setError('Enter a number for each of these. Use 0 for no marks.');
+      setDetails(missing);
+      return;
+    }
+
+    setBusy(true);
 
     const criteria: CriterionAward[] | undefined = usingRubric
       ? (item.rubric?.criteria ?? []).map((criterion) => ({
@@ -143,7 +167,8 @@ export function MarkingScreen({ item }: { item: GradingItemView }) {
   return (
     <>
       <p className="muted">
-        {item.scheduleName} · worth <strong>{item.maxMarks}</strong> marks ·{' '}
+        {item.scheduleName || item.examTitle || 'Unnamed sitting'} · worth{' '}
+        <strong>{item.maxMarks}</strong> {item.maxMarks === 1 ? 'mark' : 'marks'} ·{' '}
         {item.candidateName === null ? (
           <span data-testid="blind-marking">marked blind</span>
         ) : (
@@ -309,9 +334,10 @@ export function MarkingScreen({ item }: { item: GradingItemView }) {
                       inputMode="decimal"
                       value={awards[criterion.id] ?? ''}
                       data-testid={`criterion-${criterion.id}`}
-                      onChange={(event) =>
-                        setAwards({ ...awards, [criterion.id]: event.target.value })
-                      }
+                      onChange={(event) => {
+                        edited();
+                        setAwards({ ...awards, [criterion.id]: event.target.value });
+                      }}
                     />
                   </label>
                   {criterion.guidance ? <p className="muted">{criterion.guidance}</p> : null}
@@ -323,7 +349,7 @@ export function MarkingScreen({ item }: { item: GradingItemView }) {
               {rubricPoints > 0
                 ? ((item.maxMarks * rubricTotal) / rubricPoints).toFixed(2)
                 : '0'}{' '}
-              of {item.maxMarks} marks
+              of {plural(item.maxMarks, 'mark')}
             </p>
           </>
         ) : (
@@ -335,7 +361,10 @@ export function MarkingScreen({ item }: { item: GradingItemView }) {
               inputMode="decimal"
               value={score}
               data-testid="mark-score"
-              onChange={(event) => setScore(event.target.value)}
+              onChange={(event) => {
+                edited();
+                setScore(event.target.value);
+              }}
             />
           </label>
         )}
@@ -348,7 +377,10 @@ export function MarkingScreen({ item }: { item: GradingItemView }) {
             value={feedback}
             maxLength={4000}
             data-testid="mark-feedback"
-            onChange={(event) => setFeedback(event.target.value)}
+            onChange={(event) => {
+              edited();
+              setFeedback(event.target.value);
+            }}
           />
         </label>
 

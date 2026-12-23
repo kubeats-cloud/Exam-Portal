@@ -55,27 +55,25 @@ export default async function ExamDetailPage({
   const supabase = await createClient();
   const exams = await loadCandidateExams(supabase, profile.id, nowMs);
 
+  if (exams.error) {
+    return (
+      <AppShell
+        title="Examination details"
+        profile={profile}
+        breadcrumb={[{ label: 'My examinations', href: '/student/exams' }]}
+      >
+        <p className="alert" role="alert">
+          {exams.error}
+        </p>
+      </AppShell>
+    );
+  }
+
   /* RLS hides a sitting this candidate is not assigned to, so "not found" is
      also "not yours" — the same conflation the runner's page relies on. */
   const row = exams.rows.find((candidate) => candidate.scheduleId === scheduleId);
   if (!row) notFound();
 
-  /* The frozen integrity policy, so the instructions can state the real limit
-     rather than a default. A candidate cannot read `exam_versions`, so this
-     comes through the schedule's own policy function. */
-  const { data: policy } = await supabase.rpc('schedule_delivery_policy', {
-    p_schedule_id: scheduleId,
-  });
-
-  const integrity = (policy ?? null) as {
-    integrity_tier?: string;
-    max_warnings?: number;
-    on_exceed?: string;
-    fullscreen_required?: boolean;
-  } | null;
-
-  const maxWarnings = integrity?.max_warnings ?? null;
-  const suspends = integrity?.on_exceed === 'suspend_and_submit';
   const done = isFinished(row);
 
   return (
@@ -95,7 +93,7 @@ export default async function ExamDetailPage({
         ) : (
           <OpenExamButton
             scheduleId={row.scheduleId}
-            open={row.windowState === 'open'}
+            windowState={row.windowState}
             inProgress={row.status === 'IN_PROGRESS'}
           />
         )
@@ -104,20 +102,20 @@ export default async function ExamDetailPage({
       <StatRow>
         <StatCard
           label="Duration"
-          value={row.durationMin > 0 ? `${row.durationMin} min` : 'Untimed'}
-          caption="Server-controlled timer"
+          value={row.durationMin > 0 ? `${row.durationMin} min` : '—'}
+          caption={row.durationMin > 0 ? 'Server-controlled timer' : 'Shown once your paper is ready'}
           icon={(p) => <Icon {...p} name="clock" />}
         />
         <StatCard
           label="Questions"
           value={row.totalItems > 0 ? row.totalItems : '—'}
-          caption={row.totalItems > 0 ? 'Multiple question types' : 'Composed when you start'}
+          caption={row.totalItems > 0 ? 'In this paper' : 'Composed when you start'}
           icon={(p) => <Icon {...p} name="file" />}
         />
         <StatCard
           label="Total marks"
           value={row.totalMarks > 0 ? row.totalMarks : '—'}
-          caption="Section-based marking"
+          caption="For the whole paper"
           icon={(p) => <Icon {...p} name="chart" />}
         />
         <StatCard
@@ -138,18 +136,7 @@ export default async function ExamDetailPage({
               You can upload handwritten answers from this computer, your webcam or your phone,
               where a question allows it.
             </p>
-            {maxWarnings !== null ? (
-              <InfoNote tone="warn">
-                Warning limit: {maxWarnings}.{' '}
-                {suspends
-                  ? `One more after ${maxWarnings} ends your exam.`
-                  : 'After that, an invigilator will review it.'}
-              </InfoNote>
-            ) : (
-              <InfoNote>
-                Your answers are saved as you work, even if your connection drops.
-              </InfoNote>
-            )}
+            <InfoNote>Your answers are saved as you work, even if your connection drops.</InfoNote>
           </Stack>
         </Card>
 

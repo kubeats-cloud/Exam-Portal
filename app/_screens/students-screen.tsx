@@ -14,11 +14,15 @@ import {
   LearnMore,
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
+import { LoadError, figure } from '@/app/_components/load-error';
 import { initialsOf } from '@/app/_components/brand';
 import { CONSOLE_BASE, consoleCrumb, type ConsoleKind } from './console';
 import { RoleGrantButton } from './role-grant';
 import { AddCandidateButton } from './add-candidate';
 import { BulkCandidatesButton } from './bulk-candidates';
+
+/** People listed on the page. */
+const LISTED = 500;
 
 /**
  * Student management — the prototype's `students()`.
@@ -58,19 +62,24 @@ export async function StudentsScreen({
   const supabase = await createClient();
 
   /* RLS returns the organisation's profiles and nothing else. */
-  const { data: profiles } = await supabase
+  const { data: profiles, error: profilesError } = await supabase
     .from('profiles')
     .select('id, full_name, status, created_at')
     .order('full_name')
-    .limit(500);
+    .limit(LISTED);
 
-  const { data: roles } = await supabase.from('user_roles').select('user_id, role_key');
+  const { data: roles, error: rolesError } = await supabase.from('user_roles').select('user_id, role_key');
 
-  const { data: memberships } = await supabase
+  const { data: memberships, error: membershipsError } = await supabase
     .from('cohort_members')
     .select('user_id, cohort_id, cohorts(name)');
 
-  const { data: cohorts } = await supabase.from('cohorts').select('id, name').order('name');
+  const cohorts = await supabase.from('cohorts').select('id', { count: 'exact', head: true });
+
+  const suspended = await supabase
+    .from('profiles')
+    .select('id', { count: 'exact', head: true })
+    .neq('status', 'active');
 
   /*
     May this caller provision, and into which organisation?
@@ -90,9 +99,11 @@ export async function StudentsScreen({
   const canProvision = kind === 'admin' && !('error' in scope);
   const orgName = 'error' in scope ? '' : scope.scope.orgName;
 
+  /* One entry per role: the same role in two scopes is two grants. */
   const rolesByUser = new Map<string, string[]>();
   for (const row of roles ?? []) {
-    rolesByUser.set(row.user_id, [...(rolesByUser.get(row.user_id) ?? []), row.role_key]);
+    const held = rolesByUser.get(row.user_id) ?? [];
+    if (!held.includes(row.role_key)) rolesByUser.set(row.user_id, [...held, row.role_key]);
   }
 
   const cohortsByUser = new Map<string, string[]>();
@@ -109,7 +120,7 @@ export async function StudentsScreen({
   const staff = rows.filter((row) =>
     (rolesByUser.get(row.id) ?? []).some((role) => role !== 'student'),
   );
-  const suspended = rows.filter((row) => row.status !== 'active');
+  const loadFailed = profilesError !== null || rolesError !== null;
 
   return (
     <AppShell
@@ -155,32 +166,34 @@ export async function StudentsScreen({
         </>
       }
     >
+      {loadFailed || membershipsError || cohorts.error || suspended.error ? <LoadError /> : null}
+
       <StatRow>
         <StatCard
           label="Candidates"
-          value={students.length}
+          value={loadFailed ? '—' : students.length}
           caption="Holding the student role"
           icon={(p) => <Icon {...p} name="users" />}
         />
         <StatCard
           label="Staff accounts"
-          value={staff.length}
+          value={loadFailed ? '—' : staff.length}
           caption="Examiner, invigilator, grader, admin"
           tone="info"
           icon={(p) => <Icon {...p} name="shield" />}
         />
         <StatCard
           label="Cohorts"
-          value={(cohorts ?? []).length}
+          value={figure(cohorts)}
           caption="Eligibility groups"
           tone="purple"
           icon={(p) => <Icon {...p} name="id" />}
         />
         <StatCard
           label="Not active"
-          value={suspended.length}
+          value={figure(suspended)}
           caption="Suspended or pending"
-          tone={suspended.length > 0 ? 'warn' : 'neutral'}
+          tone={(suspended.count ?? 0) > 0 ? 'warn' : 'neutral'}
           icon={(p) => <Icon {...p} name="alert" />}
         />
       </StatRow>
@@ -190,7 +203,7 @@ export async function StudentsScreen({
           title="Candidate directory"
           search="Search name or cohort"
           head={['Candidate', 'Roles', 'Cohorts', 'Status', '']}
-          empty="No profile is visible to you."
+          empty={profilesError ? 'Could not be loaded.' : 'No profile is visible to you.'}
         >
           {rows.map((row) => {
             const held = rolesByUser.get(row.id) ?? [];
@@ -246,6 +259,11 @@ export async function StudentsScreen({
             );
           })}
         </DataTable>
+        {rows.length === LISTED ? (
+          <p className="muted small">
+            Only the first {LISTED} people are listed and counted here, by name.
+          </p>
+        ) : null}
       </div>
 
       <div className="spaced">

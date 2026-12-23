@@ -41,6 +41,16 @@ export default async function StudentExamsPage({
   const supabase = await createClient();
   const exams = await loadCandidateExams(supabase, profile.id, nowMs);
 
+  if (exams.error) {
+    return (
+      <AppShell title="My examinations" profile={profile}>
+        <p className="alert" role="alert">
+          {exams.error}
+        </p>
+      </AppShell>
+    );
+  }
+
   const shown =
     filter === 'Upcoming'
       ? [...exams.openNow, ...exams.upcoming]

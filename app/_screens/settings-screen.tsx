@@ -4,6 +4,7 @@ import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { Card, CardGrid, FactRow, InfoNote, StatusBadge, Stack } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
+import { LoadError } from '@/app/_components/load-error';
 import { claimElevationEnabled } from '@/lib/services/sso/providers';
 import { consoleCrumb, type ConsoleKind } from './console';
 import { SsoMappingsPanel, type MappingRow } from './sso-mappings';
@@ -43,13 +44,13 @@ export async function SettingsScreen({
 }) {
   const supabase = await createClient();
 
-  const { data: org } = profile.org_id
+  const { data: org, error: orgError } = profile.org_id
     ? await supabase
         .from('orgs')
         .select('id, name, slug, status, created_at')
         .eq('id', profile.org_id)
         .maybeSingle()
-    : { data: null };
+    : { data: null, error: null };
 
   /*
     The claim-elevation rules. `provider`, not `provider_slug` — the column is
@@ -58,7 +59,7 @@ export async function SettingsScreen({
     configured" on a deployment with rules in it. A fabricated zero is the worst
     kind, because it looks like an answer.
   */
-  const { data: mappings } = await supabase
+  const { data: mappings, error: mappingsError } = await supabase
     .from('sso_role_mappings')
     .select('id, provider, claim, claim_value, role_key, scope_type')
     .order('claim')
@@ -68,7 +69,10 @@ export async function SettingsScreen({
   /* The timezones in use, read from the sittings themselves rather than
      declared — a university that sits papers in two zones must not be told
      everything is in one. */
-  const { data: schedules } = await supabase.from('schedules').select('timezone').limit(200);
+  const { data: schedules, error: schedulesError } = await supabase
+    .from('schedules')
+    .select('timezone')
+    .limit(200);
   const zones = [...new Set((schedules ?? []).map((row) => row.timezone))];
 
   const rows: MappingRow[] = (mappings ?? []).map((row) => ({
@@ -89,6 +93,8 @@ export async function SettingsScreen({
       profile={profile}
       breadcrumb={[consoleCrumb(kind)]}
     >
+      {orgError || mappingsError || schedulesError ? <LoadError /> : null}
+
       <CardGrid cols={2}>
         <Card title="General configuration">
           <FactRow label="Institution">{org?.name ?? '—'}</FactRow>
@@ -102,11 +108,11 @@ export async function SettingsScreen({
             </StatusBadge>
           </div>
           <FactRow label="Time zones in use">
-            {zones.length ? zones.join(' · ') : 'None scheduled yet'}
+            {schedulesError ? '—' : zones.length ? zones.join(' · ') : 'None scheduled yet'}
           </FactRow>
           <FactRow label="Instants stored as">UTC, always</FactRow>
           <FactRow label="Claim-based role mappings">
-            {rows.length} configured
+            {mappingsError ? '—' : rows.length} configured
             {claimElevation ? '' : ' · elevation switched off'}
           </FactRow>
 

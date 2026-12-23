@@ -14,6 +14,8 @@ import {
   StatusBadge,
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
+import { LoadError } from '@/app/_components/load-error';
+import { plural } from '@/app/_components/result-format';
 import { EDITOR_BASE, consoleCrumb, type ConsoleKind } from './console';
 
 /** Renders a UTC instant in the schedule's own zone. */
@@ -70,7 +72,16 @@ export async function ResultsScreen({
     inside an `if` that could not be true. Read the marks, then enrich them with
     whatever sittings RLS is willing to name.
   */
-  const [{ data: results }, { data: schedules }] = await Promise.all([
+  const countResults = () =>
+    supabase.from('results').select('attempt_id', { count: 'exact', head: true });
+
+  const [
+    { data: results, error: resultsError },
+    { data: schedules, error: schedulesError },
+    graded,
+    released,
+    held,
+  ] = await Promise.all([
     supabase
       .from('results')
       .select('attempt_id, schedule_id, total, max_total, released_at, graded_at')
@@ -86,11 +97,12 @@ export async function ResultsScreen({
       )
       .order('opens_at', { ascending: false })
       .limit(50),
+    countResults(),
+    countResults().not('released_at', 'is', null),
+    countResults().is('released_at', null),
   ]);
 
   const rows = results ?? [];
-  const released = rows.filter((row) => row.released_at !== null);
-  const held = rows.length - released.length;
 
   const percents = rows
     .filter((row) => Number(row.max_total) > 0)
@@ -134,10 +146,14 @@ export async function ResultsScreen({
       profile={profile}
       breadcrumb={[consoleCrumb(kind)]}
     >
+      {resultsError || schedulesError || graded.error || released.error || held.error ? (
+        <LoadError />
+      ) : null}
+
       <StatRow>
         <StatCard
           label="Graded attempts"
-          value={rows.length}
+          value={graded.error ? '—' : (graded.count ?? '—')}
           caption="Across recent sittings"
           tone="ok"
           icon={(p) => <Icon {...p} name="check" />}
@@ -145,21 +161,21 @@ export async function ResultsScreen({
         <StatCard
           label="Average score"
           value={average === null ? '—' : `${average}%`}
-          caption={percents.length ? `Across ${percents.length} scored papers` : 'Nothing scored'}
+          caption={percents.length ? `Across ${plural(percents.length, 'scored paper')}` : 'Nothing scored'}
           icon={(p) => <Icon {...p} name="chart" />}
         />
         <StatCard
           label="Released"
-          value={released.length}
+          value={released.error ? '—' : (released.count ?? '—')}
           caption="Visible to candidates"
           tone="info"
           icon={(p) => <Icon {...p} name="mail" />}
         />
         <StatCard
           label="Held"
-          value={held}
+          value={held.error ? '—' : (held.count ?? '—')}
           caption="Graded, not yet released"
-          tone={held > 0 ? 'warn' : 'neutral'}
+          tone={(held.count ?? 0) > 0 ? 'warn' : 'neutral'}
           icon={(p) => <Icon {...p} name="clock" />}
         />
       </StatRow>
@@ -167,10 +183,12 @@ export async function ResultsScreen({
       <div className="grid split spaced">
         <Card
           title="Performance distribution"
-          aside={<span className="badge gray">{percents.length} papers</span>}
+          aside={<span className="badge gray">{plural(percents.length, 'paper')}</span>}
         >
           {percents.length === 0 ? (
-            <div className="empty">Nothing has been graded yet.</div>
+            <div className="empty">
+              {resultsError ? 'Could not be loaded.' : 'Nothing has been graded yet.'}
+            </div>
           ) : (
             <BarChart
               bars={bands}
@@ -199,7 +217,7 @@ export async function ResultsScreen({
         <DataTable
           title="Sittings"
           head={['Examination', 'Window', 'Graded', 'Released', 'Average', '']}
-          empty="No sitting is visible to you."
+          empty={schedulesError ? 'Could not be loaded.' : 'No sitting is visible to you.'}
         >
           {(schedules ?? []).map((schedule) => {
             const entry = bySchedule.get(schedule.id);
@@ -210,7 +228,12 @@ export async function ResultsScreen({
                 <td>
                   <CellStack
                     primary={schedule.exam_versions?.exams?.title ?? 'Exam'}
-                    secondary={`v${schedule.exam_versions?.version} · ${schedule.name}`}
+                    secondary={[
+                      schedule.exam_versions ? `v${schedule.exam_versions.version}` : '',
+                      schedule.name,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   />
                 </td>
                 <td>

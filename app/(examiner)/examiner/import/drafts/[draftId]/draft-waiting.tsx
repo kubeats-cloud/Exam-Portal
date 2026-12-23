@@ -40,6 +40,8 @@ const GIVE_UP_MS = 4 * 60_000;
 export function DraftWaiting({ draftId, status }: { draftId: string; status: string }) {
   const router = useRouter();
   const [elapsed, setElapsed] = useState(0);
+  /** Bumped by "Check again", which starts the poll over. */
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,7 +51,10 @@ export function DraftWaiting({ draftId, status }: { draftId: string; status: str
       if (cancelled) return;
       const waited = Date.now() - startedAt;
       setElapsed(waited);
-      if (waited > GIVE_UP_MS) return;
+      if (waited > GIVE_UP_MS) {
+        clearInterval(timer);
+        return;
+      }
 
       try {
         const response = await fetch(`/api/v1/imports/drafts/${draftId}`, { cache: 'no-store' });
@@ -69,7 +74,7 @@ export function DraftWaiting({ draftId, status }: { draftId: string; status: str
       cancelled = true;
       clearInterval(timer);
     };
-  }, [draftId, router]);
+  }, [draftId, router, round]);
 
   const stalled = elapsed > STALLED_MS;
   const slow = elapsed > SLOW_MS;
@@ -93,6 +98,23 @@ export function DraftWaiting({ draftId, status }: { draftId: string; status: str
         <p className="notice warn" role="status" data-testid="draft-slow">
           <span>Still reading. A long paper can take a minute.</span>
         </p>
+      ) : null}
+
+      {elapsed > GIVE_UP_MS ? (
+        <div className="btn-row" role="status" data-testid="draft-gave-up">
+          <span>This page has stopped checking for updates.</span>
+          <button
+            className="btn outline btn-small"
+            type="button"
+            onClick={() => {
+              setElapsed(0);
+              setRound((current) => current + 1);
+              router.refresh();
+            }}
+          >
+            Check again
+          </button>
+        </div>
       ) : null}
     </section>
   );

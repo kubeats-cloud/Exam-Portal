@@ -52,6 +52,7 @@ export function CameraCapture({
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const gone = useRef(false);
 
   const stop = useCallback(() => {
     setStream((current) => {
@@ -92,7 +93,13 @@ export function CameraCapture({
   }, [stream]);
 
   // The stream must not outlive the component, however the candidate leaves.
-  useEffect(() => stop, [stop]);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      stop();
+    };
+  }, [stop]);
 
   async function start() {
     setError(null);
@@ -101,6 +108,12 @@ export function CameraCapture({
         video: { facingMode, width: { ideal: 1600 } },
         audio: false,
       });
+      // Permission can be granted after the candidate has moved on; the camera
+      // must not then stay on with nothing on screen showing it.
+      if (gone.current) {
+        opened.getTracks().forEach((track) => track.stop());
+        return;
+      }
       setStream(opened);
     } catch (cause) {
       const name = cause instanceof Error ? cause.name : '';

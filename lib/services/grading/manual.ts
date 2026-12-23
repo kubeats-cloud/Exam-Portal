@@ -83,9 +83,14 @@ export async function listGradingQueue(
       `attempt_item_id, schedule_id, position, max_marks, status, required_marks,
        marks_recorded, claimed_by, claimed_at, question_version_id,
        schedules!grading_tasks_schedule_id_fkey ( name ),
+       exam_versions!grading_tasks_exam_version_id_fkey (
+         exams!exam_versions_exam_id_fkey ( title )
+       ),
        question_versions!grading_tasks_question_version_id_fkey ( type ),
        attempts!grading_tasks_attempt_id_fkey ( submitted_at )`,
     )
+    // Unmarked work first. `resolved_at` is null until an item is graded.
+    .order('resolved_at', { ascending: false, nullsFirst: true })
     .order('position')
     .limit(params.limit);
 
@@ -106,6 +111,7 @@ export async function listGradingQueue(
     claimed_by: string | null;
     claimed_at: string | null;
     schedules: { name: string } | null;
+    exam_versions: { exams: { title: string } | null } | null;
     question_versions: { type: string } | null;
     attempts: { submitted_at: string | null } | null;
   }>;
@@ -130,7 +136,8 @@ export async function listGradingQueue(
     attemptItemId: row.attempt_item_id,
     scheduleId: row.schedule_id,
     scheduleName: row.schedules?.name ?? '',
-    examTitle: '',
+    // Empty for a grader, who has no read on `exams`.
+    examTitle: row.exam_versions?.exams?.title ?? '',
     questionType: (row.question_versions?.type ?? 'essay') as GradingQueueRow['questionType'],
     position: row.position,
     maxMarks: Number(row.max_marks),
@@ -242,31 +249,62 @@ export async function loadGradingItem(
   };
 }
 
-/** Advisory claim, so two markers do not duplicate work. Never a lock. */
+/**
+ * Advisory claim, so two markers do not duplicate work. Never a lock.
+ *
+ * Only `pending` becomes `in_review`, and only `in_review` goes back. A claim
+ * must not move a `disputed` item: `record_grader_mark()` refuses to settle one
+ * that no longer says so. Giving an item back touches the caller's own claim only.
+ */
 export async function claimGradingItem(
   supabase: Client,
   attemptItemId: string,
   graderId: string,
   release: boolean,
 ): Promise<{ claimed: boolean } | Fail> {
+  if (release) {
+    // The status first: once the claim is cleared, the filter no longer matches.
+    const { error: statusError } = await supabase
+      .from('grading_tasks')
+      .update({ status: 'pending' })
+      .eq('attempt_item_id', attemptItemId)
+      .eq('claimed_by', graderId)
+      .eq('status', 'in_review');
+    if (statusError) return claimFailed(statusError);
+
+    const { error: releaseError } = await supabase
+      .from('grading_tasks')
+      .update({ claimed_by: null, claimed_at: null })
+      .eq('attempt_item_id', attemptItemId)
+      .eq('claimed_by', graderId);
+    if (releaseError) return claimFailed(releaseError);
+
+    return { claimed: false };
+  }
+
   const { data, error } = await supabase
     .from('grading_tasks')
-    .update(
-      release
-        ? { claimed_by: null, claimed_at: null }
-        : { claimed_by: graderId, claimed_at: new Date().toISOString(), status: 'in_review' },
-    )
+    .update({ claimed_by: graderId, claimed_at: new Date().toISOString() })
     .eq('attempt_item_id', attemptItemId)
     .select('attempt_item_id');
-
-  if (error) {
-    return { error: error.message, status: error.code === '42501' ? 403 : 400 };
-  }
+  if (error) return claimFailed(error);
   // RLS filters out a schedule the caller may not mark, so no row means refused.
   if ((data ?? []).length === 0) {
     return { error: 'Your roles do not permit marking this exam', status: 403 };
   }
-  return { claimed: !release };
+
+  const { error: statusError } = await supabase
+    .from('grading_tasks')
+    .update({ status: 'in_review' })
+    .eq('attempt_item_id', attemptItemId)
+    .eq('status', 'pending');
+  if (statusError) return claimFailed(statusError);
+
+  return { claimed: true };
+}
+
+function claimFailed(error: { code: string; message: string }): Fail {
+  return { error: error.message, status: error.code === '42501' ? 403 : 400 };
 }
 
 /* ---------------------------------------------------------------------------

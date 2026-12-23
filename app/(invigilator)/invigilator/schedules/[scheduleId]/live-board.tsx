@@ -2,8 +2,18 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { formatRemaining } from '@/lib/engine';
+import type { IntegrityOnExceed } from '@/lib/engine';
 import type { LiveAttemptRow, LiveBoardView } from '@/lib/contracts';
+import { Modal } from '@/app/_components/overlay';
+import { plural } from '@/app/_components/result-format';
+import {
+  everyInterval,
+  eventLabel,
+  isSubmitted,
+  submittedCount,
+  timeLeft,
+  wholeMinutes,
+} from '../../board-format';
 
 /**
  * The invigilator's live board and its five actions (docs/BUILD-SPEC.md §12).
@@ -31,9 +41,12 @@ const POLL_MS = 5_000;
 export function LiveBoard({
   scheduleId,
   initial,
+  onExceed,
 }: {
   scheduleId: string;
   initial: LiveBoardView;
+  /** What passing the warning limit does. Null when it could not be read. */
+  onExceed: IntegrityOnExceed | null;
 }) {
   const [board, setBoard] = useState<LiveBoardView>(initial);
   const [busy, setBusy] = useState<string | null>(null);
@@ -41,7 +54,7 @@ export function LiveBoard({
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState<{ row: LiveAttemptRow; action: Action } | null>(null);
   const [reason, setReason] = useState('');
-  const [minutes, setMinutes] = useState(10);
+  const [minutes, setMinutes] = useState('10');
   const [live, setLive] = useState(true);
 
   const inFlight = useRef(false);
@@ -92,6 +105,8 @@ export function LiveBoard({
         }
 
         setMessage(`${LABEL[action]} — ${row.fullName || row.email}.`);
+        // Not busy any more, so that the dialog can hand focus back to its button.
+        setBusy(null);
         setPending(null);
         setReason('');
         await refresh();
@@ -108,7 +123,7 @@ export function LiveBoard({
 
   return (
     <>
-      {error ? (
+      {error && !pending ? (
         <p className="alert" role="alert" data-testid="live-error">
           {error}
         </p>
@@ -138,7 +153,7 @@ export function LiveBoard({
             value={counts.paused}
             tone={counts.paused > 0 ? 'var(--warn)' : undefined}
           />
-          <Stat label="Submitted" value={counts.submitted} tone="var(--ok)" />
+          <Stat label="Submitted" value={submittedCount(board.rows)} tone="var(--ok)" />
           <Stat
             label="Suspended"
             value={counts.suspended}
@@ -185,8 +200,10 @@ export function LiveBoard({
         <p className="small spaced" style={{ marginBottom: 0 }}>
           {board.integrityTier === 'T1' ? (
             <>
-              <strong>Monitored exam</strong> · {board.maxWarnings} warning
-              {board.maxWarnings === 1 ? '' : 's'} allowed before an exam is suspended ·{' '}
+              <strong>Monitored exam</strong> · {plural(board.maxWarnings, 'warning')} allowed
+              {onExceed === 'suspend_and_submit' ? ' before an exam is suspended' : null}
+              {onExceed === 'warn_only' ? ', and passing the limit does not end the exam' : null}{' '}
+              ·{' '}
             </>
           ) : (
             <>
@@ -197,9 +214,9 @@ export function LiveBoard({
             <>
               Identity check <strong>on</strong>
               {board.proctoring.liveSnapshots
-                ? ` · stills every ${Math.round((board.proctoring.snapshotIntervalSec ?? 0) / 60)} min`
+                ? ` · stills ${everyInterval(board.proctoring.snapshotIntervalSec ?? 0)}`
                 : ' · no stills'}{' '}
-              · captures kept {board.proctoring.retentionDays} days ·{' '}
+              · captures kept {plural(board.proctoring.retentionDays, 'day')} ·{' '}
             </>
           ) : null}
           <label style={{ display: 'inline-flex', gap: '0.35rem', alignItems: 'center' }}>
@@ -255,7 +272,7 @@ export function LiveBoard({
                       setMessage(null);
                       setPending({ row, action });
                       setReason('');
-                      setMinutes(10);
+                      setMinutes('10');
                     }}
                   />
                 ))}
@@ -272,14 +289,21 @@ export function LiveBoard({
           reason={reason}
           minutes={minutes}
           busy={busy !== null}
+          error={error}
           onReason={setReason}
           onMinutes={setMinutes}
-          onCancel={() => setPending(null)}
+          onCancel={() => {
+            setPending(null);
+            setError(null);
+          }}
           onConfirm={() => {
             const { row, action } = pending;
             const body: Record<string, unknown> = { reason };
-            if (action === 'extend') body.extraSec = Math.max(1, Math.round(minutes * 60));
-            if (action === 'reopen') body.allowanceSec = Math.max(1, Math.round(minutes * 60));
+            if (action === 'extend' || action === 'reopen') {
+              const allowed = wholeMinutes(minutes, MAX_MINUTES[action]);
+              if (allowed === null) return;
+              body[action === 'extend' ? 'extraSec' : 'allowanceSec'] = allowed * 60;
+            }
             void act(row, action, body);
           }}
         />
@@ -289,6 +313,9 @@ export function LiveBoard({
 }
 
 type Action = 'pause' | 'resume' | 'extend' | 'reopen' | 'unlock';
+
+/** The most each action may give, as the server limits it. */
+const MAX_MINUTES = { extend: 240, reopen: 1440 } as const;
 
 const LABEL: Record<Action, string> = {
   pause: 'Paused',
@@ -319,7 +346,7 @@ function Row({
   onAct: (action: Action) => void;
 }) {
   const sitting = row.status === 'IN_PROGRESS';
-  const finished = row.status === 'SUBMITTED' || row.status === 'AUTO_SUBMITTED';
+  const finished = isSubmitted(row.status);
   const suspended = row.submitReason === 'integrity_suspended';
   const flagTone =
     row.countedEvents === 0 ? 'clear' : row.countedEvents > maxWarnings ? 'danger' : 'warn';
@@ -354,7 +381,9 @@ function Row({
         ) : row.status === 'PRECREATED' ? (
           <span className="muted">Not started</span>
         ) : row.status === 'AUTO_SUBMITTED' ? (
-          `Auto-submitted${row.submitReason ? ` (${row.submitReason})` : ''}`
+          `Auto-submitted${row.submitReason ? ` (${row.submitReason.replace(/_/g, ' ')})` : ''}`
+        ) : row.status === 'NEEDS_MANUAL' ? (
+          'Submitted, awaiting marking'
         ) : (
           'Submitted'
         )}
@@ -383,10 +412,10 @@ function Row({
           <span className="muted">—</span>
         ) : row.paused ? (
           <span className="muted" title="The clock is stopped while paused">
-            {formatRemaining(row.remainingSec * 1000)} (held)
+            {timeLeft(row.remainingSec)} (held)
           </span>
         ) : (
-          formatRemaining(row.remainingSec * 1000)
+          timeLeft(row.remainingSec)
         )}
       </td>
 
@@ -408,7 +437,7 @@ function Row({
           className="flag-count"
           data-tone={flagTone}
           data-testid={`flags-${row.attemptId}`}
-          title={row.lastEventType ? `Last: ${row.lastEventType}` : 'No integrity events'}
+          title={row.lastEventType ? `Last: ${eventLabel(row.lastEventType)}` : 'No integrity events'}
         >
           {row.countedEvents}
         </span>
@@ -492,6 +521,7 @@ function ConfirmAction({
   reason,
   minutes,
   busy,
+  error,
   onReason,
   onMinutes,
   onCancel,
@@ -500,10 +530,11 @@ function ConfirmAction({
   row: LiveAttemptRow;
   action: Action;
   reason: string;
-  minutes: number;
+  minutes: string;
   busy: boolean;
+  error: string | null;
   onReason: (value: string) => void;
-  onMinutes: (value: number) => void;
+  onMinutes: (value: string) => void;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -517,37 +548,57 @@ function ConfirmAction({
     unlock: `Clear ${who}'s failed sign-in lockout so they can try again immediately.`,
   };
 
-  const needsMinutes = action === 'extend' || action === 'reopen';
+  const maxMinutes = action === 'extend' || action === 'reopen' ? MAX_MINUTES[action] : null;
+  const minutesMissing = maxMinutes !== null && wholeMinutes(minutes, maxMinutes) === null;
 
   return (
-    <div className="modal-back" role="presentation">
-      <div
-        className="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="action-title"
-        data-testid="confirm-action"
-      >
-        <div className="panel-head">
-          <h2 id="action-title" style={{ textTransform: 'capitalize' }}>
-            {action} — {who}
-          </h2>
-        </div>
+    <Modal
+      title={`${action.charAt(0).toUpperCase()}${action.slice(1)} — ${who}`}
+      open
+      onClose={() => {
+        if (!busy) onCancel();
+      }}
+      footer={
+        <>
+          <button className="btn outline" type="button" onClick={onCancel} disabled={busy}>
+            Cancel
+          </button>
+          <button
+            className="btn primary"
+            type="button"
+            onClick={onConfirm}
+            disabled={busy || minutesMissing}
+            data-testid="confirm-action-button"
+          >
+            {busy ? 'Working…' : `Confirm ${action}`}
+          </button>
+        </>
+      }
+    >
+      <div className="stack" data-testid="confirm-action">
+        {error ? (
+          <p className="alert" role="alert" data-testid="live-error">
+            {error}
+          </p>
+        ) : null}
 
         <p>{blurb[action]}</p>
 
-        {needsMinutes ? (
+        {maxMinutes !== null ? (
           <label className="field" htmlFor="action-minutes">
             <span>{action === 'extend' ? 'Extra minutes' : 'Minutes allowed'}</span>
             <input
               id="action-minutes"
               type="number"
               min={1}
-              max={action === 'extend' ? 240 : 1440}
+              max={maxMinutes}
               value={minutes}
-              onChange={(event) => onMinutes(Number(event.target.value))}
+              onChange={(event) => onMinutes(event.target.value)}
               data-testid="action-minutes"
             />
+            {minutesMissing ? (
+              <span className="field-hint">Enter whole minutes, from 1 to {maxMinutes}.</span>
+            ) : null}
           </label>
         ) : null}
 
@@ -563,23 +614,8 @@ function ConfirmAction({
             data-testid="action-reason"
           />
         </label>
-
-        <div className="modal-footer">
-          <button className="btn outline" type="button" onClick={onCancel} disabled={busy}>
-            Cancel
-          </button>
-          <button
-            className="btn primary"
-            type="button"
-            onClick={onConfirm}
-            disabled={busy}
-            data-testid="confirm-action-button"
-          >
-            {busy ? 'Working…' : `Confirm ${action}`}
-          </button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

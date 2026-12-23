@@ -1,7 +1,7 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { isOk, resolveHandler } from '@/lib/engine';
+import { isOk, releasePolicyOf, resolveHandler } from '@/lib/engine';
 import {
   ReleaseResultsInput,
   type AttemptReviewItem,
@@ -424,34 +424,57 @@ export async function scheduleResultsSummary(
   if (error) return { error: error.message, status: 400 };
   if (!schedule) return { error: 'Schedule not found', status: 404 };
 
-  const [{ count: attempts }, { data: results }, { data: delivery }] = await Promise.all([
+  // Counted by the database: a read of the rows stops at 1,000.
+  const [attempts, graded, released, stamped, version, { data: delivery }] = await Promise.all([
     supabase
       .from('attempts')
       .select('id', { count: 'exact', head: true })
       .eq('schedule_id', scheduleId),
     supabase
       .from('results')
-      .select('attempt_id, released_at, release_policy')
+      .select('attempt_id', { count: 'exact', head: true })
       .eq('schedule_id', scheduleId),
+    supabase
+      .from('results')
+      .select('attempt_id', { count: 'exact', head: true })
+      .eq('schedule_id', scheduleId)
+      .not('released_at', 'is', null),
+    supabase
+      .from('results')
+      .select('release_policy')
+      .eq('schedule_id', scheduleId)
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from('exam_versions')
+      .select('settings_jsonb')
+      .eq('id', schedule.exam_version_id)
+      .maybeSingle(),
     // The delivery ledger names every candidate on the schedule, so it has no
     // row-level policy at all. Staff see the aggregate, through this RPC.
     supabase.rpc('schedule_delivery_stats', { p_schedule_id: scheduleId }),
   ]);
 
-  const rows = results ?? [];
-  const released = rows.filter((row) => row.released_at !== null).length;
+  const failed = attempts.error ?? graded.error ?? released.error;
+  if (failed) return { error: 'The results could not be counted. Reload the page.', status: 500 };
+
+  const gradedCount = graded.count ?? 0;
+  const releasedCount = released.count ?? 0;
   const stats = (delivery ?? {}) as { sent?: number; failed?: number };
 
   return {
     summary: {
       scheduleId,
-      attempts: attempts ?? 0,
-      graded: rows.length,
-      released,
-      held: rows.length - released,
+      attempts: attempts.count ?? 0,
+      graded: gradedCount,
+      released: releasedCount,
+      held: gradedCount - releasedCount,
       emailsSent: num(stats.sent),
       emailsFailed: num(stats.failed),
-      releasePolicy: rows[0]?.release_policy ?? 'after_close',
+      // Before anything is marked, the exam's own setting. Some roles cannot read it.
+      releasePolicy:
+        stamped.data?.release_policy ??
+        (version.data ? releasePolicyOf(version.data.settings_jsonb as never) : 'unknown'),
       closesAt: schedule.closes_at,
       windowClosed: Date.now() >= new Date(schedule.closes_at).getTime(),
     },

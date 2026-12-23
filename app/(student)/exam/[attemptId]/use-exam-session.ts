@@ -37,6 +37,11 @@ import {
   type OutboxItem,
 } from './outbox';
 
+type SendOutcome = 'done' | 'retry' | 'hold';
+
+/** How many times a write the server calls invalid is tried before it is given up. */
+const MAX_REFUSED_TRIES = 5;
+
 /**
  * The runner's state: answers, flags, the outbox, the clock.
  *
@@ -107,13 +112,22 @@ export function useExamSession(attemptId: string, initial: AttemptStateView) {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('saved');
   const [online, setOnline] = useState(true);
   const [fatal, setFatal] = useState<string | null>(null);
+  /** Why the submission did not happen, shown inside the summary dialog. */
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  /** The server answered 401: answers stay queued until they sign in again. */
+  const [signedOut, setSignedOut] = useState(false);
 
   /** Sync point: server time, and the monotonic reading taken alongside it. */
   const syncRef = useRef({ serverNowMs: Date.parse(initial.serverNow), monotonic: monotonicNow() });
-  const flushing = useRef(false);
+  /** The drain in progress, so `submit()` can wait for it rather than skip it. */
+  const flushing = useRef<Promise<void> | null>(null);
+  const flushAgain = useRef(false);
+  const pausedRef = useRef(false);
   // `reload` is defined below the outbox that needs it, so it is published
   // through a ref — set in an effect, never during render.
-  const reloadRef = useRef<(() => Promise<void>) | null>(null);
+  const reloadRef = useRef<((refusedKey?: string) => Promise<AttemptStateView | null>) | null>(
+    null,
+  );
 
   /**
    * Pass 8. The files attached to artifact-answer items, keyed by attempt item.
@@ -154,10 +168,9 @@ export function useExamSession(attemptId: string, initial: AttemptStateView) {
   // Seeded from the props rather than the ref: reading a ref during render is
   // exactly what the guard above is about. The first effect tick corrects it.
   const [remaining, setRemaining] = useState(() =>
-    computeRemaining(initial.deadlineAt, {
-      serverNowMs: Date.parse(initial.serverNow),
-      monotonic: 0,
-    }),
+    initial.deadlineAt
+      ? remainingFromSync(Date.parse(initial.deadlineAt), Date.parse(initial.serverNow), 0)
+      : 0,
   );
 
   const resync = useCallback((serverNow: string) => {
@@ -198,17 +211,30 @@ export function useExamSession(attemptId: string, initial: AttemptStateView) {
 
   const items = state.items;
 
+  /** The items answered by uploading, whose answer is the server's file list. */
+  const uploadItems = useMemo(
+    () =>
+      new Set(
+        state.questions
+          .filter((q) => q.type === 'file_upload' || q.type === 'photo_upload')
+          .map((q) => q.attemptItemId),
+      ),
+    [state.questions],
+  );
+
   const progress: ItemProgress[] = useMemo(
     () =>
       items.map((item) => {
         const answer = answers[item.id];
         return {
           visited: answer?.visited ?? false,
-          answered: hasAnswer(answer?.value ?? null),
+          answered: uploadItems.has(item.id)
+            ? (artifacts[item.id]?.length ?? 0) > 0
+            : hasAnswer(answer?.value ?? null),
           flagged: answer?.flagged ?? false,
         };
       }),
-    [items, answers],
+    [items, answers, artifacts, uploadItems],
   );
 
   const counts = useMemo(() => paletteCounts(progress), [progress]);
@@ -231,6 +257,12 @@ export function useExamSession(attemptId: string, initial: AttemptStateView) {
   );
 
   const currentItem = items[position - 1] ?? null;
+
+  /** For messages that name a question from outside a render. */
+  const itemsRef = useRef(items);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
 
   /* --- sections and navigation (Pass 10) --------------------------------- */
 
@@ -370,12 +402,15 @@ export function useExamSession(attemptId: string, initial: AttemptStateView) {
   }, [attemptId]);
 
   /**
-   * Sends one queued write. Returns true when the item can leave the queue —
-   * which includes the server reporting it as a duplicate or stale, because in
-   * both cases the server's copy is at least as new as ours.
+   * Sends one queued write.
+   *
+   * `done`: it can leave the queue, which includes the server reporting it as a
+   * duplicate or stale, because its copy is then at least as new as ours.
+   * `retry`: keep it and try again. `hold`: keep it, and stop until the exam is
+   * resumed.
    */
   const send = useCallback(
-    async (item: OutboxItem): Promise<boolean> => {
+    async (item: OutboxItem): Promise<SendOutcome> => {
       const response = await fetch(
         `/api/v1/attempts/${item.attemptId}/responses/${item.attemptItemId}`,
         {
@@ -393,75 +428,110 @@ export function useExamSession(attemptId: string, initial: AttemptStateView) {
         },
       );
 
-      if (response.ok) return true;
-
-      // 409 = a newer answer is already stored; 423 = the attempt is finalised.
-      // Neither is retryable, so the item must not sit in the queue forever.
-      if (response.status === 409 || response.status === 423 || response.status === 404) {
-        if (response.status === 423) {
-          /**
-           * 423 now means three different things — finalised, paused by an
-           * invigilator, or written from a session a newer one superseded — and
-           * only the first is "the exam is over". Asking the server rather than
-           * guessing keeps the screen honest; a paused candidate must not be
-           * shown a receipt.
-           */
-          void reloadRef.current?.();
-        }
-        return true;
+      if (response.ok) {
+        setSignedOut(false);
+        return 'done';
       }
 
-      if (response.status >= 400 && response.status < 500) {
-        // A malformed write will never succeed; drop it rather than wedge the queue.
-        console.error('[outbox] dropping an unacceptable write', await response.text());
-        return true;
+      // A newer answer is already stored, or the question is not on this paper.
+      if (response.status === 409 || response.status === 404) return 'done';
+
+      if (response.status === 423) {
+        /**
+         * 423 means finalised, paused, superseded, or a closed section, and only
+         * a PAUSE is temporary. Asking the server rather than guessing keeps the
+         * screen honest, and an answer given just before a pause is kept and
+         * sent when the exam resumes.
+         */
+        const fresh = await reloadRef.current?.(item.idempotencyKey);
+        if (!fresh) return 'retry';
+        return fresh.status === 'IN_PROGRESS' && fresh.integrity?.paused ? 'hold' : 'done';
       }
 
-      return false;
+      // The login expired mid-exam. The answer is fine; the session is not.
+      if (response.status === 401) {
+        setSignedOut(true);
+        return 'hold';
+      }
+
+      if (
+        (response.status === 400 || response.status === 413 || response.status === 422) &&
+        item.tries >= MAX_REFUSED_TRIES
+      ) {
+        // A malformed write will never succeed. Give it up rather than wedge the
+        // queue, and say so: the candidate believes this answer is saved.
+        console.error('[outbox] giving up on a refused write', await response.text());
+        const index = itemsRef.current.findIndex((entry) => entry.id === item.attemptItemId);
+        setFatal(
+          `Your latest answer to question ${index + 1} could not be saved. Go back to it and answer it again.`,
+        );
+        return 'done';
+      }
+
+      return 'retry';
     },
     [sessionId],
   );
 
-  const flush = useCallback(async () => {
-    if (flushing.current) return;
-    flushing.current = true;
+  const drain = useCallback(async () => {
+    if (pausedRef.current) return;
 
-    try {
-      const queued = await refreshPending();
-      if (queued.length === 0) {
-        setSaveStatus((current) => (current === 'saved' ? current : 'saved'));
-        return;
-      }
+    const queued = await refreshPending();
+    if (queued.length === 0) {
+      setSaveStatus((current) => (current === 'saved' ? current : 'saved'));
+      return;
+    }
 
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setSaveStatus('offline');
-        return;
-      }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setSaveStatus('offline');
+      return;
+    }
 
-      setSaveStatus('saving');
-      let failed = false;
+    setSaveStatus('saving');
+    let failed = false;
 
-      for (const item of queued) {
-        try {
-          const done = await send(item);
-          if (done) {
-            await remove(item.idempotencyKey);
-          } else {
-            await markTried(item.idempotencyKey);
-            failed = true;
-          }
-        } catch {
+    for (const item of queued) {
+      try {
+        const outcome = await send(item);
+        if (outcome === 'done') {
+          await remove(item.idempotencyKey);
+        } else {
           await markTried(item.idempotencyKey);
           failed = true;
+          if (outcome === 'hold') break;
         }
+      } catch {
+        await markTried(item.idempotencyKey);
+        failed = true;
       }
-
-      const left = await refreshPending();
-      setSaveStatus(left.length === 0 ? 'saved' : failed ? 'retrying' : 'saving');
-    } finally {
-      flushing.current = false;
     }
+
+    const left = await refreshPending();
+    setSaveStatus(left.length === 0 ? 'saved' : failed ? 'retrying' : 'saving');
   }, [refreshPending, send]);
+
+  /**
+   * Drains the queue. A call made while a drain is running joins it, and makes it
+   * go round once more, so awaiting `flush()` always covers what was queued
+   * before the call.
+   */
+  const flush = useCallback((): Promise<void> => {
+    flushAgain.current = true;
+    if (flushing.current) return flushing.current;
+
+    const run = (async () => {
+      try {
+        while (flushAgain.current) {
+          flushAgain.current = false;
+          await drain();
+        }
+      } finally {
+        flushing.current = null;
+      }
+    })();
+    flushing.current = run;
+    return run;
+  }, [drain]);
 
   /* --- answering --------------------------------------------------------- */
 
@@ -506,8 +576,10 @@ export function useExamSession(attemptId: string, initial: AttemptStateView) {
       } catch {
         // No IndexedDB (private window, locked-down browser): tell the candidate
         // rather than pretending the answer is safe.
+        setPending((n) => n + 1);
+        setSaveStatus('saving');
         setFatal(
-          'This browser will not let the exam store answers locally. Answers are still sent to the server, but a network drop may lose the most recent one.',
+          'This browser will not store answers on this device. They are still sent to the server, but do not close or reload this page while you are offline.',
         );
       }
 
@@ -519,11 +591,26 @@ export function useExamSession(attemptId: string, initial: AttemptStateView) {
   const toggleFlag = useCallback(
     async (attemptItemId: string) => {
       const previous = answers[attemptItemId];
+      if (uploadItems.has(attemptItemId)) {
+        // Kept on this screen only. Saving a flag means saving a VALUE, and the
+        // value of an upload question is the file list, which only the server
+        // may write: sending one would clear the files from the answer.
+        setAnswers((current) => ({
+          ...current,
+          [attemptItemId]: {
+            value: current[attemptItemId]?.value ?? null,
+            seq: current[attemptItemId]?.seq ?? 0,
+            visited: true,
+            flagged: !(current[attemptItemId]?.flagged ?? false),
+          },
+        }));
+        return;
+      }
       await answer(attemptItemId, (previous?.value ?? null) as ResponseValue, {
         flagged: !(previous?.flagged ?? false),
       });
     },
-    [answers, answer],
+    [answers, answer, uploadItems],
   );
 
   /** Marks an item seen, so the palette distinguishes "skipped" from "untouched". */
@@ -563,7 +650,9 @@ export function useExamSession(attemptId: string, initial: AttemptStateView) {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ sessionId }),
       });
+      if (response.status === 401) setSignedOut(true);
       if (!response.ok) return;
+      setSignedOut(false);
 
       const payload = (await response.json()) as {
         serverNow: string;
@@ -634,10 +723,29 @@ export function useExamSession(attemptId: string, initial: AttemptStateView) {
     return () => clearInterval(retry);
   }, [isLive, flush]);
 
-  // Replay anything left from a previous session the moment the runner mounts.
+  /**
+   * Put answers still in the queue back on screen when the runner mounts.
+   *
+   * After a reload while offline the server does not have them yet. Without this
+   * the question looked unanswered, and answering it again reused the queued
+   * write's `seq`, so the server kept the OLDER answer.
+   */
   useEffect(() => {
-    void flush();
-  }, [flush]);
+    let cancelled = false;
+    void pendingForAttempt(attemptId).then((queued) => {
+      if (!cancelled && queued.length > 0) setAnswers((current) => overlayPending(current, queued));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [attemptId]);
+
+  // Replay anything left from a previous session on mount, and anything held
+  // back by a pause as soon as the exam resumes.
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (!paused) void flush();
+  }, [flush, paused]);
 
   /**
    * Claim THE exam session for this attempt (§13).
@@ -672,7 +780,14 @@ export function useExamSession(attemptId: string, initial: AttemptStateView) {
   /* --- transitions -------------------------------------------------------- */
 
   const start = useCallback(async () => {
-    const response = await fetch(`/api/v1/attempts/${attemptId}/start`, { method: 'POST' });
+    setFatal(null);
+    let response: Response;
+    try {
+      response = await fetch(`/api/v1/attempts/${attemptId}/start`, { method: 'POST' });
+    } catch {
+      setFatal('The exam could not be started. Check the connection and try again.');
+      return false;
+    }
     const payload: unknown = await response.json().catch(() => ({}));
 
     if (!response.ok) {
@@ -738,17 +853,32 @@ export function useExamSession(attemptId: string, initial: AttemptStateView) {
   const submit = useCallback(async () => {
     // Drain the outbox before finalising: an answer still queued would be
     // rejected afterwards, and losing it is exactly what must not happen.
+    setSubmitError(null);
     await flush();
 
-    const response = await fetch(`/api/v1/attempts/${attemptId}/submit`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: '{}',
-    });
+    const unsent = (await pendingForAttempt(attemptId)).length;
+    if (unsent > 0) {
+      setSubmitError(
+        `${unsent} ${unsent === 1 ? 'answer has' : 'answers have'} not reached the server yet, so nothing was submitted. Check the connection and try again.`,
+      );
+      return null;
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(`/api/v1/attempts/${attemptId}/submit`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      });
+    } catch {
+      setSubmitError('The exam could not be submitted. Check the connection and try again.');
+      return null;
+    }
     const payload: unknown = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      setFatal(readError(payload, 'Could not submit the exam'));
+      setSubmitError(readError(payload, 'The exam could not be submitted. Try again.'));
       return null;
     }
 
@@ -769,13 +899,32 @@ export function useExamSession(attemptId: string, initial: AttemptStateView) {
     return result;
   }, [attemptId, flush]);
 
-  /** Re-reads everything from the server — used after an auto-submit is noticed. */
-  const reload = useCallback(async () => {
-    const response = await fetch(
-      `/api/v1/attempts/${attemptId}?sessionId=${encodeURIComponent(sessionId)}`,
-    );
-    if (!response.ok) return;
-    const fresh = (await response.json()) as AttemptStateView;
+  /**
+   * Re-reads everything from the server, and returns what it said (null when it
+   * could not be reached).
+   *
+   * `refusedKey` is a queued write the server has just refused: unless the exam
+   * is only paused it will never be stored, so it must not stay on screen.
+   */
+  const reload = useCallback(async (refusedKey?: string): Promise<AttemptStateView | null> => {
+    let fresh: AttemptStateView;
+    try {
+      const response = await fetch(
+        `/api/v1/attempts/${attemptId}?sessionId=${encodeURIComponent(sessionId)}`,
+      );
+      if (!response.ok) return null;
+      fresh = (await response.json()) as AttemptStateView;
+    } catch {
+      return null;
+    }
+
+    const keepRefused = fresh.integrity?.paused ?? false;
+    const queued =
+      fresh.status === 'IN_PROGRESS'
+        ? (await pendingForAttempt(attemptId)).filter(
+            (item) => keepRefused || item.idempotencyKey !== refusedKey,
+          )
+        : [];
 
     setState(fresh);
     setSections(fresh.sections);
@@ -784,20 +933,23 @@ export function useExamSession(attemptId: string, initial: AttemptStateView) {
       setPaused(fresh.integrity.paused);
       setSessionValid(fresh.integrity.sessionValid);
     }
-    setAnswers(
-      Object.fromEntries(
-        fresh.responses.map((response_) => [
-          response_.attemptItemId,
-          {
-            value: (response_.value ?? null) as ResponseValue,
-            seq: response_.seq,
-            flagged: response_.flagged,
-            visited: response_.visited,
-          },
-        ]),
-      ),
-    );
+    setAnswers((current) => {
+      const next: Record<string, AnswerState> = {};
+      for (const response_ of fresh.responses) {
+        const mine = current[response_.attemptItemId];
+        next[response_.attemptItemId] = {
+          value: (response_.value ?? null) as ResponseValue,
+          // Never backwards: a reused seq is a write the server ignores.
+          seq: Math.max(response_.seq, mine?.seq ?? 0),
+          flagged: response_.flagged,
+          visited: response_.visited || (mine?.visited ?? false),
+        };
+      }
+      return overlayPending(next, queued);
+    });
+    setArtifacts(fresh.artifacts ?? {});
     resync(fresh.serverNow);
+    return fresh;
   }, [attemptId, resync, sessionId]);
 
   // The outbox needs to be able to ask the server what a 423 meant; `reload` is
@@ -963,6 +1115,14 @@ export function useExamSession(attemptId: string, initial: AttemptStateView) {
       try {
         await flush();
 
+        const unsent = (await pendingForAttempt(attemptId)).length;
+        if (unsent > 0) {
+          setNavRefusal(
+            `${unsent} ${unsent === 1 ? 'answer has' : 'answers have'} not reached the server yet, so the section was not finished. Check the connection and try again.`,
+          );
+          return false;
+        }
+
         const response = await fetch(
           `/api/v1/attempts/${attemptId}/sections/${sectionId}/finish`,
           {
@@ -1089,6 +1249,10 @@ export function useExamSession(attemptId: string, initial: AttemptStateView) {
     pending,
     online,
     fatal,
+    submitError,
+    clearSubmitError: () => setSubmitError(null),
+    signedOut,
+    uploadItems,
     isLive,
     isFinal,
     sessionId,
@@ -1151,18 +1315,36 @@ function computeRemaining(
   return remainingFromSync(Date.parse(deadlineAt), sync.serverNowMs, monotonicNow() - sync.monotonic);
 }
 
-/** Whether a stored value counts as an answer for the palette. */
+/** The queued answers laid over the server's, wherever the queue is newer. */
+function overlayPending(
+  base: Record<string, AnswerState>,
+  queued: OutboxItem[],
+): Record<string, AnswerState> {
+  const next = { ...base };
+  for (const item of queued) {
+    if (item.seq < (next[item.attemptItemId]?.seq ?? 0)) continue;
+    next[item.attemptItemId] = {
+      value: item.value,
+      seq: item.seq,
+      flagged: item.flagged,
+      visited: item.visited,
+    };
+  }
+  return next;
+}
+
+/**
+ * Whether a stored value counts as an answer for the PALETTE and the summary.
+ *
+ * The engine's rule, plus the two shapes it does not know: gaps and code. Those
+ * are added here for display only; the engine and `save_response()` agree with
+ * each other about what locks a linear paper, and must change together.
+ */
 export function hasAnswer(value: ResponseValue): boolean {
-  if (value === null || value === undefined) return false;
-  if ('selectedOptionId' in value) {
-    return typeof value.selectedOptionId === 'string' && value.selectedOptionId.length > 0;
-  }
-  if ('selectedOptionIds' in value) {
-    return Array.isArray(value.selectedOptionIds) && value.selectedOptionIds.length > 0;
-  }
-  if ('value' in value) {
-    return value.value !== null && value.value !== undefined && value.value !== '';
-  }
+  if (isAnsweredValue(value)) return true;
+  if (value === null || typeof value !== 'object') return false;
+  if ('blanks' in value) return Object.values(value.blanks).some((text) => text.trim() !== '');
+  if ('source' in value) return value.source.trim() !== '';
   return false;
 }
 

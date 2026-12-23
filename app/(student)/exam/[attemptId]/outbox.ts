@@ -39,6 +39,13 @@ export interface OutboxItem {
   queuedAt: number;
 }
 
+/**
+ * Where writes live when IndexedDB cannot be used (a private window, a locked-down
+ * lab browser). It does not survive a reload, but the write is still SENT: without
+ * it, an answer that could not be queued was never sent to the server at all.
+ */
+const memory = new Map<string, OutboxItem>();
+
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
@@ -99,7 +106,14 @@ export async function enqueue(item: OutboxItem): Promise<void> {
   const pending = await pendingForItem(item.attemptId, item.attemptItemId);
   const stale = pending.filter((candidate) => candidate.seq < item.seq);
 
-  await tx('readwrite', (store) => store.put(item));
+  try {
+    await tx('readwrite', (store) => store.put(item));
+  } catch (cause) {
+    for (const old of stale) memory.delete(old.idempotencyKey);
+    memory.set(item.idempotencyKey, item);
+    // Still reported: the caller has to tell the candidate it is not durable.
+    throw cause;
+  }
 
   for (const old of stale) {
     await tx('readwrite', (store) => store.delete(old.idempotencyKey)).catch(() => {});
@@ -107,10 +121,14 @@ export async function enqueue(item: OutboxItem): Promise<void> {
 }
 
 export async function remove(idempotencyKey: string): Promise<void> {
+  memory.delete(idempotencyKey);
   await tx('readwrite', (store) => store.delete(idempotencyKey)).catch(() => {});
 }
 
 export async function markTried(idempotencyKey: string): Promise<void> {
+  const held = memory.get(idempotencyKey);
+  if (held) memory.set(idempotencyKey, { ...held, tries: held.tries + 1 });
+
   try {
     const existing = await tx<OutboxItem | undefined>('readonly', (store) =>
       store.get(idempotencyKey),
@@ -123,14 +141,15 @@ export async function markTried(idempotencyKey: string): Promise<void> {
 }
 
 export async function pendingForAttempt(attemptId: string): Promise<OutboxItem[]> {
+  let stored: OutboxItem[] = [];
   try {
-    const all = await tx<OutboxItem[]>('readonly', (store) => store.getAll());
-    return all
-      .filter((item) => item.attemptId === attemptId)
-      .sort((a, b) => a.queuedAt - b.queuedAt);
+    stored = await tx<OutboxItem[]>('readonly', (store) => store.getAll());
   } catch {
-    return [];
+    // Unusable here; whatever was queued is in `memory`.
   }
+  return [...stored, ...memory.values()]
+    .filter((item) => item.attemptId === attemptId)
+    .sort((a, b) => a.queuedAt - b.queuedAt);
 }
 
 async function pendingForItem(attemptId: string, attemptItemId: string): Promise<OutboxItem[]> {

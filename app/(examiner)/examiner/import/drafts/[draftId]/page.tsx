@@ -5,6 +5,7 @@ import { createClient } from '@/lib/db/server';
 import { Uuid, type ImportDraftView } from '@/lib/contracts';
 import { loadImportDraft } from '@/lib/services/imports/drafts';
 import { AppShell } from '@/app/_components/app-shell';
+import { inZone, plural } from '@/app/_components/result-format';
 import { DraftReview } from './draft-review';
 import { DraftWaiting } from './draft-waiting';
 
@@ -41,7 +42,16 @@ export default async function DraftReviewPage({
   const outcome = await loadImportDraft(supabase, draftId);
 
   // RLS hides another examiner's draft, so "not found" is also "not yours".
-  if ('error' in outcome) notFound();
+  if ('error' in outcome) {
+    if (outcome.status === 404) notFound();
+    return (
+      <AppShell title="Review imported questions" profile={profile}>
+        <p className="alert" role="alert">
+          This import could not be loaded. Reload the page to try again.
+        </p>
+      </AppShell>
+    );
+  }
   const draft = outcome.draft;
 
   const waiting = draft.status === 'queued' || draft.status === 'parsing';
@@ -71,8 +81,8 @@ export default async function DraftReviewPage({
             </>
           ) : null}
           {(draft.sourceBytes / 1024).toFixed(0)} KB · uploaded{' '}
-          {new Date(draft.createdAt).toLocaleString('en-GB')}
-          {draft.notes.pageCount > 0 ? ` · ${draft.notes.pageCount} pages` : ''}
+          {inZone(draft.createdAt, 'UTC')} UTC
+          {draft.notes.pageCount > 0 ? ` · ${plural(draft.notes.pageCount, 'page')}` : ''}
           {draft.sourceKind === 'qti' && draft.notes.qti ? (
             <>
               {' · QTI 2.1 package'}
@@ -95,9 +105,9 @@ export default async function DraftReviewPage({
           <h2 style={{ color: 'var(--ok)' }}>Imported</h2>
           <p data-testid="draft-committed">
             <strong>{draft.committedQuestions}</strong> question
-            {draft.committedQuestions === 1 ? '' : 's'} were added to{' '}
+            {draft.committedQuestions === 1 ? ' was' : 's were'} added to{' '}
             {draft.bankName ?? 'the bank'} on{' '}
-            {draft.committedAt ? new Date(draft.committedAt).toLocaleString('en-GB') : ''}.
+            {draft.committedAt ? `${inZone(draft.committedAt, 'UTC')} UTC` : ''}.
           </p>
           <p>
             <Link href={`/examiner/banks/${draft.bankId}`}>Open the question bank →</Link>

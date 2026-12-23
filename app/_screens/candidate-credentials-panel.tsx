@@ -49,7 +49,8 @@ export function CredentialPanel({
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
-    URL.revokeObjectURL(url);
+    // Not at once: some browsers are still reading the file.
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
 
     setDownloaded(true);
   }
@@ -120,16 +121,18 @@ export function CredentialPanel({
       <p className="muted" style={{ marginTop: '0.75rem' }}>
         {result.emailProvider === 'none'
           ? 'Email is not set up, so nothing was sent. Give candidates the downloaded passwords.'
-          : `${result.emailsQueued} welcome email${
-              result.emailsQueued === 1 ? '' : 's'
-            } on the way, with a link to set a password.`}
+          : result.emailsQueued === 0
+            ? 'No welcome emails were sent. Give candidates the downloaded passwords.'
+            : `${result.emailsQueued} welcome email${
+                result.emailsQueued === 1 ? '' : 's'
+              } on the way, with a link to set a password.`}
       </p>
 
       {skips.length > 0 || failures.length > 0 ? (
         <details style={{ marginTop: '0.75rem' }}>
           <summary className="muted">
             {skips.length + failures.length} row
-            {skips.length + failures.length === 1 ? '' : 's'} were not created
+            {skips.length + failures.length === 1 ? ' was' : 's were'} not created
           </summary>
           <ul style={{ marginTop: '0.5rem' }}>
             {[...skips, ...failures].map((row) => (

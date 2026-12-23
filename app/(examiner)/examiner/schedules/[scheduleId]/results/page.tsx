@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { requireGroup } from '@/lib/auth/guard';
 import { inZone } from '@/app/_components/result-format';
 import { AppShell } from '@/app/_components/app-shell';
+import { canAuthor, canOffer } from '@/app/_components/console-nav';
 import { createClient } from '@/lib/db/server';
 import { Uuid } from '@/lib/contracts';
 import { scheduleResultsSummary } from '@/lib/services/results';
@@ -48,7 +49,7 @@ export default async function ScheduleResultsPage({
     .select(
       `id, name, opens_at, closes_at, timezone, status,
        exam_versions!schedules_exam_version_id_fkey (
-         version, settings_jsonb, exams!exam_versions_exam_id_fkey ( title )
+         exams!exam_versions_exam_id_fkey ( title )
        )`,
     )
     .eq('id', scheduleId)
@@ -86,16 +87,16 @@ export default async function ScheduleResultsPage({
     offset: String(Math.max(0, offset)),
   });
 
+  const releaseWords = RELEASE_WORDS[summaryOutcome.summary.releasePolicy];
+
   const version = schedule.exam_versions as unknown as {
-    version: number;
-    settings_jsonb: { feedback?: { releasePolicy?: string } } | null;
     exams: { title: string } | null;
   } | null;
 
   return (
     <AppShell
       title={version?.exams?.title ?? 'Exam'}
-      subtitle={`${schedule.name} · marks, release and analytics`}
+      subtitle={[schedule.name, 'marks, release and analytics'].filter(Boolean).join(' · ')}
       profile={profile}
       breadcrumb={[
         { label: 'Faculty overview', href: '/examiner' },
@@ -104,15 +105,15 @@ export default async function ScheduleResultsPage({
       pageLabel="Results"
     >
       <p className="muted">
-        Exam closes {inZone(schedule.closes_at, schedule.timezone)} ({schedule.timezone}) · results
-        are released{' '}
-        {RELEASE_WORDS[version?.settings_jsonb?.feedback?.releasePolicy ?? 'after_close'] ??
-          'by staff'}
+        Exam closes {inZone(schedule.closes_at, schedule.timezone)} ({schedule.timezone})
+        {releaseWords ? ` · results are released ${releaseWords}` : ''}
       </p>
 
       <ResultsConsole
         scheduleId={scheduleId}
         summary={summaryOutcome.summary}
+        canRelease={canAuthor(profile)}
+        canMark={canOffer(profile, '/examiner/grading')}
         progress={'error' in progressOutcome ? null : progressOutcome.progress}
         analytics={'error' in analyticsOutcome ? null : analyticsOutcome.response}
         analyticsError={'error' in analyticsOutcome ? analyticsOutcome.error : null}

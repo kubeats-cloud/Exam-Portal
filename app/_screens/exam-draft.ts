@@ -1,4 +1,5 @@
 import { ExamSettingsInput } from '@/lib/contracts';
+import { plural } from '@/app/_components/result-format';
 
 /**
  * What the exam-creation screens collect, and how it becomes API input.
@@ -112,6 +113,17 @@ export function newSection(uid: number, position: number): SectionDraft {
     filter: { tags: '', type: '', difficultyMin: '', difficultyMax: '' },
     durationMin: '',
   };
+}
+
+/** The next section, under a letter no other section still uses. */
+export function nextSection(sections: SectionDraft[]): SectionDraft {
+  const uid = Math.max(-1, ...sections.map((section) => section.uid)) + 1;
+  const used = new Set(sections.map((section) => section.title.trim()));
+  for (let step = 0; step < 26; step += 1) {
+    const section = newSection(uid, sections.length + step);
+    if (!used.has(section.title)) return section;
+  }
+  return newSection(uid, sections.length);
 }
 
 /** What one random pool resolved to, as `POST /pools/count` answered. */
@@ -515,6 +527,22 @@ export function draftIssues(
       }
     }
 
+    if (section.mode === 'random') {
+      const { difficultyMin: min, difficultyMax: max } = section.filter;
+      const wrong = [min, max].some((text) => text.trim() !== '' && outside(text, 1, 5, true));
+      const reversed = min.trim() !== '' && max.trim() !== '' && Number(min) > Number(max);
+      if (wrong || reversed) {
+        issues.push({
+          screen: 3,
+          advanced: true,
+          message: wrong
+            ? `${name}difficulty must be a whole number from 1 to 5.`
+            : `${name}the easiest difficulty cannot be above the hardest.`,
+          blocksDraft: true,
+        });
+      }
+    }
+
     if (draft.settings.timing === 'section') {
       if (section.durationMin.trim() === '') {
         issues.push({ screen: 3, advanced: true, message: `${name}enter its time limit.` });
@@ -580,7 +608,7 @@ export function shortWindowWarning(draft: ExamDraft): string | null {
       ? numberOf(draft.settings.durationMin)
       : draft.sections.reduce((sum, section) => sum + (numberOf(section.durationMin) ?? 0), 0);
   if (lasts === null || open <= 0 || open >= lasts) return null;
-  return `The exam is open for ${Math.round(open)} minutes but lasts ${lasts}, so nobody gets the full time.`;
+  return `The exam is open for ${plural(Math.round(open), 'minute')} but lasts ${lasts}, so nobody gets the full time.`;
 }
 
 const RELEASE_WORDS: Record<SettingsDraft['release'], string> = {
@@ -614,15 +642,15 @@ export function advancedChanges(draft: ExamDraft): string[] {
   if (s.shuffleQuestions !== d.shuffleQuestions) out.push('Questions in the same order for everyone');
   if (s.shuffleOptions !== d.shuffleOptions) out.push('Options in the same order for everyone');
   if (draft.schedule.lateStartMin.trim() !== '' && Number(draft.schedule.lateStartMin) > 0) {
-    out.push(`No starting later than ${draft.schedule.lateStartMin} minutes after opening`);
+    out.push(`No starting later than ${plural(Number(draft.schedule.lateStartMin), 'minute')} after opening`);
   }
   if (s.monitored) {
     out.push(
-      `Monitored: stopped after ${s.maxWarnings} warnings${s.fullscreen ? ', in full screen' : ''}`,
+      `Monitored: stopped after ${plural(Number(s.maxWarnings), 'warning')}${s.fullscreen ? ', in full screen' : ''}`,
     );
   }
   if (s.identityCheck) out.push('Identity check before starting');
-  if (s.snapshots) out.push(`A photograph every ${s.snapshotMin} minutes`);
+  if (s.snapshots) out.push(`A photograph every ${plural(Number(s.snapshotMin), 'minute')}`);
   if (s.requireSeb) out.push('Safe Exam Browser required');
   if (s.release !== d.release) out.push(RELEASE_WORDS[s.release]);
   if (!s.showScore) out.push('Score hidden from candidates');

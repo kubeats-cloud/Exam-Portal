@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { plural } from '@/app/_components/result-format';
 import {
   QUESTION_TYPE_LABELS,
   type BankRow,
@@ -138,9 +139,9 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
           <select
             id="bank"
             data-testid="import-bank"
-            className="btn outline"
             style={{ width: '100%', textAlign: 'left' }}
             value={bankId}
+            disabled={busy !== null}
             onChange={(e) => {
               setBankId(e.target.value);
               reset();
@@ -180,6 +181,7 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
               'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             ].join(',')}
             required
+            disabled={busy !== null}
             data-testid="import-file"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
@@ -202,8 +204,12 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
             type="text"
             value={sheetName}
             placeholder="Questions"
-            disabled={isCsv}
-            onChange={(e) => setSheetName(e.target.value)}
+            disabled={isCsv || busy !== null}
+            onChange={(e) => {
+              setSheetName(e.target.value);
+              // The preview is of the sheet that WAS named.
+              reset();
+            }}
           />
           {isCsv ? (
             <span className="field-hint">
@@ -240,7 +246,8 @@ export function ImportWizard({ banks }: { banks: BankRow[] }) {
         <section className="panel" data-testid="import-committed">
           <h2>Imported</h2>
           <p>
-            <strong>{committed.questionsCreated}</strong> questions were added from{' '}
+            <strong>{committed.questionsCreated}</strong>{' '}
+            {committed.questionsCreated === 1 ? 'question was' : 'questions were'} added from{' '}
             <code>{committed.fileName}</code>.
           </p>
         </section>
@@ -267,7 +274,7 @@ function Preview({
 
         <p>
           Sheet <code>{preview.sheetName || '—'}</code> ·{' '}
-          <strong>{preview.totalRows}</strong> rows ·{' '}
+          <strong>{preview.totalRows}</strong> {preview.totalRows === 1 ? 'row' : 'rows'} ·{' '}
           <span style={{ color: 'var(--ok)' }}>{preview.validRows} valid</span>
           {preview.invalidRows > 0 ? (
             <>
@@ -374,7 +381,11 @@ function Preview({
         <h2>Confirm</h2>
         {preview.clean ? (
           <>
-            <p>All {preview.totalRows} questions are ready to import.</p>
+            <p>
+              {preview.totalRows === 1
+                ? 'The question is ready to import.'
+                : `All ${preview.totalRows} questions are ready to import.`}
+            </p>
             <button
               className="btn primary"
               type="button"
@@ -382,7 +393,7 @@ function Preview({
               onClick={onConfirm}
               disabled={busy !== null}
             >
-              {busy === 'commit' ? 'Importing…' : `Import ${preview.totalRows} questions`}
+              {busy === 'commit' ? 'Importing…' : `Import ${plural(preview.totalRows, 'question')}`}
             </button>
           </>
         ) : (

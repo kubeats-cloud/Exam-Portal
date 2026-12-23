@@ -14,6 +14,7 @@ import {
 } from '@/lib/contracts';
 import { blankMarkersIn, normaliseBlankText, screenBlankPattern } from '@/lib/engine';
 import { QuestionView } from '@/app/_components/question-view';
+import { completeOrder, nextGap, removeGapMarker } from './compose-rules';
 import { ImageField as ImageFieldFor } from './image-field';
 
 /**
@@ -47,6 +48,9 @@ interface Entry {
   id: string;
   text: string;
 }
+
+/** A rubric row as typed. Points stay TEXT, or "1." becomes 1 and 1.5 becomes 15. */
+type CriterionDraft = Omit<RubricCriterion, 'maxPoints'> & { maxPoints: string };
 
 const blankEntries = (count: number): Entry[] =>
   LETTERS.slice(0, count).map((id) => ({ id, text: '' }));
@@ -97,8 +101,8 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
   const [accept, setAccept] = useState('.pdf');
   const [maxFiles, setMaxFiles] = useState('1');
   const [maxImages, setMaxImages] = useState('3');
-  const [criteria, setCriteria] = useState<RubricCriterion[]>([
-    { id: 'c1', label: '', maxPoints: 1 },
+  const [criteria, setCriteria] = useState<CriterionDraft[]>([
+    { id: 'c1', label: '', maxPoints: '1' },
   ]);
   const [rubricNotes, setRubricNotes] = useState('');
 
@@ -122,6 +126,16 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
   const filledOptions = options.filter((option) => option.text.trim() !== '');
   const filledPrompts = prompts.filter((prompt) => prompt.text.trim() !== '');
 
+  /* The answer as SHOWN is the answer that is sent: an option that has been
+     removed or emptied drops out of all of these. */
+  const filledIds = filledOptions.map((option) => option.id);
+  const shownCorrectOne = filledIds.includes(correctOne) ? correctOne : '';
+  const shownOrder = completeOrder(sequence, filledIds);
+  const shownPair = (promptId: string) => {
+    const target = pairing[promptId] ?? '';
+    return filledIds.includes(target) ? target : '';
+  };
+
   /** Everything an image can be pinned to, for the attach-to picker. */
   const attachTargets = (() => {
     if (type === 'matching') {
@@ -130,16 +144,19 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
         ...filledOptions.map((o) => ({ id: o.id, label: `Target ${o.id}: ${o.text}` })),
       ];
     }
-    if (type === 'numeric') return [];
+    if (isManualType(type) || type === 'numeric' || type === 'fill_in_blank') return [];
     const noun = type === 'ordering' ? 'Item' : 'Option';
     return filledOptions.map((o) => ({ id: o.id, label: `${noun} ${o.id}: ${o.text}` }));
   })();
 
   /** The payload and key, in the shape the API and the engine expect. */
   function buildDefinition() {
+    const parts = Object.fromEntries(
+      Object.entries(partImages).filter(([id]) => attachTargets.some((target) => target.id === id)),
+    );
     const media = {
       ...(stemImage ? { stem: stemImage } : {}),
-      ...(Object.keys(partImages).length > 0 ? { parts: partImages } : {}),
+      ...(Object.keys(parts).length > 0 ? { parts } : {}),
     };
     const mediaField = Object.keys(media).length > 0 ? { media } : {};
 
@@ -200,8 +217,8 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
           ...base,
           type,
           payload: {
-            blanks: fibBlanks.map((blank) => ({
-              id: blank.id,
+            blanks: fibBlanks.map((blank, index) => ({
+              id: `B${index + 1}`,
               ...(blank.label.trim() === '' ? {} : { label: blank.label.trim() }),
               weight: Number(blank.weight),
               normalization: {
@@ -213,8 +230,8 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
             ...mediaField,
           },
           answerKey: {
-            blanks: fibBlanks.map((blank) => ({
-              id: blank.id,
+            blanks: fibBlanks.map((blank, index) => ({
+              id: `B${index + 1}`,
               accepted: acceptedList(blank.accepted),
               ...(blank.pattern.trim() === '' ? {} : { pattern: blank.pattern.trim() }),
             })),
@@ -239,7 +256,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
           answerKey: {
             pairs: filledPrompts.map((prompt) => ({
               promptId: prompt.id,
-              targetId: pairing[prompt.id] ?? '',
+              targetId: shownPair(prompt.id),
             })),
           },
         };
@@ -248,21 +265,21 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
           ...base,
           type,
           payload: { items: filledOptions, ...mediaField },
-          answerKey: { order: sequence.filter((id) => filledOptions.some((o) => o.id === id)) },
+          answerKey: { order: shownOrder },
         };
       case 'mcq_multi':
         return {
           ...base,
           type,
           payload: { options: filledOptions, ...mediaField },
-          answerKey: { correctOptionIds: correctMany },
+          answerKey: { correctOptionIds: correctMany.filter((id) => filledIds.includes(id)) },
         };
       default:
         return {
           ...base,
           type,
           payload: { options: filledOptions, ...mediaField },
-          answerKey: { correctOptionId: correctOne },
+          answerKey: { correctOptionId: shownCorrectOne },
         };
     }
   }
@@ -284,9 +301,21 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
   })();
 
   async function save() {
-    setBusy(true);
     setError(null);
     setDetails([]);
+
+    /* Two blanks the server cannot see: an empty number would arrive as 0, a
+       valid answer nobody typed, and an unchosen option as an unnamed id. */
+    if (type === 'numeric' && expected.trim() === '') {
+      setError('Enter the correct value.');
+      return;
+    }
+    if ((type === 'mcq_single' || type === 'true_false') && shownCorrectOne === '') {
+      setError('Choose the correct option.');
+      return;
+    }
+
+    setBusy(true);
 
     try {
       const response = await fetch(`/api/v1/banks/${bankId}/questions`, {
@@ -316,7 +345,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                     .map((c) => ({
                       id: c.id,
                       label: c.label.trim(),
-                      maxPoints: c.maxPoints,
+                      maxPoints: Number(c.maxPoints),
                       ...(c.guidance && c.guidance.trim() !== ''
                         ? { guidance: c.guidance.trim() }
                         : {}),
@@ -350,7 +379,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
   }
 
   /**
-   * Adds a gap and writes its marker into the stem.
+   * Writes the first missing marker into the stem, adding a gap if none is missing.
    *
    * Appended at the end, because the textarea's caret position is not something
    * a controlled component tracks and guessing it wrong would drop `[[2]]` into
@@ -358,8 +387,13 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
    * if they forget.
    */
   function insertBlank() {
-    const next = fibBlanks.length + 1;
-    setFibBlanks([...fibBlanks, newBlankDraft(fibBlanks.length)]);
+    const next = nextGap(stem, fibBlanks.length);
+    if (next > fibBlanks.length) {
+      /* The id is only a React key, so it must be one no gap has: the payload
+         numbers the gaps by position. */
+      const used = Math.max(0, ...fibBlanks.map((blank) => Number(blank.id.slice(1))));
+      setFibBlanks([...fibBlanks, newBlankDraft(used)]);
+    }
     setStem((current) => `${current.trimEnd()} [[${next}]]`.trim());
   }
 
@@ -433,7 +467,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
               // else — a CHECK constraint says so — so leaving one behind would
               // be refused at the database with a confusing message.
               if (!isManualType(next)) {
-                setCriteria([{ id: 'c1', label: '', maxPoints: 1 }]);
+                setCriteria([{ id: 'c1', label: '', maxPoints: '1' }]);
                 setRubricNotes('');
               }
             }}
@@ -653,13 +687,13 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                         id={`criterion-points-${criterion.id}`}
                         type="text"
                         inputMode="decimal"
-                        value={String(criterion.maxPoints)}
+                        value={criterion.maxPoints}
                         data-testid={`criterion-points-${criterion.id}`}
                         onChange={(event) =>
                           setCriteria(
                             criteria.map((c) =>
                               c.id === criterion.id
-                                ? { ...c, maxPoints: Number(event.target.value) || 0 }
+                                ? { ...c, maxPoints: event.target.value }
                                 : c,
                             ),
                           )
@@ -694,7 +728,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                   onClick={() =>
                     setCriteria([
                       ...criteria,
-                      { id: `c${criteria.length + 1}`, label: '', maxPoints: 1 },
+                      { id: `c${criteria.length + 1}`, label: '', maxPoints: '1' },
                     ])
                   }
                 >
@@ -775,6 +809,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
             stem={stem}
             blanks={fibBlanks}
             onInsert={insertBlank}
+            onStemChange={setStem}
             onChange={setFibBlanks}
           />
         ) : (
@@ -861,7 +896,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                   onClick={() => {
                     const next = [...options, ...blankEntries(options.length + 1).slice(-1)];
                     setOptions(next);
-                    setSequence(next.map((entry) => entry.id));
+                    setSequence(completeOrder(sequence, next.map((entry) => entry.id)));
                   }}
                 >
                   Add {listNoun.toLowerCase()}
@@ -874,7 +909,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                     const next = options.slice(0, -1);
                     const removed = options[options.length - 1];
                     setOptions(next);
-                    setSequence(next.map((entry) => entry.id));
+                    setSequence(completeOrder(sequence, next.map((entry) => entry.id)));
                     if (removed) {
                       const { [removed.id]: _dropped, ...rest } = partImages;
                       setPartImages(rest);
@@ -921,10 +956,11 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                 <span>Correct option</span>
                 <select
                   id="correct-one"
-                  value={correctOne}
+                  value={shownCorrectOne}
                   data-testid="correct-one"
                   onChange={(event) => setCorrectOne(event.target.value)}
                 >
+                  {shownCorrectOne === '' ? <option value="">— choose —</option> : null}
                   {filledOptions.map((option) => (
                     <option key={option.id} value={option.id}>
                       {option.id}. {option.text}
@@ -944,7 +980,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                     <span>{prompt.text}</span>
                     <select
                       id={`pair-${prompt.id}`}
-                      value={pairing[prompt.id] ?? ''}
+                      value={shownPair(prompt.id)}
                       data-testid={`pair-${prompt.id}`}
                       onChange={(event) =>
                         setPairing({ ...pairing, [prompt.id]: event.target.value })
@@ -971,7 +1007,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
                   <strong>The correct order</strong>
                 </legend>
                 <ol className="ordering">
-                  {sequence
+                  {shownOrder
                     .map((id) => filledOptions.find((option) => option.id === id))
                     .filter((entry): entry is Entry => entry !== undefined)
                     .map((entry, index, list) => (
@@ -1070,6 +1106,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
 
             {imageTarget !== '' ? (
               <ImageFieldFor
+                key={imageTarget}
                 bankId={bankId}
                 label={`Image for ${imageTarget}`}
                 value={partImages[imageTarget] ?? null}
@@ -1114,6 +1151,7 @@ export function QuestionComposer({ bankId, bankName }: { bankId: string; bankNam
 
 /** One blank as the authoring form holds it: everything about one gap, flat. */
 export interface BlankDraft {
+  /** Stable for the life of the row (its React key). Never sent: see buildDefinition. */
   id: string;
   label: string;
   weight: string;
@@ -1172,11 +1210,13 @@ export function FillInBlankFields({
   stem,
   blanks,
   onInsert,
+  onStemChange,
   onChange,
 }: {
   stem: string;
   blanks: BlankDraft[];
   onInsert: () => void;
+  onStemChange: (stem: string) => void;
   onChange: (next: BlankDraft[]) => void;
 }) {
   const markers = blankMarkersIn(stem);
@@ -1201,10 +1241,8 @@ export function FillInBlankFields({
    * author cannot see why.
    */
   function remove(index: number) {
-    const next = blanks
-      .filter((_blank, position) => position !== index)
-      .map((blank, position) => ({ ...blank, id: `B${position + 1}` }));
-    onChange(next);
+    onChange(blanks.filter((_blank, position) => position !== index));
+    onStemChange(removeGapMarker(stem, index + 1));
   }
 
   return (

@@ -13,6 +13,7 @@ import {
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
 import { SittingPicker } from '../sitting-picker';
+import { plural } from '@/app/_components/result-format';
 import { boardFor, listSittings, resolveSitting } from '../_data';
 
 export const metadata = { title: 'Identity verification' };
@@ -52,9 +53,12 @@ export default async function IdentityPage({
   const nowMs = Date.now();
   const supabase = await createClient();
 
-  const sittings = await listSittings(supabase, nowMs);
+  const { sittings, error: sittingsError } = await listSittings(supabase, nowMs);
   const sitting = resolveSitting(sittings, requested);
-  const board = sitting ? await boardFor(supabase, sitting.id) : null;
+  const { board, error: boardError } = sitting
+    ? await boardFor(supabase, sitting.id)
+    : { board: null, error: null };
+  const loadError = sittingsError ?? boardError;
 
   const rows = board?.rows ?? [];
   const counts = board?.counts;
@@ -67,7 +71,14 @@ export default async function IdentityPage({
       profile={profile}
       breadcrumb={[{ label: 'Live overview', href: '/invigilator' }]}
     >
-      {!sitting ? (
+      {loadError ? (
+        <>
+          <p className="alert" role="alert">
+            {loadError}
+          </p>
+          <SittingPicker sittings={sittings} current={sitting?.id ?? null} />
+        </>
+      ) : !sitting ? (
         <Card title="Nothing to review">
           <p>No sitting is open or recently closed.</p>
         </Card>
@@ -172,7 +183,7 @@ export default async function IdentityPage({
           <div className="spaced">
             <InfoNote icon={(p) => <Icon {...p} name="shield" />}>
               Compare the two photographs yourself; no facial recognition is used. Photographs are
-              deleted {board?.proctoring.retentionDays ?? 0} days after they are taken.
+              deleted {plural(board?.proctoring.retentionDays ?? 0, 'day')} after they are taken.
             </InfoNote>
           </div>
         </>

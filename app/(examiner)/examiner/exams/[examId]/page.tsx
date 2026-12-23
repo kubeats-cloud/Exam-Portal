@@ -3,6 +3,7 @@ import { requireGroup } from '@/lib/auth/guard';
 import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { Uuid } from '@/lib/contracts';
+import { canAuthor } from '@/app/_components/console-nav';
 import { validateDraft } from '@/lib/services/exams';
 import { sebConfigStatus } from '@/lib/services/seb';
 import { ExamBuilder } from './exam-builder';
@@ -125,6 +126,7 @@ export default async function ExamPage({ params }: { params: Promise<{ examId: s
     >
       {current ? (
         <ExamBuilder
+          canEdit={canAuthor(profile)}
           examId={exam.id}
           version={{
             id: current.id,
@@ -172,6 +174,7 @@ export default async function ExamPage({ params }: { params: Promise<{ examId: s
       <AccommodationsPanel
         examId={exam.id}
         candidates={candidates}
+        canEdit={canAuthor(profile)}
         rows={(accommodations ?? []).map((row) => ({
           id: row.id,
           userId: row.user_id,

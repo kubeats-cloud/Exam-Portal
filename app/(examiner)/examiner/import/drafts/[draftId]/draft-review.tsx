@@ -15,6 +15,13 @@ import {
 } from '@/lib/contracts';
 import { blankMarkersIn } from '@/lib/engine';
 import { QuestionView } from '@/app/_components/question-view';
+import {
+  changeType,
+  draftProblems,
+  gapAnswers,
+  takesOptions,
+  withGapAnswer,
+} from './draft-rules';
 
 /**
  * The review and edit screen (docs/BUILD-SPEC.md §8 path 2).
@@ -48,7 +55,12 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const [onlyFlagged, setOnlyFlagged] = useState(false);
+  /**
+   * The questions the "needs attention" filter was switched on for, or null when
+   * it is off. Fixed until it is switched again: a card that left the list the
+   * moment it became valid would take the field being typed in with it.
+   */
+  const [filtered, setFiltered] = useState<ReadonlySet<number> | null>(null);
 
   const update = useCallback((ordinal: number, patch: Partial<DraftQuestionRow>) => {
     setRows((current) =>
@@ -93,19 +105,7 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
       // answer for "this one question cannot be represented".
       if (row.excluded) continue;
 
-      const problems: string[] = [];
-      if (row.stem.trim() === '') problems.push('the question text is empty');
-
-      // A manually marked type (essay, file, photo) has no options and no answer
-      // key by design — asking for them would block every QTI package that
-      // carries an extended-text question.
-      const manual = isManualType(row.type);
-      const needsOptions = !manual && row.type !== 'numeric';
-      const filled = row.options.filter((option) => option.trim() !== '');
-
-      if (needsOptions && filled.length < 2) problems.push('needs at least two options');
-      if (!manual && row.correct.trim() === '') problems.push('needs an answer');
-
+      const problems = draftProblems(row);
       const serverIssues = issues[row.ordinal] ?? [];
       if (problems.length > 0 || serverIssues.length > 0) {
         out.set(row.ordinal, [...problems, ...serverIssues.map((issue) => issue.message)]);
@@ -121,8 +121,10 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
   const incomingCount = rows.length - excludedCount;
   const blocked = outstanding.size > 0 || incomingCount === 0;
 
-  const visible = onlyFlagged
-    ? rows.filter((row) => row.flags.length > 0 || outstanding.has(row.ordinal))
+  const needsAttention = (row: DraftQuestionRow) =>
+    row.flags.length > 0 || outstanding.has(row.ordinal);
+  const visible = filtered
+    ? rows.filter((row) => filtered.has(row.ordinal) || outstanding.has(row.ordinal))
     : rows;
 
   async function save() {
@@ -186,8 +188,14 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
 
   async function cancel() {
     setBusy('cancel');
+    setError(null);
     try {
-      await fetch(`/api/v1/imports/drafts/${draft.id}`, { method: 'DELETE' });
+      const response = await fetch(`/api/v1/imports/drafts/${draft.id}`, { method: 'DELETE' });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        setError(body.error ?? 'This import could not be discarded');
+        return;
+      }
       router.refresh();
     } catch {
       setError('Network error. The import was not cancelled.');
@@ -251,8 +259,14 @@ export function DraftReview({ draft }: { draft: ImportDraftView }) {
           <label style={{ display: 'inline-flex', gap: '0.4rem', alignItems: 'center' }}>
             <input
               type="checkbox"
-              checked={onlyFlagged}
-              onChange={(event) => setOnlyFlagged(event.target.checked)}
+              checked={filtered !== null}
+              onChange={(event) =>
+                setFiltered(
+                  event.target.checked
+                    ? new Set(rows.filter(needsAttention).map((row) => row.ordinal))
+                    : null,
+                )
+              }
               style={{ width: 'auto', minHeight: 'auto' }}
               data-testid="only-flagged"
             />
@@ -591,10 +605,9 @@ function DraftQuestionCard({
             <span>Type</span>
             <select
               id={`type-${row.ordinal}`}
-              className="btn outline"
               style={{ width: '100%', textAlign: 'left' }}
               value={row.type}
-              onChange={(event) => onChange({ type: event.target.value as QuestionType })}
+              onChange={(event) => onChange(changeType(row, event.target.value as QuestionType))}
               data-testid={`type-${row.ordinal}`}
             >
               {(Object.keys(QUESTION_TYPE_LABELS) as QuestionType[]).map((type) => (
@@ -638,7 +651,8 @@ function DraftQuestionCard({
             />
           </label>
 
-          {row.type !== 'numeric' && !manual
+          {/* Left on screen while anything is in them, so they can be cleared. */}
+          {takesOptions(row.type) || filled.length > 0
             ? LETTERS.slice(0, Math.max(4, row.options.length)).map((letter, index) => (
                 <label className="field" key={letter} htmlFor={`option-${row.ordinal}-${letter}`}>
                   <span>
@@ -681,10 +695,41 @@ function DraftQuestionCard({
               ) : null}
             </legend>
 
-            {row.type === 'matching' || row.type === 'ordering' ? (
+            {row.type === 'fill_in_blank' ? (
+              <div className="stack">
+                {gapAnswers(row).length === 0 ? (
+                  <span className="muted">
+                    Write [[1]] in the question text where the answer goes.
+                  </span>
+                ) : (
+                  <>
+                    {gapAnswers(row).map((answer, index) => (
+                      <label
+                        className="field"
+                        key={index}
+                        htmlFor={`correct-${row.ordinal}-gap-${index + 1}`}
+                      >
+                        <span>Answer for gap {index + 1}</span>
+                        <input
+                          id={`correct-${row.ordinal}-gap-${index + 1}`}
+                          type="text"
+                          value={answer}
+                          onChange={(event) =>
+                            onChange({ correct: withGapAnswer(row, index, event.target.value) })
+                          }
+                          data-testid={`correct-${row.ordinal}-gap-${index + 1}`}
+                        />
+                      </label>
+                    ))}
+                    <p className="muted">Separate other accepted answers with a semicolon (;).</p>
+                  </>
+                )}
+              </div>
+            ) : row.type === 'matching' || row.type === 'ordering' ? (
               <>
                 <input
                   type="text"
+                  aria-label="Correct answer"
                   value={row.correct}
                   onChange={(event) => onChange({ correct: event.target.value })}
                   placeholder={row.type === 'matching' ? 'e.g. A,C,B' : 'e.g. C,A,D,B'}
@@ -699,6 +744,7 @@ function DraftQuestionCard({
             ) : row.type === 'numeric' ? (
               <input
                 type="text"
+                aria-label="Correct answer"
                 value={row.correct}
                 onChange={(event) => onChange({ correct: event.target.value })}
                 placeholder="e.g. 9.8"
@@ -770,7 +816,6 @@ function DraftQuestionCard({
                 <span>Tolerance mode</span>
                 <select
                   id={`tolerance-mode-${row.ordinal}`}
-                  className="btn outline"
                   style={{ width: '100%', textAlign: 'left' }}
                   value={row.toleranceMode === 'relative' ? 'relative' : 'absolute'}
                   onChange={(event) => onChange({ toleranceMode: event.target.value })}

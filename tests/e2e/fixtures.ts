@@ -9,8 +9,6 @@ export interface E2EFixtures {
   timeout: { scheduleId: string; examId: string; bankId: string; durationSec: number; graceSec: number };
   /** Pass 4: results held until a staff member releases them. */
   pilot: { scheduleId: string; examId: string; bankId: string };
-  /** Pass 4: a window that closes during the test, so the worker releases. */
-  autorelease: { scheduleId: string; examId: string; bankId: string; closesAt: string };
   /** Pass 5: a T1 exam allowing two warnings before it suspends. */
   integrity: { scheduleId: string; examId: string; bankId: string; maxWarnings: number };
   /** Pass 5: a second T1 exam, for the single-active-session spec. */

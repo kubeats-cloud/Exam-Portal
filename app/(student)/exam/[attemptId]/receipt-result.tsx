@@ -40,10 +40,7 @@ export function ReceiptResult({ attemptId, timezone }: { attemptId: string; time
         const response = await fetch(`/api/v1/attempts/${attemptId}/result`, {
           cache: 'no-store',
         });
-        if (!response.ok) {
-          if (!cancelled) setFailed(true);
-          return;
-        }
+        if (!response.ok) throw new Error(`result status ${response.status}`);
 
         const payload = (await response.json()) as AttemptResultView;
         if (cancelled) return;
@@ -57,7 +54,12 @@ export function ReceiptResult({ attemptId, timezone }: { attemptId: string; time
 
         timer = setTimeout(() => void poll(), POLL_MS);
       } catch {
-        if (!cancelled) setFailed(true);
+        if (cancelled) return;
+        setFailed(true);
+        // One dropped request is not a reason to stop looking.
+        if (Date.now() - startedAt <= MAX_POLL_MS) {
+          timer = setTimeout(() => void poll(), POLL_MS);
+        }
       }
     };
 

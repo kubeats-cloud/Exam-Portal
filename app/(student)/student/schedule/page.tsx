@@ -32,6 +32,16 @@ export default async function StudentSchedulePage() {
   const supabase = await createClient();
   const exams = await loadCandidateExams(supabase, profile.id, nowMs);
 
+  if (exams.error) {
+    return (
+      <AppShell title="Exam schedule" profile={profile}>
+        <p className="alert" role="alert">
+          {exams.error}
+        </p>
+      </AppShell>
+    );
+  }
+
   /* The zones actually in play, so the subtitle can be true. */
   const zones = [...new Set(exams.rows.map((row) => row.timezone))];
   const months = [
@@ -41,7 +51,7 @@ export default async function StudentSchedulePage() {
   ];
 
   const subtitle = exams.rows.length
-    ? `${months.join(' · ')} · All times shown in ${zones.join(' / ')}`
+    ? `${months.length > 2 ? `${months[0]} to ${months[months.length - 1]}` : months.join(' · ')} · All times shown in ${zones.join(' / ')}`
     : 'No sitting has been scheduled for you yet.';
 
   return (

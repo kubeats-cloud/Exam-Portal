@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/db/database.types';
+import type { WindowState } from './open-label';
 
 /**
  * What the candidate's own screens need about their sittings, loaded once.
@@ -58,7 +59,7 @@ export interface ExamRow {
    * The server owns exam time, so no screen consults the device clock to decide
    * whether a candidate may start — and the start endpoint re-checks regardless.
    */
-  windowState: 'before' | 'open' | 'after';
+  windowState: WindowState;
 }
 
 /** Whether a window is yet to open, open now, or already closed. */
@@ -66,7 +67,7 @@ function windowStateOf(
   opensAt: string,
   closesAt: string,
   nowMs: number,
-): 'before' | 'open' | 'after' {
+): WindowState {
   if (nowMs < Date.parse(opensAt)) return 'before';
   if (nowMs >= Date.parse(closesAt)) return 'after';
   return 'open';
@@ -137,6 +138,9 @@ export interface CandidateExams {
   /** Whatever the candidate should look at first — open beats scheduled. */
   featured: ExamRow | null;
   cohorts: { id: string; name: string }[];
+  /** Set when the sittings could not be read. The lists are then empty and mean nothing. */
+  error: string | null;
+  cohortsFailed: boolean;
   nowMs: number;
 }
 
@@ -151,7 +155,19 @@ export async function loadCandidateExams(
   userId: string,
   nowMs: number,
 ): Promise<CandidateExams> {
-  const { data: schedules } = await supabase
+  const { data: attempts, error: attemptsError } = await supabase
+    .from('attempts')
+    .select('id, schedule_id, status, total_items, total_marks, duration_sec, submitted_at')
+    .eq('user_id', userId);
+
+  /* A sitting that closed over a day ago is only worth listing if this candidate
+     sat it. Without the second half, a paper left Completed the day after. */
+  const recent = `closes_at.gte.${new Date(nowMs - 86_400_000).toISOString()}`;
+  const sat = (attempts ?? [])
+    .filter((attempt) => attempt.status !== 'PRECREATED')
+    .map((attempt) => attempt.schedule_id);
+
+  const { data: schedules, error: schedulesError } = await supabase
     .from('schedules')
     .select(
       `id, name, opens_at, closes_at, timezone, late_start_limit_sec, status, centre_id,
@@ -161,26 +177,20 @@ export async function loadCandidateExams(
        )`,
     )
     .neq('status', 'cancelled')
-    .gte('closes_at', new Date(nowMs - 86_400_000).toISOString())
+    .or(sat.length > 0 ? `${recent},id.in.(${sat.join(',')})` : recent)
     .order('opens_at');
-
-  const scheduleIds = (schedules ?? []).map((schedule) => schedule.id);
-
-  const { data: attempts } = scheduleIds.length
-    ? await supabase
-        .from('attempts')
-        .select('id, schedule_id, status, total_items, total_marks, duration_sec, submitted_at')
-        .in('schedule_id', scheduleIds)
-    : { data: [] };
 
   const bySchedule = new Map((attempts ?? []).map((attempt) => [attempt.schedule_id, attempt]));
 
-  const { data: memberships } = await supabase
+  const { data: memberships, error: membershipsError } = await supabase
     .from('cohort_members')
     .select('cohort_id, cohorts(name)')
     .eq('user_id', userId);
 
-  const rows: ExamRow[] = (schedules ?? []).map((schedule) => {
+  /* Without the attempts a finished paper would read as one still to start. */
+  const failed = schedulesError !== null || attemptsError !== null;
+
+  const rows: ExamRow[] = (failed ? [] : (schedules ?? [])).map((schedule) => {
     const attempt = bySchedule.get(schedule.id);
     const exam = schedule.exam_versions?.exams;
 
@@ -236,7 +246,8 @@ export async function loadCandidateExams(
 
   const openNow = rows.filter((row) => row.windowState === 'open' && !isFinished(row));
   const upcoming = rows.filter((row) => row.windowState === 'before' && !isFinished(row));
-  const completed = rows.filter(isFinished);
+  // Most recent first.
+  const completed = rows.filter(isFinished).reverse();
 
   const cohorts = (memberships ?? []).map((membership) => {
     const cohort = membership.cohorts as unknown as { name: string } | null;
@@ -250,6 +261,8 @@ export async function loadCandidateExams(
     completed,
     featured: openNow[0] ?? upcoming[0] ?? null,
     cohorts,
+    error: failed ? 'Your examinations could not be loaded. Reload the page to try again.' : null,
+    cohortsFailed: membershipsError !== null,
     nowMs,
   };
 }

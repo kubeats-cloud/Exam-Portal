@@ -10,6 +10,8 @@ import {
   StatusBadge,
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
+import { canAuthor } from '@/app/_components/console-nav';
+import { LoadError } from '@/app/_components/load-error';
 import { CONSOLE_BASE, EDITOR_BASE, consoleCrumb, type ConsoleKind } from './console';
 
 /**
@@ -34,7 +36,7 @@ export async function ExamsScreen({
   const base = CONSOLE_BASE[kind];
   const supabase = await createClient();
 
-  const { data: exams } = await supabase
+  const { data: exams, error } = await supabase
     .from('exams')
     .select(
       `id, title, description, status, mode_key, owner_id, created_at,
@@ -51,15 +53,19 @@ export async function ExamsScreen({
       profile={profile}
       breadcrumb={[consoleCrumb(kind)]}
       actions={
-        <ButtonLink
-          href={`${base}/exams/new`}
-          variant="primary"
-          icon={(p) => <Icon {...p} name="plus" />}
-        >
-          Create examination
-        </ButtonLink>
+        canAuthor(profile) ? (
+          <ButtonLink
+            href={`${base}/exams/new`}
+            variant="primary"
+            icon={(p) => <Icon {...p} name="plus" />}
+          >
+            Create examination
+          </ButtonLink>
+        ) : undefined
       }
     >
+      {error ? <LoadError /> : null}
+
       <DataTable
         title="All examinations"
         search="Search exam name or description"
@@ -74,7 +80,7 @@ export async function ExamsScreen({
           </ButtonLink>
         }
         head={['Examination', 'Mode', 'Versions', 'Published', 'Owner', 'Status', 'Actions']}
-        empty="No examination has been created yet."
+        empty={error ? 'Could not be loaded.' : 'No examination has been created yet.'}
       >
         {rows.map((exam) => {
           const versions = exam.exam_versions ?? [];
@@ -106,7 +112,7 @@ export async function ExamsScreen({
                   href={`${EDITOR_BASE}/exams/${exam.id}`}
                   icon={(p) => <Icon {...p} name="edit" />}
                 >
-                  Manage
+                  {canAuthor(profile) ? 'Manage' : 'View'}
                 </ActionLink>
               </td>
             </tr>

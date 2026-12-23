@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { IntegrityView } from '@/lib/contracts';
 import type { IntegrityWarning } from './use-integrity';
 import { ExamBrandBar } from '@/app/_components/brand';
+import { useDialogFocus } from '@/app/_components/overlay';
 
 /**
  * The candidate-facing side of T1 integrity.
@@ -39,10 +40,13 @@ export function IntegrityWarningOverlay({
   willSuspend: boolean;
 }) {
   const left = Math.max(0, warning.max - warning.number);
+  const panel = useDialogFocus(true);
 
   return (
     <div className="modal-back" role="presentation">
       <div
+        ref={panel}
+        tabIndex={-1}
         className="modal integrity-modal"
         role="alertdialog"
         aria-modal="true"
@@ -203,9 +207,13 @@ export function SupersededScreen() {
  * are added back to the deadline on resume.
  */
 export function PausedOverlay() {
+  const panel = useDialogFocus(true);
+
   return (
     <div className="modal-back" role="presentation">
       <div
+        ref={panel}
+        tabIndex={-1}
         className="modal"
         role="alertdialog"
         aria-modal="true"

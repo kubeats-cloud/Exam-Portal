@@ -2,6 +2,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { readFailure } from '@/app/_screens/exam-save';
+
+/** The choice made, or the first option when there is none or it has gone. */
+function chosen(options: Array<{ id: string }>, id: string): string {
+  return options.some((option) => option.id === id) ? id : (options[0]?.id ?? '');
+}
 
 /**
  * Opens a window on a published version, and assigns cohorts to it.
@@ -22,21 +28,26 @@ export function ScheduleManager({
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const [versionId, setVersionId] = useState(versions[0]?.id ?? '');
+  const [pickedVersion, setVersionId] = useState('');
+  const versionId = chosen(versions, pickedVersion);
   const [name, setName] = useState('');
   const [opensAt, setOpensAt] = useState('');
   const [closesAt, setClosesAt] = useState('');
   const [timezone, setTimezone] = useState('Asia/Kolkata');
-  const [lateStartMin, setLateStartMin] = useState(15);
+  const [lateStartMin, setLateStartMin] = useState('15');
 
-  const [scheduleId, setScheduleId] = useState(schedules[0]?.id ?? '');
-  const [cohortId, setCohortId] = useState(cohorts[0]?.id ?? '');
+  const [pickedSchedule, setScheduleId] = useState('');
+  const scheduleId = chosen(schedules, pickedSchedule);
+  const [pickedCohort, setCohortId] = useState('');
+  const cohortId = chosen(cohorts, pickedCohort);
 
-  async function post(label: string, url: string, body: unknown) {
+  async function post(label: string, url: string, body: unknown, done: string) {
     setBusy(label);
     setError(null);
+    setMessage(null);
     try {
       const response = await fetch(url, {
         method: 'POST',
@@ -45,9 +56,10 @@ export function ScheduleManager({
       });
       const payload: unknown = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setError(readError(payload, 'That did not work'));
+        setError(readFailure(payload, response.status));
         return false;
       }
+      setMessage(done);
       router.refresh();
       return true;
     } catch {
@@ -66,6 +78,12 @@ export function ScheduleManager({
         </p>
       ) : null}
 
+      {message ? (
+        <p className="alert" role="status" style={{ borderColor: 'var(--ok)' }}>
+          {message}
+        </p>
+      ) : null}
+
       <section className="panel">
         <h2>New window</h2>
 
@@ -79,7 +97,6 @@ export function ScheduleManager({
               <span>Exam version</span>
               <select
                 id="schedule-version"
-                className="btn outline"
                 style={{ width: '100%', textAlign: 'left' }}
                 value={versionId}
                 onChange={(e) => setVersionId(e.target.value)}
@@ -138,14 +155,16 @@ export function ScheduleManager({
               </label>
 
               <label className="field" htmlFor="late-start">
-                <span>Late start allowed (min)</span>
+                <span>
+                  Late start allowed (min) <span className="muted">0 for no limit</span>
+                </span>
                 <input
                   id="late-start"
                   type="number"
                   min={0}
                   max={1440}
                   value={lateStartMin}
-                  onChange={(e) => setLateStartMin(Number(e.target.value))}
+                  onChange={(e) => setLateStartMin(e.target.value)}
                 />
               </label>
             </div>
@@ -153,18 +172,25 @@ export function ScheduleManager({
             <button
               className="btn primary"
               type="button"
-              disabled={busy !== null || !versionId || !opensAt || !closesAt}
+              disabled={
+                busy !== null || !versionId || !opensAt || !closesAt || lateStartMin === ''
+              }
               onClick={async () => {
-                const ok = await post('schedule', '/api/v1/schedules', {
-                  examVersionId: versionId,
-                  name,
-                  // datetime-local has no zone; toISOString normalises to UTC.
-                  opensAt: new Date(opensAt).toISOString(),
-                  closesAt: new Date(closesAt).toISOString(),
-                  timezone,
-                  centreId: null,
-                  lateStartLimitSec: lateStartMin * 60,
-                });
+                const ok = await post(
+                  'schedule',
+                  '/api/v1/schedules',
+                  {
+                    examVersionId: versionId,
+                    name,
+                    // datetime-local has no zone; toISOString normalises to UTC.
+                    opensAt: new Date(opensAt).toISOString(),
+                    closesAt: new Date(closesAt).toISOString(),
+                    timezone,
+                    centreId: null,
+                    lateStartLimitSec: Number(lateStartMin) * 60,
+                  },
+                  'Scheduled. Now assign a cohort to it.',
+                );
                 if (ok) {
                   setOpensAt('');
                   setClosesAt('');
@@ -193,7 +219,6 @@ export function ScheduleManager({
               <span>Schedule</span>
               <select
                 id="assign-schedule"
-                className="btn outline"
                 style={{ width: '100%', textAlign: 'left' }}
                 value={scheduleId}
                 onChange={(e) => setScheduleId(e.target.value)}
@@ -210,7 +235,6 @@ export function ScheduleManager({
               <span>Cohort</span>
               <select
                 id="assign-cohort"
-                className="btn outline"
                 style={{ width: '100%', textAlign: 'left' }}
                 value={cohortId}
                 onChange={(e) => setCohortId(e.target.value)}
@@ -228,10 +252,12 @@ export function ScheduleManager({
               type="button"
               disabled={busy !== null || !scheduleId || !cohortId}
               onClick={() =>
-                post('assign', `/api/v1/schedules/${scheduleId}/assignments`, {
-                  cohortId,
-                  userId: null,
-                })
+                post(
+                  'assign',
+                  `/api/v1/schedules/${scheduleId}/assignments`,
+                  { cohortId, userId: null },
+                  'Cohort assigned.',
+                )
               }
             >
               {busy === 'assign' ? 'Assigning…' : 'Assign cohort'}
@@ -241,11 +267,4 @@ export function ScheduleManager({
       </section>
     </>
   );
-}
-
-function readError(payload: unknown, fallback: string): string {
-  if (typeof payload === 'object' && payload !== null && 'error' in payload) {
-    return String((payload as { error: unknown }).error);
-  }
-  return fallback;
 }

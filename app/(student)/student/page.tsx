@@ -16,6 +16,7 @@ import {
   StatusBadge,
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
+import { plural } from '@/app/_components/result-format';
 import { ExamCards } from './exam-cards';
 import { loadCandidateExams, notificationsFor, statusLabelOf } from './_data';
 
@@ -59,18 +60,32 @@ export default async function StudentPage({
 
   const supabase = await createClient();
   const exams = await loadCandidateExams(supabase, profile.id, nowMs);
+  if (exams.error) {
+    return (
+      <AppShell title="Dashboard" profile={profile}>
+        <p className="alert" role="alert">
+          {exams.error}
+        </p>
+      </AppShell>
+    );
+  }
+
   const { rows, openNow, upcoming, completed, featured, cohorts } = exams;
 
   /* Released results are the only ones a candidate can read (RLS enforces it). */
-  const { data: released } = await supabase
+  const { count: released } = await supabase
     .from('results')
-    .select('attempt_id, total, max_total, released_at')
+    .select('attempt_id', { count: 'exact', head: true })
     .not('released_at', 'is', null);
 
   const firstName = (profile.full_name || profile.email).split(/[\s@]/u)[0];
 
   /* The schedule rail: the next few sittings, nearest first. */
   const rail = [...openNow, ...upcoming].slice(0, 3);
+
+  /* What is still to come, then the most recent of the rest. */
+  const ahead = new Set([...openNow, ...upcoming]);
+  const listed = [...ahead, ...rows.filter((row) => !ahead.has(row)).reverse()].slice(0, 4);
 
   return (
     <AppShell
@@ -102,7 +117,7 @@ export default async function StudentPage({
               <HeroMeta icon={(p) => <Icon {...p} name="calendar" />}>{featured.opensDate}</HeroMeta>
               &nbsp; | &nbsp;
               {featured.opensTime}
-              {featured.durationMin > 0 ? ` · ${featured.durationMin} minutes` : ''} ·{' '}
+              {featured.durationMin > 0 ? ` · ${plural(featured.durationMin, 'minute')}` : ''} ·{' '}
               {featured.delivery}
             </>
           }
@@ -116,7 +131,7 @@ export default async function StudentPage({
                 Prepare for examination
               </ButtonLink>
               <HeroStatus>
-                {featured.windowState === 'open' ? 'Open now' : 'Proctored assessment'}
+                {featured.windowState === 'open' ? 'Open now' : 'Upcoming'}
               </HeroStatus>
             </>
           }
@@ -140,7 +155,7 @@ export default async function StudentPage({
         />
         <StatCard
           label="Results published"
-          value={String((released ?? []).length).padStart(2, '0')}
+          value={released === null ? '—' : String(released).padStart(2, '0')}
           caption="Available in My results"
           tone="warn"
           icon={(p) => <Icon {...p} name="chart" />}
@@ -161,7 +176,7 @@ export default async function StudentPage({
           head={['Course', 'Date & time', 'Status', '']}
           empty="No sitting has been assigned to you yet."
         >
-          {rows.slice(0, 4).map((row) => {
+          {listed.map((row) => {
             const status = statusLabelOf(row);
             return (
               <tr key={row.scheduleId}>

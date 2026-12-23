@@ -893,24 +893,23 @@ a.panel {
   font-size: 13px;
 }
 
-.code-tests {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.code-tests caption {
+  padding-bottom: 8px;
+  text-align: left;
+  white-space: normal;
 }
 
-.code-tests li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 13px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-sunken);
-  font-size: 14px;
+.code-tests td {
+  vertical-align: top;
+}
+
+/* A test's input is lines; a long one scrolls inside its own cell. */
+.code-tests pre {
+  max-width: 22rem;
+  margin: 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
 }
 
 .code-stderr {
@@ -1148,7 +1147,7 @@ a.panel {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 8px;
-  margin: 0;
+  margin: 14px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -1215,6 +1214,11 @@ a.panel {
   border-radius: 4px;
   background: #f1f1f1;
   font-size: 11px;
+}
+
+/* The reference draws its swatch in a ::before, which pushed our glyph out of its box. */
+.palette-legend .palette-key::before {
+  content: none;
 }
 
 .palette-key.pal-answered {
@@ -1519,8 +1523,27 @@ a.panel {
 }
 
 @media (max-width: 767px) {
+  /* The toggle is the part of the sheet that is always there. It used to be
+     hidden along with the closed sheet, which left a phone with no palette. */
   .palette-sheet-toggle {
-    display: inline-flex;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 52px;
+    padding: 0 18px;
+    font-size: 14px;
+    font-weight: 650;
+  }
+
+  .palette-sheet > .panel {
+    border: 0;
+    box-shadow: none;
+  }
+
+  /* Room under the page for the closed sheet. */
+  .exam-shell:has(.palette-sheet) {
+    padding-bottom: 68px;
   }
 
   /*
@@ -1528,7 +1551,7 @@ a.panel {
     desktop media query cannot override — hence a data attribute read only
     here, never above 48rem.
   */
-  .palette-sheet[data-sheet-open='false'] {
+  .palette-sheet[data-sheet-open='false'] > .panel {
     display: none;
   }
 
@@ -1894,4 +1917,120 @@ a.panel {
 
 .table tbody > tr[hidden] {
   display: none;
+}
+
+/* ---------------------------------------------------------------------------
+   Nothing wider than its container.
+
+   Found by loading every screen at 1440, 1100, 768 and 390 pixels: a row of
+   actions that could not wrap, a select as wide as its longest option, and a
+   pasted URL each pushed the whole page sideways.
+   ------------------------------------------------------------------------- */
+.page-head,
+.page-head > .actions,
+.page-head > .row,
+.panel-head,
+.breadcrumb {
+  flex-wrap: wrap;
+}
+
+select,
+.page-head > *,
+.panel-head > * {
+  max-width: 100%;
+}
+
+.panel-head > *,
+.page-head > *,
+.page-head label,
+.breadcrumb-step,
+.grid > *,
+.stack > *,
+.field > * {
+  min-width: 0;
+}
+
+.page-head,
+.breadcrumb,
+.panel > p,
+.question-stem,
+.option > span,
+.matching-row,
+.ordering-text,
+.artifact-meta,
+.capture-panel code,
+.essay-response {
+  overflow-wrap: anywhere;
+}
+
+.option > span,
+.artifact-meta {
+  min-width: 0;
+}
+
+.exam-card .btn {
+  white-space: normal;
+}
+
+.campus-hero .hero-copy .row {
+  flex-wrap: wrap;
+}
+
+/* A label and its value: never touching, and a long value wraps. */
+.check-row {
+  gap: 16px;
+}
+
+.check-row > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.check-row > b {
+  text-align: right;
+}
+
+/* The backdrop's padding and the dialog's 94vw came to more than a phone. */
+.modal-back {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.modal,
+.modal.large {
+  max-width: 100%;
+}
+
+.modal.integrity-modal {
+  max-width: min(32rem, 100%);
+}
+
+@media (max-width: 760px) {
+  .modal-back {
+    padding: 12px;
+  }
+
+  .modal {
+    padding: 20px;
+  }
+}
+
+/* A row's own heading is not a column heading. */
+.table tbody th {
+  background: none;
+  color: inherit;
+}
+
+/* A dialog's or a step's blocks need air where the reference had none. */
+.field + .btn,
+h2 + .notice {
+  margin-top: 14px;
+}
+
+/* The reference's `background` shorthand here wiped the select's own arrow. */
+select.role-select {
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23686b70' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center / 16px;
+}
+
+.notice > svg {
+  flex: none;
 }

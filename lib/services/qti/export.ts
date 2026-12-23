@@ -147,19 +147,25 @@ function safeFileName(name: string): string {
 }
 
 /** Reads the versions a set of ids names, as the caller. */
+const VERSIONS_PER_READ = 80;
+
 async function readVersions(
   supabase: Client,
   versionIds: readonly string[],
 ): Promise<VersionRow[] | Fail> {
-  if (versionIds.length === 0) return [];
+  // The ids travel in the URL. Three hundred at once is longer than the gateway
+  // accepts, so exporting a large bank failed outright.
+  const rows: VersionRow[] = [];
+  for (let from = 0; from < versionIds.length; from += VERSIONS_PER_READ) {
+    const { data, error } = await supabase
+      .from('question_versions')
+      .select('id, question_id, type, stem_rich, payload_jsonb, default_marks, negative_marks')
+      .in('id', versionIds.slice(from, from + VERSIONS_PER_READ));
 
-  const { data, error } = await supabase
-    .from('question_versions')
-    .select('id, question_id, type, stem_rich, payload_jsonb, default_marks, negative_marks')
-    .in('id', [...versionIds]);
-
-  if (error) return { error: error.message, status: 400 };
-  return (data ?? []) as VersionRow[];
+    if (error) return { error: error.message, status: 400 };
+    rows.push(...((data ?? []) as VersionRow[]));
+  }
+  return rows;
 }
 
 /**

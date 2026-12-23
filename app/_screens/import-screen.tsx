@@ -38,7 +38,7 @@ export async function ImportScreen({
 }) {
   // Read as the signed-in user: RLS returns only the banks they may import into.
   const supabase = await createClient();
-  const { data: banks } = await supabase
+  const { data: banks, error: banksError } = await supabase
     .from('question_banks')
     .select('id, name, description, owner_id, status, created_at')
     .eq('status', 'active')
@@ -72,9 +72,21 @@ export async function ImportScreen({
         everything before it is added.
       </InfoNote>
 
-      <div className="spaced">
-        <ImportWizard banks={(banks ?? []) as BankRow[]} />
-      </div>
+      {banksError ? (
+        <p className="alert spaced" role="alert">
+          Your question banks could not be loaded. Reload the page to try again.
+        </p>
+      ) : (
+        <div className="spaced">
+          <ImportWizard banks={(banks ?? []) as BankRow[]} />
+        </div>
+      )}
+
+      {'error' in drafts ? (
+        <p className="alert spaced" role="alert">
+          Your recent imports could not be loaded. Reload the page to try again.
+        </p>
+      ) : null}
 
       <div className="spaced">
         <DocumentUpload
@@ -97,7 +109,7 @@ export async function ImportScreen({
                 <td>
                   <code>{column.column}</code>
                 </td>
-                <td className="muted">{column.accepts}</td>
+                <td className="muted cell-text">{column.accepts}</td>
                 <td>{column.required ? 'yes' : 'no'}</td>
               </tr>
             ))}

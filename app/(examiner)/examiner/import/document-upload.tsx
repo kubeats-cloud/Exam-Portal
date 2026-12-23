@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { inZone } from '@/app/_components/result-format';
 import {
   MAX_PDF_BYTES,
   SAMPLE_DOCUMENT_LINES,
@@ -90,7 +91,7 @@ export function DocumentUpload({
         </p>
 
         {error ? (
-          <p className="alert" role="alert" data-testid="upload-error">
+          <div className="alert" role="alert" data-testid="upload-error">
             {error}
             {details.length > 0 ? (
               <ul style={{ marginBottom: 0 }}>
@@ -99,14 +100,13 @@ export function DocumentUpload({
                 ))}
               </ul>
             ) : null}
-          </p>
+          </div>
         ) : null}
 
         <label className="field" htmlFor="draft-bank">
           <span>Question bank</span>
           <select
             id="draft-bank"
-            className="btn outline"
             style={{ width: '100%', textAlign: 'left' }}
             value={bankId}
             onChange={(event) => setBankId(event.target.value)}
@@ -229,8 +229,10 @@ export function DocumentUpload({
               <tbody>
                 {drafts.map((draft) => (
                   <tr key={draft.id} data-testid={`draft-${draft.id}`}>
-                    <th scope="row">{draft.sourceFilename}</th>
-                    <td className="muted">{new Date(draft.createdAt).toLocaleString('en-GB')}</td>
+                    <th scope="row" className="cell-text">
+                      {draft.sourceFilename}
+                    </th>
+                    <td className="muted">{inZone(draft.createdAt, 'UTC')} UTC</td>
                     <td
                       data-testid={`draft-status-${draft.id}`}
                       style={{
@@ -247,7 +249,9 @@ export function DocumentUpload({
                     <td>
                       {draft.status === 'committed'
                         ? (draft.committedQuestions ?? 0)
-                        : draft.totalRows}
+                        : draft.status === 'queued' || draft.status === 'parsing'
+                          ? '—'
+                          : draft.totalRows}
                       {draft.flaggedRows > 0 && draft.status === 'ready' ? (
                         <span className="muted"> · {draft.flaggedRows} flagged</span>
                       ) : null}

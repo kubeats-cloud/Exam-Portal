@@ -370,7 +370,8 @@ export const UpsertAccommodationInput = z.object({
     .number()
     .min(1)
     .max(3)
-    .refine((v) => Number.isInteger(v * 100), 'at most 2 decimal places'),
+    // Tolerant on purpose: 1.1 * 100 is 110.00000000000001.
+    .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, 'at most 2 decimal places'),
   note: z.string().trim().max(1000).default(''),
 });
 export type UpsertAccommodationInput = z.infer<typeof UpsertAccommodationInput>;

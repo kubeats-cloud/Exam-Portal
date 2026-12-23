@@ -4,6 +4,7 @@ import { createClient } from '@/lib/db/server';
 import { Uuid } from '@/lib/contracts';
 import { loadLiveBoard } from '@/lib/services/invigilation';
 import { AppShell } from '@/app/_components/app-shell';
+import { integrityFor } from '../../_data';
 import { LiveBoard } from './live-board';
 
 export const metadata = {
@@ -33,7 +34,22 @@ export default async function LiveSessionPage({
   const outcome = await loadLiveBoard(supabase, scheduleId);
 
   // RLS hides another org's schedule, so "not found" is also "not yours".
-  if ('error' in outcome) notFound();
+  if ('error' in outcome) {
+    if (outcome.status === 404 || outcome.status === 403) notFound();
+    return (
+      <AppShell
+        title="Exam session"
+        profile={profile}
+        breadcrumb={[{ label: 'Live overview', href: '/invigilator' }]}
+      >
+        <p className="alert" role="alert">
+          This sitting could not be loaded. Reload the page to try again.
+        </p>
+      </AppShell>
+    );
+  }
+
+  const integrity = await integrityFor(supabase, scheduleId);
 
   return (
     <AppShell
@@ -43,7 +59,7 @@ export default async function LiveSessionPage({
       breadcrumb={[{ label: 'Live overview', href: '/invigilator' }]}
       pageLabel="Live board"
     >
-      <LiveBoard scheduleId={scheduleId} initial={outcome.board} />
+      <LiveBoard scheduleId={scheduleId} initial={outcome.board} onExceed={integrity?.onExceed ?? null} />
     </AppShell>
   );
 }

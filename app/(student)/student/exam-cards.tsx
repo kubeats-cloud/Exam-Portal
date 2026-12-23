@@ -1,5 +1,6 @@
 import { ButtonLink, MetaTag, StatusBadge } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
+import { plural } from '@/app/_components/result-format';
 import { isFinished, statusLabelOf, type ExamRow } from './_data';
 
 /**
@@ -61,7 +62,7 @@ export function ExamCards({ rows }: { rows: ExamRow[] }) {
             <div className="row wrap">
               <MetaTag>{row.delivery}</MetaTag>
               {row.totalItems > 0 ? (
-                <StatusBadge variant="info">{row.totalItems} questions</StatusBadge>
+                <StatusBadge variant="info">{plural(row.totalItems, 'question')}</StatusBadge>
               ) : null}
             </div>
 

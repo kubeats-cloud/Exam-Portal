@@ -14,7 +14,11 @@ import {
   LearnMore,
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
+import { figure } from '@/app/_components/load-error';
 import { EDITOR_BASE, consoleCrumb, type ConsoleKind } from './console';
+
+/** Rows in the table. The tiles count everything. */
+const QUEUE_ROWS = 100;
 
 /**
  * Evaluation — the prototype's `evaluation()`, queue side.
@@ -50,15 +54,21 @@ export async function GradingScreen({
 }) {
   const supabase = await createClient();
 
-  const outcome = await listGradingQueue(supabase, {
-    limit: 100,
-    graderId: profile.id,
-  });
+  const tasks = () =>
+    supabase.from('grading_tasks').select('attempt_item_id', { count: 'exact', head: true });
+
+  const [outcome, waiting, disputed, marked, mine] = await Promise.all([
+    listGradingQueue(supabase, { limit: QUEUE_ROWS, graderId: profile.id }),
+    tasks().neq('status', 'graded'),
+    tasks().eq('status', 'disputed'),
+    tasks().eq('status', 'graded'),
+    supabase
+      .from('grader_marks')
+      .select('id', { count: 'exact', head: true })
+      .eq('grader_id', profile.id),
+  ]);
 
   const rows = 'error' in outcome ? [] : outcome.rows;
-  const waiting = rows.filter((row) => row.status !== 'graded');
-  const disputed = rows.filter((row) => row.status === 'disputed');
-  const mine = rows.filter((row) => row.markedByMe);
 
   return (
     <AppShell
@@ -73,32 +83,31 @@ export async function GradingScreen({
         </p>
       ) : null}
 
-      {/* Counted from the rows already loaded — no second query for a tile. */}
       <StatRow>
         <StatCard
           label="Waiting to be marked"
-          value={String(waiting.length).padStart(2, '0')}
+          value={figure(waiting)}
           caption="In your queue"
           tone="warn"
           icon={(p) => <Icon {...p} name="edit" />}
         />
         <StatCard
           label="Disputed"
-          value={String(disputed.length).padStart(2, '0')}
+          value={figure(disputed)}
           caption="Two markers disagree"
-          tone={disputed.length > 0 ? 'danger' : 'neutral'}
+          tone={(disputed.count ?? 0) > 0 ? 'danger' : 'neutral'}
           icon={(p) => <Icon {...p} name="alert" />}
         />
         <StatCard
           label="Marked"
-          value={String(rows.length - waiting.length).padStart(2, '0')}
+          value={figure(marked)}
           caption="Complete"
           tone="ok"
           icon={(p) => <Icon {...p} name="check" />}
         />
         <StatCard
           label="Marked by you"
-          value={String(mine.length).padStart(2, '0')}
+          value={figure(mine)}
           caption="Your own marks"
           tone="purple"
           icon={(p) => <Icon {...p} name="user" />}
@@ -109,7 +118,7 @@ export async function GradingScreen({
         <DataTable
           title="Marking queue"
           head={['Sitting', 'Q', 'Type', 'Marks', 'Status', 'Marks recorded', '']}
-          empty="Nothing is waiting to be marked."
+          empty={'error' in outcome ? 'Could not be loaded.' : 'Nothing is waiting to be marked.'}
           data-testid="grading-queue-panel"
         >
           {rows.map((row) => (
@@ -118,7 +127,7 @@ export async function GradingScreen({
               data-testid={`grading-row-${row.attemptItemId}`}
               data-status={row.status}
             >
-              <td>{row.scheduleName}</td>
+              <td>{row.scheduleName || row.examTitle || 'Unnamed sitting'}</td>
               <td className="muted">{row.position}</td>
               <td>
                 {QUESTION_TYPE_LABELS[row.questionType as QuestionType] ?? row.questionType}
@@ -152,6 +161,11 @@ export async function GradingScreen({
             </tr>
           ))}
         </DataTable>
+        {rows.length === QUEUE_ROWS ? (
+          <p className="muted small">
+            Only the first {QUEUE_ROWS} are listed, unmarked answers first.
+          </p>
+        ) : null}
       </div>
 
       <div className="spaced">

@@ -14,6 +14,7 @@ import {
   StatusBadge,
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
+import { LoadError } from '@/app/_components/load-error';
 import { CONSOLE_BASE, consoleCrumb, type ConsoleKind } from './console';
 import {
   CohortMembersButton,
@@ -148,7 +149,11 @@ export async function CohortsScreen({
       title="Cohorts"
       subtitle="Create eligibility groups and manage who is in them."
       profile={profile}
-      breadcrumb={[consoleCrumb(kind), { label: 'Student management', href: `${base}/students` }]}
+      breadcrumb={[
+        consoleCrumb(kind),
+        // Only the administrator console has a student list.
+        ...(kind === 'admin' ? [{ label: 'Student management', href: `${base}/students` }] : []),
+      ]}
       pageLabel="Cohorts"
       actions={
         <ButtonLink
@@ -160,6 +165,8 @@ export async function CohortsScreen({
         </ButtonLink>
       }
     >
+      {memberships.error || directory.error || roles.error ? <LoadError /> : null}
+
       <StatRow>
         <StatCard
           label="Active cohorts"

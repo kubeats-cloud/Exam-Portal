@@ -9,11 +9,19 @@ export async function GET(): Promise<Response> {
   await requireGroup('admin');
   const supabase = await createClient();
 
-  const [{ data: profiles }, { data: roles }, { data: memberships }] = await Promise.all([
+  const [
+    { data: profiles, error: profilesError },
+    { data: roles, error: rolesError },
+    { data: memberships, error: membershipsError },
+  ] = await Promise.all([
     supabase.from('profiles').select('id, full_name, status').order('full_name').limit(5000),
     supabase.from('user_roles').select('user_id, role_key'),
     supabase.from('cohort_members').select('user_id, cohorts(name)'),
   ]);
+
+  if (profilesError || rolesError || membershipsError) {
+    return new Response('The export could not be read. Try again.', { status: 500 });
+  }
 
   const rolesByUser = new Map<string, string[]>();
   for (const row of roles ?? []) {

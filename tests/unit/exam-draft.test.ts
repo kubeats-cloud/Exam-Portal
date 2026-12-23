@@ -8,6 +8,7 @@ import {
   draftIssues,
   fromSettings,
   newSection,
+  nextSection,
   poolKey,
   toPoolFilter,
   toScoringPolicy,
@@ -175,5 +176,42 @@ describe('what stands between a draft and publishing', () => {
       expect(messages(ready({ settings })).length, JSON.stringify(change)).toBeGreaterThan(0);
       expect(validateSettings(toSettingsInput(settings) as never).ok, JSON.stringify(change)).toBe(false);
     }
+  });
+});
+
+describe('a random section', () => {
+  const random = (filter: { difficultyMin: string; difficultyMax: string }) =>
+    messages(
+      ready({
+        sections: [
+          {
+            ...newSection(0, 0),
+            mode: 'random',
+            bankId: BANK,
+            filter: { tags: '', type: '', ...filter },
+          },
+        ],
+      }),
+    );
+
+  it('needs a difficulty from 1 to 5, the easiest first', () => {
+    expect(random({ difficultyMin: '', difficultyMax: '' })).toEqual([]);
+    expect(random({ difficultyMin: '1', difficultyMax: '5' })).toEqual([]);
+    for (const text of ['0', '6', '2.5']) {
+      expect(random({ difficultyMin: text, difficultyMax: '' })).toEqual([
+        'difficulty must be a whole number from 1 to 5.',
+      ]);
+    }
+    expect(random({ difficultyMin: '4', difficultyMax: '2' })).toEqual([
+      'the easiest difficulty cannot be above the hardest.',
+    ]);
+  });
+});
+
+describe('naming a new section', () => {
+  it('skips a letter that is still in use after a removal', () => {
+    const left = [newSection(0, 0), newSection(2, 2)]; // A and C: B was removed.
+    expect(nextSection(left)).toMatchObject({ uid: 3, title: 'Section D' });
+    expect(nextSection([newSection(0, 0)])).toMatchObject({ uid: 1, title: 'Section B' });
   });
 });

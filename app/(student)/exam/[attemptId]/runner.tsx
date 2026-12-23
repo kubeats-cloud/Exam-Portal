@@ -298,6 +298,11 @@ export function ExamRunner({
     );
   }
 
+  const openSummary = () => {
+    session.clearSubmitError();
+    setShowSummary(true);
+  };
+
   const current = session.currentItem
     ? questionByPosition.get(session.position) ?? null
     : null;
@@ -333,7 +338,7 @@ export function ExamRunner({
           <button
             className="btn outline"
             type="button"
-            onClick={() => setShowSummary(true)}
+            onClick={openSummary}
             data-testid="open-submit"
           >
             Submit exam
@@ -368,7 +373,7 @@ export function ExamRunner({
                 snapshots.unavailable ??
                 `A still is taken about every ${Math.round(
                   (proctoring.snapshotIntervalSec ?? 0) / 60,
-                )} minutes. Only the invigilators can see them.`
+                )} min. Only the invigilators can see them.`
               }
             >
               <Icon name="camera" size={15} /> {snapshots.taken}
@@ -390,6 +395,16 @@ export function ExamRunner({
 
       {!session.online ? (
         <p className="alert offline-banner" role="status" data-testid="offline-banner">You are offline. Keep working: your answers are saved on this device and will be sent when you reconnect.</p>
+      ) : null}
+
+      {session.signedOut ? (
+        <p className="alert" role="alert" data-testid="signed-out-banner">
+          You have been signed out, so answers are waiting on this device.{' '}
+          <a href="/login" target="_blank" rel="noreferrer">
+            Sign in again in a new tab
+          </a>{' '}
+          and keep this page open. They are sent as soon as you do.
+        </p>
       ) : null}
 
       {session.fatal ? (
@@ -425,16 +440,20 @@ export function ExamRunner({
               session.currentSection.status === 'active';
 
             if (leaving && session.currentSection) {
+              session.clearNavRefusal();
               setLeavingSection(session.currentSection.sectionId);
               return;
             }
             void session.enterSection(sectionId);
           }}
-          onFinish={(sectionId) => setLeavingSection(sectionId)}
+          onFinish={(sectionId) => {
+            session.clearNavRefusal();
+            setLeavingSection(sectionId);
+          }}
         />
       ) : null}
 
-      {session.navRefusal ? (
+      {session.navRefusal && !leavingSection ? (
         <p className="alert" role="alert" data-testid="nav-refusal">
           {session.navRefusal}
         </p>
@@ -459,6 +478,9 @@ export function ExamRunner({
           ) : current ? (
             <section className="panel">
               <QuestionView
+                // A fresh control per question: a QR code, a chosen capture tab or
+                // a set of test results must not carry over to the next one.
+                key={current.attemptItemId}
                 question={current}
                 answer={session.answers[current.attemptItemId]}
                 disabled={!session.isLive || session.paused}
@@ -530,15 +552,18 @@ export function ExamRunner({
                     : 'Mark for review'}
                 </button>
 
-                <button
-                  className="btn outline"
-                  type="button"
-                  disabled={!session.isLive || session.paused}
-                  onClick={() => void session.answer(current.attemptItemId, null)}
-                  data-testid="clear"
-                >
-                  Clear
-                </button>
+                {/* Files have their own Remove button, beside each file. */}
+                {session.uploadItems.has(current.attemptItemId) ? null : (
+                  <button
+                    className="btn outline"
+                    type="button"
+                    disabled={!session.isLive || session.paused}
+                    onClick={() => void session.answer(current.attemptItemId, null)}
+                    data-testid="clear"
+                  >
+                    Clear
+                  </button>
+                )}
 
                 <button
                   className="btn primary"
@@ -563,8 +588,8 @@ export function ExamRunner({
         <div className="stack" style={{ alignContent: 'start' }}>
           <Palette
             states={session.paletteByPosition}
-          counts={session.counts}
-          position={session.position}
+            counts={session.counts}
+            position={session.position}
           /*
             Pass 10. A question in a locked section, or closed by linear
             navigation, is rendered as unreachable rather than as a destination.
@@ -572,7 +597,7 @@ export function ExamRunner({
           */
           reachable={session.reachableByPosition}
             onJump={(next) => session.setPosition(next)}
-            onReview={() => setShowSummary(true)}
+            onReview={openSummary}
           />
 
           {/*
@@ -665,7 +690,11 @@ export function ExamRunner({
               unanswered={unansweredIn(section.positions, session.paletteByPosition)}
               nextTitle={nextSectionTitle(session.sections, session.sectionRuntimes, section.ord)}
               busy={session.sectionBusy}
-              onCancel={() => setLeavingSection(null)}
+              error={session.navRefusal}
+              onCancel={() => {
+                session.clearNavRefusal();
+                setLeavingSection(null);
+              }}
               onConfirm={async () => {
                 const done = await session.finishSection(section.sectionId);
                 if (done) setLeavingSection(null);
@@ -680,6 +709,7 @@ export function ExamRunner({
           summary={session.summary}
           remaining={session.remaining}
           busy={submitting}
+          error={session.submitError}
           onCancel={() => setShowSummary(false)}
           onConfirm={async () => {
             setSubmitting(true);
@@ -789,11 +819,13 @@ function ReadyScreen({
         <h2>Instructions</h2>
         <ul>
           <li>
-            This paper has <strong>{state.totalItems}</strong> questions worth{' '}
-            <strong>{state.totalMarks}</strong> marks.
+            This paper has <strong>{state.totalItems}</strong> {state.totalItems === 1 ? 'question' : 'questions'}{' '}
+            worth <strong>{state.totalMarks}</strong> {state.totalMarks === 1 ? 'mark' : 'marks'}.
           </li>
           <li>
-            You have <strong>{minutes} minutes</strong> once you begin
+            You have <strong>
+              {minutes} {minutes === 1 ? 'minute' : 'minutes'}
+            </strong> once you begin
             {state.timeMultiplier > 1 ? ' (including your approved extra time)' : ''}.
           </li>
           <li>Your answers save automatically as you work.</li>
@@ -872,7 +904,7 @@ function ReadyScreen({
             {proctoring.liveSnapshots ? (
               <li>
                 Still photographs are then taken about every{' '}
-                {Math.round((proctoring.snapshotIntervalSec ?? 0) / 60)} minutes during the exam.{' '}
+                {Math.round((proctoring.snapshotIntervalSec ?? 0) / 60)} min during the exam.{' '}
                 <strong>No video and no sound</strong> are recorded.
               </li>
             ) : null}

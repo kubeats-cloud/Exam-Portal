@@ -17,14 +17,92 @@ import { CheckIcon, CloseIcon } from './icons';
  *
  * What the reference leaves to the browser and this does not:
  *
- *  - **Focus.** The dialog takes focus when it opens and returns it to whatever
- *    opened it when it closes. A modal that leaves focus behind it is a modal a
+ *  - **Focus.** The dialog takes focus when it opens, keeps Tab inside, and
+ *    returns focus to whatever opened it when it closes. A modal that leaves focus behind it is a modal a
  *    keyboard user cannot reach or escape.
  *  - **Escape.** Closes, as `modal-back`'s click-outside already did.
  *  - **Scroll.** The page behind does not scroll while a dialog is open.
  *
  * Presentational. Nothing here reads a session or makes a decision.
  */
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * What every blocking dialog needs from the keyboard: focus goes in when it
+ * opens, Tab stays inside, and focus returns to the opener when it closes.
+ *
+ * `onEscape` is optional because some dialogs must not be dismissible: a paused
+ * exam and an integrity warning both have to be dealt with.
+ *
+ * Put the ref on the panel, with `tabIndex={-1}`.
+ */
+export function useDialogFocus(open: boolean, onEscape?: () => void) {
+  const panel = useRef<HTMLDivElement | null>(null);
+
+  /*
+    The latest `onEscape`, read through a ref so it is NOT a dependency of the
+    effect below. Every caller passes an inline arrow, so its identity changes on
+    every render of the parent, and the parent re-renders on every keystroke of a
+    controlled input inside the dialog. As a dependency it re-ran the effect each
+    time: the cleanup focused the opener, the setup focused the panel, and the
+    field lost focus after one character.
+  */
+  const escape = useRef(onEscape);
+  useEffect(() => {
+    escape.current = onEscape;
+  }, [onEscape]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const opener = document.activeElement;
+    if (!panel.current?.contains(opener)) panel.current?.focus();
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        escape.current?.();
+        return;
+      }
+      // A field that uses Tab itself (the code editor) has already handled it.
+      if (event.key !== 'Tab' || event.defaultPrevented || !panel.current) return;
+
+      const stops = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (element) => element.getClientRects().length > 0,
+      );
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      const active = document.activeElement;
+
+      if (!first || !last) {
+        event.preventDefault();
+        panel.current.focus();
+      } else if (!panel.current.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && (active === first || active === panel.current)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, [open]);
+
+  return panel;
+}
 
 export function Modal({
   title,
@@ -42,50 +120,24 @@ export function Modal({
   large?: boolean;
   children: React.ReactNode;
 }) {
-  const panel = useRef<HTMLDivElement | null>(null);
-  const opener = useRef<Element | null>(null);
-
+  const panel = useDialogFocus(open, onClose);
   /*
-    The latest `onClose`, read through a ref so it is NOT a dependency of the
-    effect below. Every caller passes an inline arrow, so its identity changes on
-    every render of the parent, and the parent re-renders on every keystroke of a
-    controlled input inside the dialog. As a dependency it re-ran the effect each
-    time: the cleanup focused the opener, the setup focused the panel, and the
-    field lost focus after one character.
+    A press that STARTED on the backdrop, not merely one that ended there:
+    selecting text in a field and letting go outside the dialog is a click on the
+    backdrop to the browser, and it closed the dialog with the typing in it.
   */
-  const close = useRef(onClose);
-  useEffect(() => {
-    close.current = onClose;
-  }, [onClose]);
-
-  useEffect(() => {
-    if (!open) return;
-
-    opener.current = document.activeElement;
-    panel.current?.focus();
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close.current();
-    };
-    document.addEventListener('keydown', onKey);
-
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
-      if (opener.current instanceof HTMLElement) opener.current.focus();
-    };
-  }, [open]);
+  const pressedBackdrop = useRef(false);
 
   if (!open) return null;
 
   return (
     <div
       className="modal-back"
+      onMouseDown={(event) => {
+        pressedBackdrop.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && pressedBackdrop.current) onClose();
       }}
     >
       <div

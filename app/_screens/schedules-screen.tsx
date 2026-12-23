@@ -14,6 +14,9 @@ import {
   StatusBadge,
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
+import { canAuthor, canOffer } from '@/app/_components/console-nav';
+import { LoadError } from '@/app/_components/load-error';
+import { plural } from '@/app/_components/result-format';
 import { CONSOLE_BASE, EDITOR_BASE, consoleCrumb, type ConsoleKind } from './console';
 import { ScheduleRowActions } from './schedule-actions';
 
@@ -57,7 +60,9 @@ export async function SchedulesScreen({
   const base = CONSOLE_BASE[kind];
   const supabase = await createClient();
 
-  const { data: versions } = await supabase
+  const mayEdit = canAuthor(profile);
+
+  const { data: versions, error: versionsError } = await supabase
     .from('exam_versions')
     .select(
       `id, version, published_at,
@@ -66,7 +71,7 @@ export async function SchedulesScreen({
     .not('published_at', 'is', null)
     .order('published_at', { ascending: false });
 
-  const { data: schedules } = await supabase
+  const { data: schedules, error: schedulesError } = await supabase
     .from('schedules')
     .select(
       `id, name, opens_at, closes_at, timezone, late_start_limit_sec, status, centre_id,
@@ -82,7 +87,7 @@ export async function SchedulesScreen({
     in the record of who sat last year's paper and stops being offered for next
     year's. The tile above counts every cohort, which is a different question.
   */
-  const { data: cohorts } = await supabase
+  const { data: cohorts, error: cohortsError } = await supabase
     .from('cohorts')
     .select('id, name')
     .eq('status', 'active')
@@ -104,47 +109,53 @@ export async function SchedulesScreen({
             screen that could make one — so the picker below could be empty with
             nowhere to go from it.
           */}
-          <ButtonLink
-            href={`${base}/cohorts`}
-            variant="secondary"
-            icon={(p) => <Icon {...p} name="id" />}
-          >
-            Manage cohorts
-          </ButtonLink>
-          <ButtonLink
-            href={`${base}/exams/new`}
-            variant="primary"
-            icon={(p) => <Icon {...p} name="plus" />}
-          >
-            Create examination
-          </ButtonLink>
+          {canOffer(profile, `${base}/cohorts`) ? (
+            <ButtonLink
+              href={`${base}/cohorts`}
+              variant="secondary"
+              icon={(p) => <Icon {...p} name="id" />}
+            >
+              Manage cohorts
+            </ButtonLink>
+          ) : null}
+          {mayEdit ? (
+            <ButtonLink
+              href={`${base}/exams/new`}
+              variant="primary"
+              icon={(p) => <Icon {...p} name="plus" />}
+            >
+              Create examination
+            </ButtonLink>
+          ) : null}
         </>
       }
     >
+      {versionsError || schedulesError || cohortsError ? <LoadError /> : null}
+
       <StatRow>
         <StatCard
           label="Eligible cohorts"
-          value={String((cohorts ?? []).length).padStart(2, '0')}
+          value={cohortsError ? '—' : String((cohorts ?? []).length).padStart(2, '0')}
           caption="Active, across your organisation"
           icon={(p) => <Icon {...p} name="id" />}
         />
         <StatCard
           label="Campus sittings"
-          value={String(campus).padStart(2, '0')}
+          value={schedulesError ? '—' : String(campus).padStart(2, '0')}
           caption="Bound to a centre"
           tone="info"
           icon={(p) => <Icon {...p} name="monitor" />}
         />
         <StatCard
           label="Remote sittings"
-          value={String(rows.length - campus).padStart(2, '0')}
+          value={schedulesError ? '—' : String(rows.length - campus).padStart(2, '0')}
           caption="Taken online"
           tone="purple"
           icon={(p) => <Icon {...p} name="wifi" />}
         />
         <StatCard
           label="Publishable versions"
-          value={String((versions ?? []).length).padStart(2, '0')}
+          value={versionsError ? '—' : String((versions ?? []).length).padStart(2, '0')}
           caption="Frozen and schedulable"
           tone="ok"
           icon={(p) => <Icon {...p} name="file" />}
@@ -155,7 +166,7 @@ export async function SchedulesScreen({
         <DataTable
           title="Scheduled sittings"
           head={['Examination', 'Opens', 'Closes', 'Zone', 'Late start', 'Assigned', 'Status', '']}
-          empty="Nothing scheduled yet."
+          empty={schedulesError ? 'Could not be loaded.' : 'Nothing scheduled yet.'}
         >
           {rows.map((schedule) => {
             const examVersion = schedule.exam_versions;
@@ -165,7 +176,9 @@ export async function SchedulesScreen({
                 <td>
                   <CellStack
                     primary={exam?.title ?? '—'}
-                    secondary={`v${examVersion?.version}${schedule.name ? ` · ${schedule.name}` : ''}`}
+                    secondary={[examVersion ? `v${examVersion.version}` : '', schedule.name]
+                      .filter(Boolean)
+                      .join(' · ')}
                   />
                 </td>
                 <td>{inZone(schedule.opens_at, schedule.timezone)}</td>
@@ -174,9 +187,9 @@ export async function SchedulesScreen({
                 <td className="muted">
                   {schedule.late_start_limit_sec > 0
                     ? `${Math.round(schedule.late_start_limit_sec / 60)} min`
-                    : 'none'}
+                    : 'No limit'}
                 </td>
-                <td className="muted">{(schedule.assignments ?? []).length} group(s)</td>
+                <td className="muted">{plural((schedule.assignments ?? []).length, 'assignment')}</td>
                 <td>
                   <StatusBadge variant={schedule.status === 'open' ? 'success' : 'neutral'}>
                     {schedule.status}
@@ -188,21 +201,23 @@ export async function SchedulesScreen({
                       href={`${EDITOR_BASE}/schedules/${schedule.id}/results`}
                       icon={(p) => <Icon {...p} name="chart" />}
                     >
-                      Marks &amp; analytics
+                      Results
                     </ActionLink>
                     {/*
                       Moving or calling off a sitting — Pass 2's PATCH, which
                       had no control at all until the integration pass.
                     */}
-                    <ScheduleRowActions
-                      scheduleId={schedule.id}
-                      label={exam?.title ?? 'Sitting'}
-                      opensAt={schedule.opens_at}
-                      closesAt={schedule.closes_at}
-                      timezone={schedule.timezone}
-                      lateStartLimitSec={schedule.late_start_limit_sec}
-                      status={schedule.status}
-                    />
+                    {mayEdit ? (
+                      <ScheduleRowActions
+                        scheduleId={schedule.id}
+                        label={exam?.title ?? 'Sitting'}
+                        opensAt={schedule.opens_at}
+                        closesAt={schedule.closes_at}
+                        timezone={schedule.timezone}
+                        lateStartLimitSec={schedule.late_start_limit_sec}
+                        status={schedule.status}
+                      />
+                    ) : null}
                   </span>
                 </td>
               </tr>
@@ -211,28 +226,32 @@ export async function SchedulesScreen({
         </DataTable>
       </div>
 
-      <div className="spaced">
-        <ScheduleManager
-          versions={(versions ?? []).map((version) => ({
-            id: version.id,
-            label: `${version.exams?.title ?? 'Exam'} — v${version.version}`,
-          }))}
-          schedules={rows.map((schedule) => ({
-            id: schedule.id,
-            label: `${schedule.exam_versions?.exams?.title ?? 'Exam'} · ${inZone(
-              schedule.opens_at,
-              schedule.timezone,
-            )}`,
-          }))}
-          cohorts={cohorts ?? []}
-        />
-      </div>
+      {mayEdit ? (
+        <>
+          <div className="spaced">
+            <ScheduleManager
+              versions={(versions ?? []).map((version) => ({
+                id: version.id,
+                label: `${version.exams?.title ?? 'Exam'} — v${version.version}`,
+              }))}
+              schedules={rows.map((schedule) => ({
+                id: schedule.id,
+                label: `${schedule.exam_versions?.exams?.title ?? 'Exam'} · ${inZone(
+                  schedule.opens_at,
+                  schedule.timezone,
+                )}`,
+              }))}
+              cohorts={cohorts ?? []}
+            />
+          </div>
 
-      <div className="spaced">
-        <InfoNote icon={(p) => <Icon {...p} name="clock" />}>
-          Only published exams can be scheduled.
-        </InfoNote>
-      </div>
+          <div className="spaced">
+            <InfoNote icon={(p) => <Icon {...p} name="clock" />}>
+              Only published exams can be scheduled.
+            </InfoNote>
+          </div>
+        </>
+      ) : null}
     </AppShell>
   );
 }
