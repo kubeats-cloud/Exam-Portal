@@ -36,9 +36,9 @@ export default async function ProfilePage() {
   const supabase = await createClient();
   const exams = await loadCandidateExams(supabase, profile.id, nowMs);
 
-  const { data: org } = profile.org_id
+  const { data: org, error: orgError } = profile.org_id
     ? await supabase.from('orgs').select('name').eq('id', profile.org_id).maybeSingle()
-    : { data: null };
+    : { data: null, error: null };
 
   const roles = [...new Set(profile.roles.map((role) => role.role_key))];
 
@@ -49,6 +49,11 @@ export default async function ProfilePage() {
       profile={profile}
       notifications={notificationsFor(exams)}
     >
+      {orgError || exams.cohortsFailed ? (
+        <p className="alert" role="alert">
+          Some of your details could not be loaded. Reload the page to try again.
+        </p>
+      ) : null}
       <Card title="Student information">
         <div className="row">
           <div
@@ -63,7 +68,7 @@ export default async function ProfilePage() {
             <p>
               {[org?.name, exams.cohorts.map((cohort) => cohort.name).join(' · ')]
                 .filter(Boolean)
-                .join(' · ') || 'No cohort assigned'}
+                .join(' · ') || (exams.cohortsFailed ? '' : 'No cohort assigned')}
             </p>
           </div>
         </div>

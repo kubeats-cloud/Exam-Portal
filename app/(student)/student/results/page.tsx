@@ -2,7 +2,7 @@ import { requireGroup } from '@/lib/auth/guard';
 import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { listMyResults } from '@/lib/services/results';
-import { formatMarks, inZone } from '@/app/_components/result-format';
+import { formatMarks, inZone, plural } from '@/app/_components/result-format';
 import {
   ActionLink,
   Card,
@@ -39,6 +39,20 @@ export default async function MyResultsPage() {
   const results = 'error' in outcome ? [] : outcome.results;
   const error = 'error' in outcome ? outcome.error : null;
 
+  if (error) {
+    return (
+      <AppShell
+        title="My results"
+        profile={profile}
+        breadcrumb={[{ label: 'Dashboard', href: '/student' }]}
+      >
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      </AppShell>
+    );
+  }
+
   const scored = results.filter((result) => result.percent !== null);
   const average = scored.length
     ? Math.round(scored.reduce((sum, result) => sum + (result.percent ?? 0), 0) / scored.length)
@@ -52,12 +66,6 @@ export default async function MyResultsPage() {
       profile={profile}
       breadcrumb={[{ label: 'Dashboard', href: '/student' }]}
     >
-      {error ? (
-        <p className="alert" role="alert">
-          {error}
-        </p>
-      ) : null}
-
       <StatRow>
         <StatCard
           label="Results published"
@@ -69,7 +77,7 @@ export default async function MyResultsPage() {
         <StatCard
           label="Average score"
           value={average === null ? '—' : `${average}%`}
-          caption={scored.length ? `Across ${scored.length} scored papers` : 'No scored papers yet'}
+          caption={scored.length ? `Across ${plural(scored.length, 'scored paper')}` : 'No scored papers yet'}
           tone="ok"
           icon={ChartIcon}
         />

@@ -2,7 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
+import { buildFixtureOverHttp } from './build-fixture';
 import {
+  PASSWORD,
   fixtures,
   openExam,
   signInAsExaminer,
@@ -252,7 +254,23 @@ test.describe('pilot exam · grading, release and results delivery', () => {
   test('the worker releases a cohort on its own when the window closes', async ({ page }) => {
     // Most of this test is spent waiting for a real window to close.
     test.setTimeout(240_000);
-    const { autorelease } = fixtures();
+    /**
+     * Built HERE, not in global setup. Its window closes 100 seconds after it is
+     * made, and by the time this spec's turn came the suite had used them up: the
+     * candidate was opening an exam that had already closed.
+     */
+    const domain = process.env.SEED_EMAIL_DOMAIN ?? 'demo.exam-portal.test';
+    const autorelease = await buildFixtureOverHttp({
+      baseUrl: `http://127.0.0.1:${process.env.E2E_PORT ?? 3100}`,
+      domain,
+      password: PASSWORD,
+      studentEmail: STUDENT_EMAIL,
+      label: 'autorelease',
+      durationSec: 90,
+      graceSec: 5,
+      questionCount: 3,
+      closesInMs: 100_000,
+    });
 
     await signInAsStudent(page);
     const attemptId = await sitAndSubmit(page, autorelease.scheduleId);
@@ -280,5 +298,8 @@ test.describe('pilot exam · grading, release and results delivery', () => {
 
     await page.goto('/student/results');
     await expect(page.getByTestId(`result-${attemptId}`)).toBeVisible({ timeout: 30_000 });
+
+    // Global teardown does not know about this one.
+    await service().from('schedules').delete().eq('id', autorelease.scheduleId);
   });
 });

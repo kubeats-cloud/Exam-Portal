@@ -75,7 +75,7 @@ export function ImageField({
       if (asset.deduplicated && asset.altText !== altText.trim()) {
         setNote(
           `This image is already in your organisation, described as “${asset.altText}”. ` +
-            'That description was kept. Edit it in the image library if it needs changing.',
+            'That description was kept.',
         );
       }
 
@@ -99,11 +99,19 @@ export function ImageField({
           <img src={`/api/v1/media/${value.assetId}/file`} alt={value.alt} />
           <figcaption className="muted">{value.alt}</figcaption>
         </figure>
+        {note ? (
+          <p className="muted" role="status">
+            {note}
+          </p>
+        ) : null}
         <button
           className="btn outline btn-small"
           type="button"
           data-testid={`${inputId}-remove`}
-          onClick={() => onChange(null)}
+          onClick={() => {
+            setNote(null);
+            onChange(null);
+          }}
         >
           Remove this image
         </button>

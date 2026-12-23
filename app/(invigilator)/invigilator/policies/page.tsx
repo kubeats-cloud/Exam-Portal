@@ -12,7 +12,9 @@ import {
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
 import { SittingPicker } from '../sitting-picker';
-import { boardFor, listSittings, resolveSitting } from '../_data';
+import { plural } from '@/app/_components/result-format';
+import { everyInterval } from '../board-format';
+import { boardFor, integrityFor, listSittings, resolveSitting } from '../_data';
 
 export const metadata = { title: 'Proctoring policies' };
 export const dynamic = 'force-dynamic';
@@ -50,12 +52,21 @@ export default async function PoliciesPage({
   const nowMs = Date.now();
   const supabase = await createClient();
 
-  const sittings = await listSittings(supabase, nowMs);
+  const { sittings, error: sittingsError } = await listSittings(supabase, nowMs);
   const sitting = resolveSitting(sittings, requested);
-  const board = sitting ? await boardFor(supabase, sitting.id) : null;
+  const { board, error: boardError } = sitting
+    ? await boardFor(supabase, sitting.id)
+    : { board: null, error: null };
+  const integrity = board ? await integrityFor(supabase, board.scheduleId) : null;
+  const loadError =
+    sittingsError ??
+    boardError ??
+    (board && !integrity ? 'The rules could not be loaded. Reload the page to try again.' : null);
 
   const tier = board?.integrityTier ?? 'T0';
   const maxWarnings = board?.maxWarnings ?? 0;
+  const suspends = integrity?.onExceed === 'suspend_and_submit';
+  const fullscreen = integrity?.fullscreenRequired ?? false;
   const proctoring = board?.proctoring;
 
   return (
@@ -66,7 +77,11 @@ export default async function PoliciesPage({
       breadcrumb={[{ label: 'Live overview', href: '/invigilator' }]}
       actions={<SittingPicker sittings={sittings} current={sitting?.id ?? null} />}
     >
-      {!sitting || !board ? (
+      {loadError ? (
+        <p className="alert" role="alert">
+          {loadError}
+        </p>
+      ) : !sitting || !board ? (
         <Card title="Nothing to show">
           <p>No sitting is open or recently closed.</p>
         </Card>
@@ -83,7 +98,7 @@ export default async function PoliciesPage({
                 <p className="small">Applied automatically by the exam server.</p>
               </div>
               <StatusBadge variant={tier === 'T1' ? 'warning' : 'neutral'}>
-                {tier === 'T1' ? 'Auto-suspend & submit' : 'Not enforced'}
+                {tier !== 'T1' ? 'Not enforced' : suspends ? 'Auto-suspend & submit' : 'Warning only'}
               </StatusBadge>
             </CheckRow>
 
@@ -104,8 +119,8 @@ export default async function PoliciesPage({
                 <b>Full-screen exit</b>
                 <p className="small">Recorded where the browser supports full screen at all.</p>
               </div>
-              <StatusBadge variant={tier === 'T1' ? 'success' : 'neutral'}>
-                {tier === 'T1' ? 'Counted' : 'Off'}
+              <StatusBadge variant={fullscreen ? 'success' : 'neutral'}>
+                {fullscreen ? 'Counted' : 'Not required'}
               </StatusBadge>
             </CheckRow>
 
@@ -134,7 +149,7 @@ export default async function PoliciesPage({
                 <b>Periodic stills</b>
                 <p className="small">
                   {proctoring?.liveSnapshots && proctoring.snapshotIntervalSec
-                    ? `One photograph about every ${Math.round(proctoring.snapshotIntervalSec / 60)} minutes.`
+                    ? `One photograph about ${everyInterval(proctoring.snapshotIntervalSec)}.`
                     : 'No still photographs are taken during this paper.'}
                 </p>
               </div>
@@ -148,7 +163,11 @@ export default async function PoliciesPage({
             <Stack>
               <InfoNote tone={tier === 'T1' ? 'warn' : 'neutral'}>
                 {tier === 'T1'
-                  ? `${maxWarnings} warnings are allowed. The next one ends the exam and sends it for review.`
+                  ? `${plural(maxWarnings, 'warning')} ${maxWarnings === 1 ? 'is' : 'are'} allowed. ${
+                      suspends
+                        ? 'The next one ends the exam and sends it for review.'
+                        : 'Going over the limit does not end the exam.'
+                    }`
                   : 'Leaving the exam is recorded, but does not count as a warning.'}
               </InfoNote>
 

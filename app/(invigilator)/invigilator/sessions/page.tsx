@@ -10,8 +10,8 @@ import {
   StatusBadge,
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
-import { formatRemaining } from '@/lib/engine';
 import { SittingPicker } from '../sitting-picker';
+import { timeLeft } from '../board-format';
 import { boardFor, listSittings, presenceLabel, resolveSitting, sessionStateOf } from '../_data';
 
 export const metadata = { title: 'Candidate sessions' };
@@ -45,9 +45,12 @@ export default async function SessionsPage({
   const nowMs = Date.now();
   const supabase = await createClient();
 
-  const sittings = await listSittings(supabase, nowMs);
+  const { sittings, error: sittingsError } = await listSittings(supabase, nowMs);
   const sitting = resolveSitting(sittings, requested);
-  const board = sitting ? await boardFor(supabase, sitting.id) : null;
+  const { board, error: boardError } = sitting
+    ? await boardFor(supabase, sitting.id)
+    : { board: null, error: null };
+  const loadError = sittingsError ?? boardError;
   const rows = board?.rows ?? [];
 
   return (
@@ -57,7 +60,14 @@ export default async function SessionsPage({
       profile={profile}
       breadcrumb={[{ label: 'Live overview', href: '/invigilator' }]}
     >
-      {sitting ? (
+      {loadError ? (
+        <>
+          <p className="alert" role="alert">
+            {loadError}
+          </p>
+          <SittingPicker sittings={sittings} current={sitting?.id ?? null} />
+        </>
+      ) : sitting ? (
         <DataTable
           title={`Session directory · ${sitting.examTitle}`}
           aside={<SittingPicker sittings={sittings} current={sitting.id} />}
@@ -95,7 +105,7 @@ export default async function SessionsPage({
                   {row.remainingSec === null ? (
                     <span className="muted">—</span>
                   ) : (
-                    formatRemaining(row.remainingSec)
+                    timeLeft(row.remainingSec)
                   )}
                 </td>
                 <td>

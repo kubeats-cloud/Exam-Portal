@@ -8,6 +8,8 @@ import { Icon } from '@/app/_components/icons';
 export const metadata = { title: 'Audit logs' };
 export const dynamic = 'force-dynamic';
 
+const LATEST = 200;
+
 /**
  * Audit logs — the prototype's `audit()`.
  *
@@ -22,7 +24,7 @@ export const dynamic = 'force-dynamic';
 export default async function AuditPage() {
   const profile = await requireGroup('admin');
   const supabase = await createClient();
-  const result = await listAuditEvents(supabase, { limit: 200 });
+  const result = await listAuditEvents(supabase, { limit: LATEST });
 
   const rows = 'rows' in result ? result.rows : [];
 
@@ -49,7 +51,7 @@ export default async function AuditPage() {
         </p>
       ) : (
         <DataTable
-          title={`Event log · ${rows.length} events`}
+          title={rows.length === LATEST ? `Event log · latest ${LATEST} events` : 'Event log'}
           search="Search action, entity or actor"
           head={['Timestamp (UTC)', 'Action', 'Entity', 'Entity id', 'Actor']}
           empty="Nothing has been recorded yet."

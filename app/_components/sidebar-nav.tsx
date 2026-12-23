@@ -10,8 +10,9 @@ import { Icon } from './icons';
  * The console sidebar — the prototype's `.sidebar`.
  *
  * WORKSPACE label, the workspace `<select>`, the "<Role> workspace" rail label,
- * the links, and a foot carrying the sign-in preview and the product note. The
- * reference's own markup and its own order.
+ * the links, and a foot carrying the product note. The reference's own markup and
+ * its own order, less its "Sign in screen" link: `/login` sends anybody signed in
+ * straight back here, so it could never do anything. Sign out is in the header.
  *
  * A client component because "which page am I on" needs `usePathname()` and the
  * workspace switcher navigates. The sections themselves are computed on the
@@ -79,10 +80,6 @@ export function SidebarNav({ sections }: { sections: NavSection[] }) {
       ) : null}
 
       <div className="side-bottom">
-        <Link className="nav" href="/login">
-          <Icon name="logout" />
-          <span>Sign in screen</span>
-        </Link>
         <span className="sidebar-note">
           {BRAND_TEXT.product} · {BRAND_TEXT.institution}
         </span>

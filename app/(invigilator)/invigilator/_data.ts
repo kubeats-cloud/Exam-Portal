@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/db/database.types';
 import type { LiveBoardView } from '@/lib/contracts';
+import { resolveIntegrity, type ResolvedIntegrity } from '@/lib/engine';
 import { loadLiveBoard } from '@/lib/services/invigilation';
 
 /**
@@ -75,10 +76,10 @@ export function timeIn(iso: string, timezone: string): string {
 export async function listSittings(
   supabase: SupabaseClient<Database>,
   nowMs: number,
-): Promise<Sitting[]> {
+): Promise<{ sittings: Sitting[]; error: string | null }> {
   const nowIso = new Date(nowMs).toISOString();
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('schedules')
     .select(
       `id, name, opens_at, closes_at, timezone, status,
@@ -91,7 +92,14 @@ export async function listSittings(
     .order('opens_at')
     .limit(50);
 
-  return (data ?? []).map((schedule) => ({
+  if (error) {
+    return {
+      sittings: [],
+      error: 'The sittings could not be loaded. Reload the page to try again.',
+    };
+  }
+
+  const sittings = data.map((schedule): Sitting => ({
     id: schedule.id,
     name: schedule.name || 'Untitled sitting',
     examTitle: schedule.exam_versions?.exams?.title ?? 'Exam',
@@ -107,6 +115,8 @@ export async function listSittings(
     opensLabel: formatIn(schedule.opens_at, schedule.timezone),
     closesLabel: formatIn(schedule.closes_at, schedule.timezone),
   }));
+
+  return { sittings, error: null };
 }
 
 /**
@@ -121,13 +131,28 @@ export function resolveSitting(sittings: Sitting[], requested: string | undefine
   return asked ?? sittings.find((sitting) => sitting.state === 'open') ?? sittings[0] ?? null;
 }
 
-/** The live board for a sitting, or null when it cannot be read. */
+/** The live board for a sitting. A failed read is an error, never an empty hall. */
 export async function boardFor(
   supabase: SupabaseClient<Database>,
   scheduleId: string,
-): Promise<LiveBoardView | null> {
+): Promise<{ board: LiveBoardView | null; error: string | null }> {
   const outcome = await loadLiveBoard(supabase, scheduleId);
-  return 'error' in outcome ? null : outcome.board;
+  return 'error' in outcome
+    ? { board: null, error: 'This sitting could not be loaded. Reload the page to try again.' }
+    : { board: outcome.board, error: null };
+}
+
+/** What the exam does about warnings, which the board view does not carry. Null if unread. */
+export async function integrityFor(
+  supabase: SupabaseClient<Database>,
+  scheduleId: string,
+): Promise<ResolvedIntegrity | null> {
+  const { data, error } = await supabase.rpc('schedule_delivery_policy', {
+    p_schedule_id: scheduleId,
+  });
+  if (error) return null;
+  const policy = (data ?? {}) as { integrityTier?: unknown; integrity?: unknown };
+  return resolveIntegrity(policy.integrityTier, policy.integrity);
 }
 
 /**

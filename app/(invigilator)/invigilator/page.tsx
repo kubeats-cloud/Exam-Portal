@@ -14,6 +14,7 @@ import {
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
 import { SittingPicker } from './sitting-picker';
+import { eventLabel, submittedCount } from './board-format';
 import {
   boardFor,
   listSittings,
@@ -54,9 +55,12 @@ export default async function InvigilatorPage({
   const nowMs = Date.now();
   const supabase = await createClient();
 
-  const sittings = await listSittings(supabase, nowMs);
+  const { sittings, error: sittingsError } = await listSittings(supabase, nowMs);
   const sitting = resolveSitting(sittings, requested);
-  const board = sitting ? await boardFor(supabase, sitting.id) : null;
+  const { board, error: boardError } = sitting
+    ? await boardFor(supabase, sitting.id)
+    : { board: null, error: null };
+  const loadError = sittingsError ?? boardError;
 
   const rows = board?.rows ?? [];
   const counts = board?.counts;
@@ -99,7 +103,14 @@ export default async function InvigilatorPage({
         </>
       }
     >
-      {sittings.length === 0 ? (
+      {loadError ? (
+        <>
+          <p className="alert" role="alert">
+            {loadError}
+          </p>
+          <SittingPicker sittings={sittings} current={sitting?.id ?? null} />
+        </>
+      ) : sittings.length === 0 ? (
         <Card title="Nothing to watch">
           <p>No exam is open or recently closed. Scheduled exams appear here.</p>
         </Card>
@@ -129,7 +140,7 @@ export default async function InvigilatorPage({
             />
             <StatCard
               label="Submitted"
-              value={String(counts?.submitted ?? 0).padStart(2, '0')}
+              value={String(submittedCount(rows)).padStart(2, '0')}
               caption="Finalised attempts"
               tone="ok"
               icon={(p) => <Icon {...p} name="check" />}
@@ -199,7 +210,7 @@ export default async function InvigilatorPage({
                       key={row.attemptId}
                       tone={state.variant === 'danger' ? 'danger' : 'warn'}
                       title={row.fullName || row.email}
-                      detail={row.lastEventType?.replace(/_/gu, ' ') ?? 'Integrity event'}
+                      detail={row.lastEventType ? eventLabel(row.lastEventType) : 'Integrity event'}
                       time={
                         row.lastEventAt && sitting
                           ? timeIn(row.lastEventAt, sitting.timezone)

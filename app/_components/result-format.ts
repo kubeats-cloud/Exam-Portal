@@ -14,6 +14,11 @@ export function formatMarks(value: number): string {
   return String(Math.round(value * 1000) / 1000);
 }
 
+/** "1 question", "2 questions". */
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
 /** Renders a UTC instant in the exam's own zone, which is why one is stored. */
 export function inZone(iso: string | null, timeZone: string): string {
   if (!iso) return '—';

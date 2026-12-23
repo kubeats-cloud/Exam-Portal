@@ -258,7 +258,7 @@ function Preview({ preview }: { preview: CandidateDryRunResult }) {
     <div data-testid="bulk-preview-result" style={{ marginTop: '1rem' }}>
       <p>
         <code>{preview.fileName}</code> · sheet <code>{preview.sheetName || '—'}</code> ·{' '}
-        <strong>{preview.totalRows}</strong> rows ·{' '}
+        <strong>{preview.totalRows}</strong> {preview.totalRows === 1 ? 'row' : 'rows'} ·{' '}
         <span style={{ color: 'var(--ok)' }} data-testid="bulk-will-create">
           {preview.willCreate} will be created
         </span>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import type { ArtifactView, CaptureTokenView, ResponseValue } from '@/lib/contracts';
 import { CameraCapture } from './camera-capture';
 import { QrCode } from './qr-code';
@@ -56,16 +56,17 @@ export function EssayAnswer({
 }) {
   const text = value && 'text' in value && typeof value.text === 'string' ? value.text : '';
   const words = countWords(text);
+  const inputId = useId();
 
   const overLimit = wordLimit !== undefined && words > wordLimit;
   const underMinimum = minWords !== undefined && words > 0 && words < minWords;
 
   return (
     <div className="essay-answer">
-      <label className="field" htmlFor="essay-answer">
+      <label className="field" htmlFor={inputId}>
         <span>Your answer</span>
         <textarea
-          id="essay-answer"
+          id={inputId}
           rows={rows ?? 12}
           value={text}
           disabled={disabled}
@@ -495,6 +496,7 @@ export function ArtifactAnswer({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const inputId = useId();
   const full = artifacts.length >= maxFiles;
 
   const upload = useCallback(
@@ -608,10 +610,10 @@ export function ArtifactAnswer({
 
           {tab === 'file' ? (
             <div className="capture-panel">
-              <label className="field" htmlFor="artifact-file">
+              <label className="field" htmlFor={inputId}>
                 <span>{kind === 'photo_upload' ? 'Choose a photo' : 'Choose a file'}</span>
                 <input
-                  id="artifact-file"
+                  id={inputId}
                   type="file"
                   accept={
                     kind === 'photo_upload'

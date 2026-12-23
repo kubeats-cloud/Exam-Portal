@@ -1,6 +1,13 @@
-import type { AttemptReviewItem, MediaRef } from '@/lib/contracts';
+import {
+  isManualType,
+  type AttemptReviewItem,
+  type MediaRef,
+  type QuestionType,
+} from '@/lib/contracts';
 import { blankIsCorrect, splitStemByBlanks } from '@/lib/engine';
-import { formatMarks } from '@/app/_components/result-format';
+import { LANGUAGE_LABELS } from '@/lib/services/coding/languages';
+import { writtenAnswer } from './written-answer';
+import { formatMarks, plural } from '@/app/_components/result-format';
 
 /**
  * The answer review — the candidate's own paper with the correct answers beside
@@ -55,7 +62,16 @@ function numericOf(value: unknown): string | null {
 }
 
 function Verdict({ item }: { item: AttemptReviewItem }) {
-  if (!item.answered) {
+  /* A person's mark carries no answered or correct flag, so ask the answer. */
+  const byHand = isManualType(item.type as QuestionType);
+  const answered = byHand ? writtenAnswer(item.response) !== null : item.answered;
+
+  if (answered && byHand) {
+    return (
+      <span className="badge gray">{item.score === null ? 'Answered' : 'Marked by hand'}</span>
+    );
+  }
+  if (!answered) {
     return (
       <span className="badge gray" style={{ color: 'var(--muted)' }}>
         Not answered
@@ -140,32 +156,44 @@ function MatchingReview({ item }: { item: AttemptReviewItem }) {
   for (const pair of expected ?? []) key.set(pair.promptId, pair.targetId);
 
   return (
-    <table className="table" style={{ marginTop: '0.5rem' }}>
-      <thead>
-        <tr>
-          <th scope="col">Prompt</th>
-          <th scope="col">Your answer</th>
-          <th scope="col">Correct answer</th>
-        </tr>
-      </thead>
-      <tbody>
-        {prompts.map((prompt) => {
-          const mine = chosen.get(prompt.id);
-          const right = key.get(prompt.id);
-          const isRight = mine !== undefined && mine === right;
+    <div className="table-wrap" style={{ marginTop: '0.5rem' }}>
+      <table className="table">
+        <thead>
+          <tr>
+            <th scope="col">Prompt</th>
+            <th scope="col">Your answer</th>
+            <th scope="col">Correct answer</th>
+          </tr>
+        </thead>
+        <tbody>
+          {prompts.map((prompt) => {
+            const mine = chosen.get(prompt.id);
+            const right = key.get(prompt.id);
+            const isRight = mine !== undefined && mine === right;
 
-          return (
-            <tr key={prompt.id} data-correct={isRight ? 'true' : 'false'}>
-              <th scope="row">{prompt.text}</th>
-              <td style={{ color: mine === undefined ? 'var(--muted)' : isRight ? 'var(--ok)' : 'var(--danger)' }}>
-                {label(mine) ?? '—'}
-              </td>
-              <td data-testid={`correct-pair-${prompt.id}`}>{label(right) ?? '—'}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+            return (
+              <tr key={prompt.id} data-correct={isRight ? 'true' : 'false'}>
+                <th scope="row" className="cell-text">
+                  {prompt.text}
+                </th>
+                <td
+                  className="cell-text"
+                  style={{
+                    color:
+                      mine === undefined ? 'var(--muted)' : isRight ? 'var(--ok)' : 'var(--danger)',
+                  }}
+                >
+                  {label(mine) ?? '—'}
+                </td>
+                <td className="cell-text" data-testid={`correct-pair-${prompt.id}`}>
+                  {label(right) ?? '—'}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -187,35 +215,40 @@ function OrderingReview({ item }: { item: AttemptReviewItem }) {
   const right = (item.correctAnswer as { order?: string[] } | null)?.order ?? [];
 
   return (
-    <table className="table" style={{ marginTop: '0.5rem' }}>
-      <thead>
-        <tr>
-          <th scope="col">#</th>
-          <th scope="col">Your order</th>
-          <th scope="col">Correct order</th>
-        </tr>
-      </thead>
-      <tbody>
-        {right.map((id, index) => (
-          <tr key={id}>
-            <th scope="row">{index + 1}</th>
-            <td
-              style={{
-                color:
-                  mine[index] === undefined
-                    ? 'var(--muted)'
-                    : mine[index] === id
-                      ? 'var(--ok)'
-                      : undefined,
-              }}
-            >
-              {mine[index] === undefined ? '—' : text(mine[index] as string)}
-            </td>
-            <td data-testid={`correct-order-${index + 1}`}>{text(id)}</td>
+    <div className="table-wrap" style={{ marginTop: '0.5rem' }}>
+      <table className="table">
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Your order</th>
+            <th scope="col">Correct order</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {right.map((id, index) => (
+            <tr key={id}>
+              <th scope="row">{index + 1}</th>
+              <td
+                className="cell-text"
+                style={{
+                  color:
+                    mine[index] === undefined
+                      ? 'var(--muted)'
+                      : mine[index] === id
+                        ? 'var(--ok)'
+                        : undefined,
+                }}
+              >
+                {mine[index] === undefined ? '—' : text(mine[index] as string)}
+              </td>
+              <td className="cell-text" data-testid={`correct-order-${index + 1}`}>
+                {text(id)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -224,18 +257,48 @@ function NumericReview({ item }: { item: AttemptReviewItem }) {
   const expected = numericOf(item.correctAnswer);
 
   return (
-    <table className="table" style={{ marginTop: '0.5rem' }}>
-      <tbody>
-        <tr>
-          <th>Your answer</th>
-          <td>{given ?? <span className="muted">—</span>}</td>
-        </tr>
-        <tr>
-          <th>Correct answer</th>
-          <td data-testid="correct-answer">{expected ?? <span className="muted">—</span>}</td>
-        </tr>
-      </tbody>
-    </table>
+    <div className="table-wrap" style={{ marginTop: '0.5rem' }}>
+      <table className="table">
+        <tbody>
+          <tr>
+            <th>Your answer</th>
+            <td>{given ?? <span className="muted">—</span>}</td>
+          </tr>
+          <tr>
+            <th>Correct answer</th>
+            <td data-testid="correct-answer">{expected ?? <span className="muted">—</span>}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Essay, upload and coding answers: what the candidate handed in, with no key beside it. */
+function WrittenReview({ item }: { item: AttemptReviewItem }) {
+  const answer = writtenAnswer(item.response);
+  if (answer === null) return null;
+
+  if (answer.kind === 'files') {
+    return <p className="muted">You handed in {plural(answer.count, 'file')}.</p>;
+  }
+
+  const language =
+    answer.kind === 'code'
+      ? ((LANGUAGE_LABELS as Record<string, string>)[answer.language] ?? answer.language)
+      : '';
+
+  return (
+    <>
+      <p className="muted">Your answer{language ? ` (${language})` : ''}</p>
+      {answer.kind === 'code' ? (
+        <pre style={{ overflowX: 'auto' }}>
+          <code>{answer.source}</code>
+        </pre>
+      ) : (
+        <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{answer.text}</p>
+      )}
+    </>
   );
 }
 
@@ -324,6 +387,8 @@ export function AnswerReview({
             <MatchingReview item={item} />
           ) : item.type === 'ordering' ? (
             <OrderingReview item={item} />
+          ) : item.type === 'coding' || isManualType(item.type as QuestionType) ? (
+            <WrittenReview item={item} />
           ) : (
             <ChoiceReview item={item} />
           )}
@@ -402,46 +467,50 @@ function FillInBlankReview({ item }: { item: AttemptReviewItem }) {
         })}
       </p>
 
-      <table className="table" style={{ marginTop: '0.5rem' }}>
-        <thead>
-          <tr>
-            <th scope="col">Gap</th>
-            <th scope="col">Your answer</th>
-            <th scope="col">Accepted</th>
-          </tr>
-        </thead>
-        <tbody>
-          {blanks.map((blank, index) => {
-            const answer = keyed.get(blank.id);
-            const accepted = answer?.accepted ?? [];
-            return (
-              <tr key={blank.id}>
-                <th scope="row">{blank.label ?? `Gap ${index + 1}`}</th>
-                <td>
-                  {(typed[blank.id] ?? '').trim() === '' ? (
-                    <span className="muted">not answered</span>
-                  ) : (
-                    typed[blank.id]
-                  )}
-                </td>
-                <td data-testid={index === 0 ? 'correct-answer' : undefined}>
-                  {accepted.length === 0 ? (
-                    <span className="muted">—</span>
-                  ) : (
-                    accepted.join(', ')
-                  )}
-                  {answer?.pattern === undefined ? null : (
-                    <>
-                      {accepted.length > 0 ? ' · ' : ''}
-                      <span className="muted">anything matching /{answer.pattern}/</span>
-                    </>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="table-wrap" style={{ marginTop: '0.5rem' }}>
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col">Gap</th>
+              <th scope="col">Your answer</th>
+              <th scope="col">Accepted</th>
+            </tr>
+          </thead>
+          <tbody>
+            {blanks.map((blank, index) => {
+              const answer = keyed.get(blank.id);
+              const accepted = answer?.accepted ?? [];
+              return (
+                <tr key={blank.id}>
+                  <th scope="row" className="cell-text">
+                    {blank.label ?? `Gap ${index + 1}`}
+                  </th>
+                  <td className="cell-text">
+                    {(typed[blank.id] ?? '').trim() === '' ? (
+                      <span className="muted">not answered</span>
+                    ) : (
+                      typed[blank.id]
+                    )}
+                  </td>
+                  <td className="cell-text" data-testid={index === 0 ? 'correct-answer' : undefined}>
+                    {accepted.length === 0 ? (
+                      <span className="muted">—</span>
+                    ) : (
+                      accepted.join(', ')
+                    )}
+                    {answer?.pattern === undefined ? null : (
+                      <>
+                        {accepted.length > 0 ? ' · ' : ''}
+                        <span className="muted">anything matching /{answer.pattern}/</span>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

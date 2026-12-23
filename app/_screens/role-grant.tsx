@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/app/_components/icons';
 import { Modal } from '@/app/_components/overlay';
+import { readFailure } from './exam-save';
 
 /**
  * Grant or revoke one person's role — the explicit administrator path (Pass 11).
@@ -65,6 +66,15 @@ export function RoleGrantButton({
   const choices: string[] = revoke ? held.filter((role) => role !== 'super_admin') : [...ROLES];
   const chosen = choices.includes(roleKey) ? roleKey : (choices[0] ?? '');
 
+  function openDialog() {
+    setRoleKey(ROLES[1]);
+    setRevoke(false);
+    setReason('');
+    setError(null);
+    setMessage(null);
+    setOpen(true);
+  }
+
   async function submit() {
     setBusy(true);
     setError(null);
@@ -84,11 +94,7 @@ export function RoleGrantButton({
       const payload: unknown = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        setError(
-          typeof payload === 'object' && payload !== null && 'error' in payload
-            ? String((payload as { error: unknown }).error)
-            : 'That change could not be made',
-        );
+        setError(readFailure(payload, response.status));
         return;
       }
 
@@ -112,7 +118,7 @@ export function RoleGrantButton({
         className="btn outline btn-small"
         type="button"
         data-testid={`roles-${userId}`}
-        onClick={() => setOpen(true)}
+        onClick={openDialog}
       >
         <Icon name="shield" size={14} /> Roles
       </button>

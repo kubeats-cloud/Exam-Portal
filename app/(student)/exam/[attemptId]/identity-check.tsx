@@ -107,7 +107,7 @@ export function IdentityCheck({
           </div>
         </div>
 
-        <PreExamSteps current="identity" identityStep />
+        <PreExamSteps current="identity" identityStep checksPassed declared />
 
         <section className="panel">
           <h2>You have declined the camera check</h2>
@@ -137,7 +137,7 @@ export function IdentityCheck({
           </div>
         </div>
 
-        <PreExamSteps current="identity" identityStep />
+        <PreExamSteps current="identity" identityStep checksPassed declared />
 
         <section className="panel">
           <h2>Before you begin: identity check</h2>
@@ -260,7 +260,14 @@ export function IdentityCheck({
         </div>
       </div>
 
-      <PreExamSteps current="identity" identityStep />
+      <PreExamSteps
+        current="identity"
+        identityStep
+        checksPassed
+        declared
+        idCaptured={!proctoring.requireIdCard || proctoring.idCardCaptured}
+        faceCaptured={!proctoring.requireFace || proctoring.faceCaptured}
+      />
 
       {proctoring.verdict === 'rejected' ? (
         <p className="alert" role="alert" data-testid="identity-rejected">
@@ -356,7 +363,7 @@ export function IdentityCheck({
       <section className="panel">
         <h2>{done ? 'Ready' : 'Not finished yet'}</h2>
         {done ? (
-          <p>Both photographs have been received. You can start now.</p>
+          <p>Everything needed has been received. You can start now.</p>
         ) : (
           <p className="muted" data-testid="identity-outstanding">
             {proctoring.gate.message ??

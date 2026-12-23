@@ -31,6 +31,8 @@ export async function GET(): Promise<Response> {
   const supabase = await createClient();
   const exams = await loadCandidateExams(supabase, profile.id, nowMs);
 
+  if (exams.error) return new Response(exams.error, { status: 503 });
+
   const header = ['Examination', 'Code', 'Sitting', 'Date', 'Time', 'Timezone', 'Duration (min)', 'Mode'];
   const lines = [
     header.map(csvCell).join(','),

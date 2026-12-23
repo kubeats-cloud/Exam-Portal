@@ -152,9 +152,9 @@ export function CodeAnswer({
     onAnswer({ language, source: next } as ResponseValue);
   };
 
-  /** Tab indents, rather than leaving the field. */
+  /** Tab indents, rather than leaving the field. Shift+Tab leaves it. */
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== 'Tab' || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key !== 'Tab' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
 
     const target = event.currentTarget;
@@ -268,7 +268,8 @@ export function CodeAnswer({
         are part of the question: a candidate reads the worked example before
         writing anything.
       */}
-      <table className="code-tests" data-testid="code-tests">
+      <div className="table-wrap">
+      <table className="table code-tests" data-testid="code-tests">
         <caption>
           Example tests
           {run ? (
@@ -329,6 +330,7 @@ export function CodeAnswer({
           })}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

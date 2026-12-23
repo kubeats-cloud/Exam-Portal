@@ -294,6 +294,9 @@ export function CohortRowActions({ cohort }: { cohort: CohortSummary }) {
  * Members
  * ------------------------------------------------------------------------ */
 
+/** Rows in the member picker. */
+const PICKER_ROWS = 100;
+
 /**
  * Add and remove members.
  *
@@ -323,7 +326,7 @@ export function CohortMembersButton({
 
   const alreadyIn = useMemo(() => new Set(members.map((row) => row.userId)), [members]);
 
-  const candidates = useMemo(() => {
+  const matches = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return directory
       .filter((entry) => !alreadyIn.has(entry.id))
@@ -332,9 +335,9 @@ export function CohortMembersButton({
           needle === '' ||
           entry.fullName.toLowerCase().includes(needle) ||
           entry.id.startsWith(needle),
-      )
-      .slice(0, 100);
+      );
   }, [directory, alreadyIn, query]);
+  const candidates = matches.slice(0, PICKER_ROWS);
 
   async function add() {
     if (picked.length === 0) return;
@@ -520,6 +523,10 @@ export function CohortMembersButton({
                 onChange={(event) => setQuery(event.target.value)}
               />
             </div>
+
+            {matches.length > PICKER_ROWS ? (
+              <p className="small">Only the first {PICKER_ROWS} are shown. Search to find others.</p>
+            ) : null}
 
             {candidates.length === 0 ? (
               <div className="empty">

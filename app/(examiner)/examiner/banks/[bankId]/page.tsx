@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import { requireGroup } from '@/lib/auth/guard';
 import { AppShell } from '@/app/_components/app-shell';
 import { LearnMore } from '@/app/_components/kit';
+import { plural } from '@/app/_components/result-format';
+import { canAuthor } from '@/app/_components/console-nav';
 import { createClient } from '@/lib/db/server';
 import { QUESTION_TYPE_LABELS, Uuid } from '@/lib/contracts';
 import { RevealAnswerKey } from './reveal-answer-key';
@@ -22,19 +24,32 @@ export default async function BankPage({
 
   const supabase = await createClient();
 
-  const { data: bank } = await supabase
+  const { data: bank, error: bankError } = await supabase
     .from('question_banks')
     .select('id, name, description, status, owner_id')
     .eq('id', bankId)
     .maybeSingle();
 
+  if (bankError) {
+    return (
+      <AppShell title="Question bank" profile={profile}>
+        <p className="alert" role="alert">
+          This bank could not be loaded. Reload the page to try again.
+        </p>
+      </AppShell>
+    );
+  }
   // RLS hides a bank this user cannot reach, so "no row" is the same as 404.
   if (!bank) notFound();
 
   // Columns are listed explicitly and answer_key_jsonb is absent. Even `*` would
   // be refused: `authenticated` has no SELECT grant on that column (0002 §5).
   // The count is the database's: the rows stop at PostgREST's 1,000-row cap.
-  const { data: questions, count } = await supabase
+  const {
+    data: questions,
+    count,
+    error: questionsError,
+  } = await supabase
     .from('questions')
     .select(
       `id, status, tags, difficulty, external_ref, current_version_id,
@@ -45,6 +60,8 @@ export default async function BankPage({
     )
     .eq('bank_id', bankId)
     .order('created_at');
+
+  const mayEdit = canAuthor(profile);
 
   return (
     <AppShell
@@ -58,15 +75,22 @@ export default async function BankPage({
       pageLabel="Browse questions"
       actions={
         <>
-          <a className="btn outline" href={`/api/v1/banks/${bankId}/qti-export`}>
-            Export (QTI)
-          </a>
-          <Link className="btn outline" href="/examiner/import">
-            Import questions
-          </Link>
-          <Link className="btn primary" href={`/examiner/banks/${bankId}/new`}>
-            Add question
-          </Link>
+          {/* An empty bank has nothing to export and the route refuses it. */}
+          {count ? (
+            <a className="btn outline" href={`/api/v1/banks/${bankId}/qti-export`}>
+              Export (QTI)
+            </a>
+          ) : null}
+          {mayEdit ? (
+            <>
+              <Link className="btn outline" href="/examiner/import">
+                Import questions
+              </Link>
+              <Link className="btn primary" href={`/examiner/banks/${bankId}/new`}>
+                Add question
+              </Link>
+            </>
+          ) : null}
         </>
       }
     >
@@ -76,7 +100,7 @@ export default async function BankPage({
         reads every answer key through get_answer_key(), which audits each one.
       */}
       <p className="muted">
-        {count ?? '—'} questions ·{' '}
+        {count === null ? '— questions' : plural(count, 'question')} ·{' '}
         {bank.owner_id === profile.id ? 'owned by you' : 'owned by a colleague'}. Exported files
         contain the answers, so keep them safe.
       </p>
@@ -92,7 +116,11 @@ export default async function BankPage({
         {questions && count !== null && count > questions.length ? (
           <p className="small">Only the first {questions.length} are listed here.</p>
         ) : null}
-        {questions && questions.length > 0 ? (
+        {questionsError ? (
+          <p className="alert" role="alert">
+            The questions could not be loaded. Reload the page to try again.
+          </p>
+        ) : questions && questions.length > 0 ? (
           <div className="table-wrap">
             <table className="table">
               <thead>
@@ -127,7 +155,7 @@ export default async function BankPage({
                   // choice types their options. One column, read by the type.
                   const answerList =
                     payload?.prompts && payload?.targets
-                      ? `${payload.prompts.length} prompts → ${payload.targets.length} targets`
+                      ? `${plural(payload.prompts.length, 'prompt')} → ${plural(payload.targets.length, 'target')}`
                       : payload?.items
                         ? payload.items.map((i) => `${i.id}. ${i.text}`).join(' · ')
                         : payload?.options
@@ -165,8 +193,10 @@ export default async function BankPage({
                       <td className="muted">
                         +{current?.default_marks ?? 0} / −{current?.negative_marks ?? 0}
                       </td>
-                      <td className="muted">{question.tags.join(', ') || '—'}</td>
-                      <td>
+                      <td className={question.tags.length > 0 ? 'muted cell-text' : 'muted'}>
+                        {question.tags.join(', ') || '—'}
+                      </td>
+                      <td className="cell-text">
                         {current ? <RevealAnswerKey versionId={current.id} /> : '—'}
                       </td>
                     </tr>
@@ -178,8 +208,12 @@ export default async function BankPage({
         ) : (
           <p className="muted">
             No questions yet.{' '}
-            <Link href={`/examiner/banks/${bankId}/new`}>Write one →</Link> or{' '}
-            <Link href="/examiner/import">import some from a file →</Link>
+            {mayEdit ? (
+              <>
+                <Link href={`/examiner/banks/${bankId}/new`}>Write one →</Link> or{' '}
+                <Link href="/examiner/import">import some from a file →</Link>
+              </>
+            ) : null}
           </p>
         )}
       </section>

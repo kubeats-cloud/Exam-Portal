@@ -3,11 +3,8 @@ import { CaptureToken } from '@/lib/contracts';
 import { resolveCaptureToken } from '@/lib/services/artifacts';
 import { CapturePage } from './capture-page';
 
-export const metadata = {
-  title: 'Add a photo',
-  // A phone, held in a hand, in a hurry.
-  viewport: 'width=device-width, initial-scale=1',
-};
+// The root layout's `viewport` already sizes this for a phone.
+export const metadata = { title: 'Add a photo' };
 export const dynamic = 'force-dynamic';
 
 /**

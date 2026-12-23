@@ -1,5 +1,5 @@
 import type { MyResultRow, SectionScoreView } from '@/lib/contracts';
-import { formatMarks, inZone } from './result-format';
+import { formatMarks, inZone, plural } from './result-format';
 
 /**
  * Shared result presentation, used by the receipt and by the portal.
@@ -94,7 +94,7 @@ export function ReleasedResult({ result }: { result: MyResultRow }) {
       <ScoreHeadline total={result.total} maxTotal={result.maxTotal} percent={result.percent} />
 
       <p className="muted" style={{ marginTop: 0 }}>
-        {result.answered} of {result.itemCount} questions attempted · {result.correct} fully correct
+        {result.answered} of {plural(result.itemCount, 'question')} attempted · {result.correct} fully correct
         · {result.unanswered} left blank
       </p>
 

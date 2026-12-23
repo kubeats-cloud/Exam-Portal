@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { GradingProgress, ScheduleResultsSummary } from '@/lib/contracts';
 import type { AnalyticsResponse } from '@/lib/services/analytics';
+import { plural } from '@/app/_components/result-format';
+import { readFailure } from '@/app/_screens/exam-save';
 
 /**
  * The staff results console.
@@ -22,6 +24,9 @@ import type { AnalyticsResponse } from '@/lib/services/analytics';
 interface Props {
   scheduleId: string;
   summary: ScheduleResultsSummary;
+  /** Offered to the roles the server accepts; a reviewer or an analyst only reads. */
+  canRelease: boolean;
+  canMark: boolean;
   /**
    * How much human marking is outstanding, or null when it cannot be read.
    *
@@ -65,6 +70,8 @@ function Stat({
 export function ResultsConsole({
   scheduleId,
   summary,
+  canRelease,
+  canMark,
   progress,
   analytics,
   analyticsError,
@@ -90,11 +97,7 @@ export function ResultsConsole({
       const payload: unknown = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        setError(
-          typeof payload === 'object' && payload !== null && 'error' in payload
-            ? String((payload as { error: unknown }).error)
-            : 'Could not release these results',
-        );
+        setError(readFailure(payload, response.status));
         return;
       }
 
@@ -149,8 +152,14 @@ export function ResultsConsole({
         {summary.graded < summary.attempts ? (
           <p className="muted">
             {summary.attempts - summary.graded} attempt
-            {summary.attempts - summary.graded === 1 ? ' is' : 's are'} not graded yet. This updates
-            automatically.
+            {summary.attempts - summary.graded === 1 ? ' is' : 's are'} not graded yet. Reload
+            the page to see progress.
+          </p>
+        ) : null}
+
+        {progress === null && canRelease ? (
+          <p className="alert" role="alert">
+            The marking still to do could not be loaded. Reload the page before you release.
           </p>
         ) : null}
 
@@ -164,11 +173,11 @@ export function ResultsConsole({
             {progress.inReview > 0 ? `, ${progress.inReview} being marked` : ''}
             {progress.disputed > 0 ? `, ${progress.disputed} disputed` : ''}). Releasing now leaves
             them out and cannot be undone.{' '}
-            <Link href="/examiner/grading">Open the marking queue</Link>
+            {canMark ? <Link href="/examiner/grading">Open the marking queue</Link> : null}
           </p>
         ) : null}
 
-        {confirming ? (
+        {!canRelease ? null : confirming ? (
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
             <p>
               <strong>
@@ -215,7 +224,11 @@ export function ResultsConsole({
             onClick={() => setConfirming(true)}
             data-testid="release-results"
           >
-            {summary.held === 0 ? 'All results released' : `Release ${summary.held} result(s) now`}
+            {summary.graded === 0
+              ? 'No results to release yet'
+              : summary.held === 0
+                ? 'All results released'
+                : `Release ${plural(summary.held, 'result')} now`}
           </button>
         )}
 
@@ -277,39 +290,44 @@ function AnalyticsPanel({
             {distribution.max}
           </p>
 
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Marks</th>
-                <th>Candidates</th>
-                <th style={{ width: '50%' }}>Share</th>
-              </tr>
-            </thead>
-            <tbody>
-              {distribution.buckets.map((bucket) => (
-                <tr key={bucket.label}>
-                  <td>{bucket.label}</td>
-                  <td>{bucket.count}</td>
-                  <td>
-                    {/* A bar rather than a chart library: one dependency fewer,
-                        and it degrades to a readable number without CSS. */}
-                    <span
-                      aria-hidden="true"
-                      style={{
-                        display: 'inline-block',
-                        height: '0.75rem',
-                        width: `${Math.round(bucket.share * 100)}%`,
-                        minWidth: bucket.count > 0 ? '2px' : 0,
-                        background: 'var(--accent)',
-                        borderRadius: '2px',
-                      }}
-                    />{' '}
-                    <span className="muted">{Math.round(bucket.share * 1000) / 10}%</span>
-                  </td>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Marks</th>
+                  <th>Candidates</th>
+                  <th style={{ width: '50%' }}>Share</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {distribution.buckets.map((bucket) => (
+                  <tr key={bucket.label}>
+                    <td>{bucket.label}</td>
+                    <td>{bucket.count}</td>
+                    <td>
+                      {/* A bar rather than a chart library: one dependency fewer,
+                          and it degrades to a readable number without CSS. */}
+                      <div className="row">
+                        <span aria-hidden="true" style={{ flex: 1 }}>
+                          <span
+                            style={{
+                              display: 'block',
+                              height: '0.75rem',
+                              width: `${Math.round(bucket.share * 100)}%`,
+                              minWidth: bucket.count > 0 ? '2px' : 0,
+                              background: 'var(--accent)',
+                              borderRadius: '2px',
+                            }}
+                          />
+                        </span>
+                        <span className="muted">{Math.round(bucket.share * 1000) / 10}%</span>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       ) : null}
 

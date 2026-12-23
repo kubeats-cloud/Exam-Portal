@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/app/_components/icons';
+import { canOpen, openLabel, type WindowState } from '../../open-label';
 
 /**
  * "Start readiness checks" — the way into an examination.
@@ -12,7 +13,7 @@ import { Icon } from '@/app/_components/icons';
  * §6 guarantee in the UI: a candidate assigned after pre-create ran still gets
  * in.
  *
- * It decides nothing. `open` is the SERVER's verdict on the window, used to
+ * It decides nothing. `windowState` is the SERVER's verdict on the window, used to
  * disable a button that could not work; the endpoint re-checks, and
  * `start_attempt()` in Postgres re-checks again. The selector
  * `open-<scheduleId>` is unchanged from Pass 3, so every E2E spec that drives
@@ -20,11 +21,11 @@ import { Icon } from '@/app/_components/icons';
  */
 export function OpenExamButton({
   scheduleId,
-  open,
+  windowState,
   inProgress,
 }: {
   scheduleId: string;
-  open: boolean;
+  windowState: WindowState;
   inProgress: boolean;
 }) {
   const router = useRouter();
@@ -71,19 +72,13 @@ export function OpenExamButton({
       <button
         className="btn primary"
         type="button"
-        disabled={busy || !open}
+        disabled={busy || !canOpen(windowState, inProgress)}
         aria-busy={busy}
         onClick={() => void go()}
         data-testid={`open-${scheduleId}`}
       >
         <Icon name="shield" size={17} />
-        {busy
-          ? 'Opening…'
-          : inProgress
-            ? 'Resume examination'
-            : open
-              ? 'Start readiness checks'
-              : 'Not open yet'}
+        {busy ? 'Opening…' : openLabel(windowState, inProgress)}
       </button>
     </>
   );

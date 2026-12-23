@@ -8,6 +8,7 @@ import { formatRemaining } from '@/lib/engine';
 import type { SaveStatus } from './use-exam-session';
 import { ReceiptResult } from './receipt-result';
 import { CheckIcon, Icon } from '@/app/_components/icons';
+import { useDialogFocus } from '@/app/_components/overlay';
 
 /**
  * Runner presentation. Every component here renders what it is handed and
@@ -399,7 +400,11 @@ export function Palette({
                   data-state={state}
                   data-reachable={open ? 'true' : 'false'}
                   data-testid={`palette-${number}`}
-                  onClick={() => onJump(number)}
+                  onClick={() => {
+                    // On a phone the sheet covers the question just chosen.
+                    setSheetOpen(false);
+                    onJump(number);
+                  }}
                 >
                   <span aria-hidden="true">{number}</span>
                   {/*
@@ -473,18 +478,25 @@ export function SummaryModal({
   summary,
   remaining,
   busy,
+  error,
   onConfirm,
   onCancel,
 }: {
   summary: { total: number; answered: number; unanswered: number; marked: number };
   remaining: number;
   busy: boolean;
+  /** Why the last try did not submit. Shown here, not behind the dialog. */
+  error: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const panel = useDialogFocus(true, busy ? undefined : onCancel);
+
   return (
     <div className="modal-back" role="presentation">
       <div
+        ref={panel}
+        tabIndex={-1}
         className="modal"
         role="dialog"
         aria-modal="true"
@@ -546,6 +558,12 @@ export function SummaryModal({
             final and cannot be changed.
           </div>
         </div>
+
+        {error ? (
+          <p className="alert" role="alert" data-testid="submit-error">
+            {error}
+          </p>
+        ) : null}
 
         <div className="modal-footer">
           <button

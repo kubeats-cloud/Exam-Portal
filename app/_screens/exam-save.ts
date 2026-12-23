@@ -61,7 +61,15 @@ function plain(message: string): string {
   return message;
 }
 
-function readFailure(payload: unknown, status: number): string {
+/**
+ * What a refusal says. The reasons are in `details`; `error` alone is often
+ * only "Validation failed".
+ */
+export function readFailure(
+  payload: unknown,
+  status: number,
+  word: (message: string) => string = (message) => message,
+): string {
   const body = (typeof payload === 'object' && payload !== null ? payload : {}) as {
     error?: unknown;
     details?: unknown;
@@ -72,12 +80,12 @@ function readFailure(payload: unknown, status: number): string {
           body.details
             .map((entry) => (entry as { message?: unknown } | null)?.message)
             .filter((message): message is string => typeof message === 'string')
-            .map(plain),
+            .map(word),
         ),
       ]
     : [];
   if (details.length > 0) return details.join(' ');
-  return typeof body.error === 'string' ? plain(body.error) : `The server answered ${status}.`;
+  return typeof body.error === 'string' ? word(body.error) : `The server answered ${status}.`;
 }
 
 async function api<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -93,7 +101,7 @@ async function api<T>(method: string, url: string, body?: unknown): Promise<T> {
     throw new SaveError('Connection problem. Check your network and try again.', 0);
   }
   const payload: unknown = await response.json().catch(() => ({}));
-  if (!response.ok) throw new SaveError(readFailure(payload, response.status), response.status);
+  if (!response.ok) throw new SaveError(readFailure(payload, response.status, plain), response.status);
   return payload as T;
 }
 

@@ -12,6 +12,8 @@ import {
   StatusBadge,
 } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
+import { canAuthor } from '@/app/_components/console-nav';
+import { LoadError } from '@/app/_components/load-error';
 import { CreateBankForm } from '@/app/(examiner)/examiner/banks/create-bank-form';
 import { CONSOLE_BASE, EDITOR_BASE, consoleCrumb, type ConsoleKind } from './console';
 
@@ -47,7 +49,7 @@ export async function BanksScreen({
   /* Every figure is counted by the database. Reading the rows and counting them
      here stops at PostgREST's 1,000-row cap. The per-bank counts are a read of
      their own so that a failure shows "—" and never empties the list. */
-  const [{ data: banks }, { data: counted }, { count: total }, { count: drafts }] =
+  const [{ data: banks, error }, { data: counted }, { count: total }, { count: drafts }] =
     await Promise.all([
       supabase
         .from('question_banks')
@@ -64,6 +66,7 @@ export async function BanksScreen({
   const counts = new Map((counted ?? []).map((bank) => [bank.id, bank.questions[0]?.count]));
 
   const rows = banks ?? [];
+  const mayEdit = canAuthor(profile);
 
   return (
     <AppShell
@@ -72,31 +75,35 @@ export async function BanksScreen({
       profile={profile}
       breadcrumb={[consoleCrumb(kind)]}
       actions={
-        <>
-          <ButtonLink
-            href={`${base}/import`}
-            variant="secondary"
-            icon={(p) => <Icon {...p} name="upload" />}
-          >
-            Import questions
-          </ButtonLink>
-          {/* Only when there is no doubt which bank it means; every row has its own Add. */}
-          {rows.length === 1 && rows[0] ? (
+        mayEdit ? (
+          <>
             <ButtonLink
-              href={`${EDITOR_BASE}/banks/${rows[0].id}/new`}
-              variant="primary"
-              icon={(p) => <Icon {...p} name="plus" />}
+              href={`${base}/import`}
+              variant="secondary"
+              icon={(p) => <Icon {...p} name="upload" />}
             >
-              Add question
+              Import questions
             </ButtonLink>
-          ) : null}
-        </>
+            {/* Only when there is no doubt which bank it means; every row has its own Add. */}
+            {rows.length === 1 && rows[0] ? (
+              <ButtonLink
+                href={`${EDITOR_BASE}/banks/${rows[0].id}/new`}
+                variant="primary"
+                icon={(p) => <Icon {...p} name="plus" />}
+              >
+                Add question
+              </ButtonLink>
+            ) : null}
+          </>
+        ) : undefined
       }
     >
+      {error ? <LoadError /> : null}
+
       <StatRow>
         <StatCard
           label="Question banks"
-          value={String(rows.length).padStart(2, '0')}
+          value={error ? '—' : String(rows.length).padStart(2, '0')}
           caption="Visible to you"
           icon={(p) => <Icon {...p} name="book" />}
         />
@@ -128,7 +135,13 @@ export async function BanksScreen({
           title="All question banks"
           search="Search bank name"
           head={['Bank', 'Questions', 'Status', 'Owner', 'Actions']}
-          empty="No bank yet. Create one below, then import or author questions into it."
+          empty={
+            error
+              ? 'Could not be loaded.'
+              : mayEdit
+                ? 'No bank yet. Create one below, then import or author questions into it.'
+                : 'No bank yet.'
+          }
         >
           {rows.map((bank) => (
             <tr key={bank.id} data-testid={`bank-${bank.id}`}>
@@ -150,12 +163,14 @@ export async function BanksScreen({
                   >
                     Browse
                   </ActionLink>
-                  <ActionLink
-                    href={`${EDITOR_BASE}/banks/${bank.id}/new`}
-                    icon={(p) => <Icon {...p} name="plus" />}
-                  >
-                    Add
-                  </ActionLink>
+                  {mayEdit ? (
+                    <ActionLink
+                      href={`${EDITOR_BASE}/banks/${bank.id}/new`}
+                      icon={(p) => <Icon {...p} name="plus" />}
+                    >
+                      Add
+                    </ActionLink>
+                  ) : null}
                 </div>
               </td>
             </tr>
@@ -163,9 +178,11 @@ export async function BanksScreen({
         </DataTable>
       </div>
 
-      <div className="spaced">
-        <CreateBankForm />
-      </div>
+      {mayEdit ? (
+        <div className="spaced">
+          <CreateBankForm />
+        </div>
+      ) : null}
     </AppShell>
   );
 }

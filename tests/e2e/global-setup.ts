@@ -15,8 +15,6 @@ loadEnv({ path: ['.env.local', '.env'], quiet: true });
  *               passes inside the test and the WORKER auto-submits it
  *   `pilot`   — Pass 4: a full exam whose results are held until a staff member
  *               releases them
- *   `autorelease` — Pass 4: a window that closes DURING the test, so the
- *               worker's close-time release runs for real
  *
  * The worker is started with the local email catcher pointed at a temporary
  * mailbox, so the pilot spec can read the actual rendered result email rather
@@ -241,13 +239,6 @@ export default async function globalSetup() {
   });
 
   /**
-   * Pass 4, the automatic path. The window closes a hundred seconds from now:
-   * long enough for the candidate to sit and submit (about fifteen), short
-   * enough that the whole spec finishes inside Playwright's 150-second per-test
-   * budget on a slow CI runner. The worker's close-time release is what
-   * publishes this one — nobody clicks anything.
-   */
-  /**
    * Pass 5. A T1 exam with a two-warning allowance, so the third counted event
    * is the one that suspends — short enough to reach inside a test, long enough
    * that "the LAST warning is still a warning" is actually exercised.
@@ -426,16 +417,6 @@ export default async function globalSetup() {
     releasePolicy: 'immediate',
   });
 
-  const autoreleaseClosesInMs = 100_000;
-  const autorelease = await buildFixtureOverHttp({
-    ...shared,
-    label: 'autorelease',
-    durationSec: 90,
-    graceSec: 5,
-    questionCount: 3,
-    closesInMs: autoreleaseClosesInMs,
-  });
-
   writeFileSync(
     FIXTURE_FILE,
     JSON.stringify(
@@ -456,12 +437,6 @@ export default async function globalSetup() {
           scheduleId: pilot.scheduleId,
           examId: pilot.examId,
           bankId: pilot.bankId,
-        },
-        autorelease: {
-          scheduleId: autorelease.scheduleId,
-          examId: autorelease.examId,
-          bankId: autorelease.bankId,
-          closesAt: autorelease.closesAt,
         },
         integrity: {
           scheduleId: integrity.scheduleId,

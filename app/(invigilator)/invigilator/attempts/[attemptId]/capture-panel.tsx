@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { AttemptCapturesView, ProctorCaptureView } from '@/lib/contracts';
+import { Modal } from '@/app/_components/overlay';
+import { plural } from '@/app/_components/result-format';
+import { everyInterval, eventLabel } from '../../board-format';
 
 /**
  * The invigilator's proctoring panel (docs/BUILD-SPEC.md §15.1 — Pass 9).
@@ -34,6 +37,7 @@ export function CapturePanel({
   timezone,
   initial,
   events,
+  eventsFailed,
 }: {
   attemptId: string;
   candidateName: string;
@@ -41,6 +45,8 @@ export function CapturePanel({
   timezone: string;
   initial: AttemptCapturesView;
   events: Array<{ id: number; type: string; counted: boolean; serverTs: string }>;
+  /** The timeline could not be read, which is not the same as nothing in it. */
+  eventsFailed: boolean;
 }) {
   const [view, setView] = useState<AttemptCapturesView>(initial);
   const [busy, setBusy] = useState<string | null>(null);
@@ -116,6 +122,8 @@ export function CapturePanel({
               ? `Identity rejected for ${candidateName}. They cannot start until you check in person.`
               : `Identity check waived for ${candidateName}. They can start now.`,
         );
+        // Not busy any more, so that the dialog can hand focus back to its button.
+        setBusy(null);
         setPending(null);
         setNote('');
         await refresh();
@@ -127,6 +135,12 @@ export function CapturePanel({
     },
     [attemptId, candidateName, note, refresh],
   );
+
+  const closeDialog = () => {
+    if (busy !== null) return;
+    setPending(null);
+    setError(null);
+  };
 
   const identity = view.identity;
   const fmt = (iso: string | null) =>
@@ -140,7 +154,7 @@ export function CapturePanel({
 
   return (
     <>
-      {error ? (
+      {error && !pending ? (
         <p className="alert" role="alert" data-testid="capture-error">
           {error}
         </p>
@@ -241,6 +255,7 @@ export function CapturePanel({
               data-testid="identity-verify"
               onClick={() => {
                 setPending('verify');
+                setError(null);
                 setNote('');
               }}
             >
@@ -253,6 +268,7 @@ export function CapturePanel({
               data-testid="identity-reject"
               onClick={() => {
                 setPending('reject');
+                setError(null);
                 setNote('');
               }}
             >
@@ -265,6 +281,7 @@ export function CapturePanel({
               data-testid="identity-bypass"
               onClick={() => {
                 setPending('bypass');
+                setError(null);
                 setNote('');
               }}
             >
@@ -284,9 +301,8 @@ export function CapturePanel({
           <h2>
             Snapshots{' '}
             <span className="muted" style={{ fontWeight: 400, fontSize: '0.9rem' }}>
-              ({view.snapshotCount} · about every{' '}
-              {Math.round((view.proctoring.snapshotIntervalSec ?? 0) / 60)} min · kept{' '}
-              {view.proctoring.retentionDays} days)
+              ({view.snapshotCount} · about {everyInterval(view.proctoring.snapshotIntervalSec ?? 0)} ·
+              kept {plural(view.proctoring.retentionDays, 'day')})
             </span>
           </h2>
 
@@ -321,7 +337,7 @@ export function CapturePanel({
                           data-tone="warn"
                           data-testid={`snapshot-flags-${index + 1}`}
                         >
-                          {snapshot.flags.join(', ')}
+                          {snapshot.flags.map(eventLabel).join(', ')}
                         </span>
                       </>
                     ) : null}
@@ -335,7 +351,11 @@ export function CapturePanel({
 
       <section className="panel">
         <h2>Timeline</h2>
-        {events.length === 0 ? (
+        {eventsFailed ? (
+          <p className="alert" role="alert">
+            The timeline could not be loaded. Reload the page to try again.
+          </p>
+        ) : events.length === 0 ? (
           <p className="muted">Nothing recorded for this attempt.</p>
         ) : (
           <div className="table-wrap">
@@ -351,7 +371,7 @@ export function CapturePanel({
                 {events.map((event) => (
                   <tr key={event.id}>
                     <td>{fmt(event.serverTs)}</td>
-                    <td>{event.type.replace(/_/g, ' ')}</td>
+                    <td>{eventLabel(event.type)}</td>
                     <td>{event.counted ? 'yes' : '—'}</td>
                   </tr>
                 ))}
@@ -362,21 +382,50 @@ export function CapturePanel({
       </section>
 
       {pending ? (
-        <div className="modal-back" role="presentation">
-          <div
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="capture-action-title"
-            data-testid="capture-confirm"
-          >
-            <h2 id="capture-action-title">
-              {pending === 'verify'
-                ? 'Confirm identity'
-                : pending === 'reject'
-                  ? 'Reject identity'
-                  : 'Waive the identity check'}
-            </h2>
+        <Modal
+          title={
+            pending === 'verify'
+              ? 'Confirm identity'
+              : pending === 'reject'
+                ? 'Reject identity'
+                : 'Waive the identity check'
+          }
+          open
+          onClose={closeDialog}
+          footer={
+            <>
+              <button
+                className="btn outline"
+                type="button"
+                onClick={closeDialog}
+                disabled={busy !== null}
+              >
+                Cancel
+              </button>
+              <button
+                className="btn primary"
+                type="button"
+                /**
+                 * A rejection and a waiver both require a reason, and the button
+                 * is the gate — Pass 7's rule that a required field is a gate in
+                 * the UI, not a validation error after the fact. Zod and a CHECK
+                 * constraint refuse an empty one as well.
+                 */
+                disabled={busy !== null || (pending !== 'verify' && note.trim().length === 0)}
+                onClick={() => void act(pending)}
+                data-testid="capture-confirm-button"
+              >
+                {busy !== null ? 'Working…' : 'Confirm'}
+              </button>
+            </>
+          }
+        >
+          <div className="stack" data-testid="capture-confirm">
+            {error ? (
+              <p className="alert" role="alert" data-testid="capture-error">
+                {error}
+              </p>
+            ) : null}
 
             <p>
               {pending === 'verify'
@@ -406,34 +455,8 @@ export function CapturePanel({
                 data-testid="capture-note"
               />
             </label>
-
-            <div className="modal-footer">
-              <button
-                className="btn outline"
-                type="button"
-                onClick={() => setPending(null)}
-                disabled={busy !== null}
-              >
-                Cancel
-              </button>
-              <button
-                className="btn primary"
-                type="button"
-                /**
-                 * A rejection and a waiver both require a reason, and the button
-                 * is the gate — Pass 7's rule that a required field is a gate in
-                 * the UI, not a validation error after the fact. Zod and a CHECK
-                 * constraint refuse an empty one as well.
-                 */
-                disabled={busy !== null || (pending !== 'verify' && note.trim().length === 0)}
-                onClick={() => void act(pending)}
-                data-testid="capture-confirm-button"
-              >
-                {busy !== null ? 'Working…' : 'Confirm'}
-              </button>
-            </div>
           </div>
-        </div>
+        </Modal>
       ) : null}
     </>
   );

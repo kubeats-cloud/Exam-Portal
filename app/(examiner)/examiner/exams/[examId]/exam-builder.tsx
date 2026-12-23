@@ -18,6 +18,8 @@ import {
   NegativeMarkingFields,
   PartialCreditField,
 } from '@/app/_screens/exam-fields';
+import { plural } from '@/app/_components/result-format';
+import { readFailure } from '@/app/_screens/exam-save';
 import { BankSelect, QuestionPicker, useQuestionData } from '@/app/_screens/question-source';
 import { DraftSettings } from './draft-settings';
 
@@ -63,12 +65,15 @@ type Validation =
   | null;
 
 export function ExamBuilder({
+  canEdit,
   examId,
   version,
   sections,
   banks,
   validation,
 }: {
+  /** A reviewer reads the paper and is offered no control that changes it. */
+  canEdit: boolean;
   examId: string;
   version: Version;
   sections: Section[];
@@ -79,6 +84,7 @@ export function ExamBuilder({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const frozen = version.publishedAt !== null;
+  const locked = frozen || !canEdit;
 
   async function call(label: string, url: string, init: RequestInit) {
     setBusy(label);
@@ -87,7 +93,7 @@ export function ExamBuilder({
       const response = await fetch(url, init);
       const payload: unknown = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setError(readError(payload, 'That did not work'));
+        setError(readFailure(payload, response.status));
         return null;
       }
       router.refresh();
@@ -144,14 +150,18 @@ export function ExamBuilder({
         </h2>
         {frozen ? (
           <p className="muted">
-            Published {new Date(version.publishedAt!).toLocaleString('en-GB')}. A published version
-            can no longer be changed.{' '}
-            <ButtonLink href="/examiner/schedules" variant="secondary" size="sm">
-              Schedule it
-            </ButtonLink>
+            Published{' '}
+            {new Date(version.publishedAt!).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC. A
+            published version can no longer be changed.{' '}
+            {canEdit ? (
+              <ButtonLink href="/examiner/schedules" variant="secondary" size="sm">
+                Schedule it
+              </ButtonLink>
+            ) : null}
           </p>
         ) : (
           <PublishPanel
+            canEdit={canEdit}
             validation={validation}
             busy={busy === 'publish'}
             onPublish={() =>
@@ -168,37 +178,40 @@ export function ExamBuilder({
           file, and the route authorises it (the package contains the mark
           scheme) and audits it.
         */}
-        <div className="spaced">
-          <a
-            className="btn outline btn-small"
-            href={`/api/v1/exam-versions/${version.id}/qti-export`}
-            data-testid="qti-export-exam"
-          >
-            Export (QTI)
-          </a>
-          <LearnMore>
-            <p>
-              For moving the exam to another assessment system. The file contains the answers, so
-              keep it safe. Timing and exam-security settings are not included.
-            </p>
-          </LearnMore>
-        </div>
+        {/* The route refuses a paper with no questions. */}
+        {sections.some((section) => section.rules.length > 0) ? (
+          <div className="spaced">
+            <a
+              className="btn outline btn-small"
+              href={`/api/v1/exam-versions/${version.id}/qti-export`}
+              data-testid="qti-export-exam"
+            >
+              Export (QTI)
+            </a>
+            <LearnMore>
+              <p>
+                For moving the exam to another assessment system. The file contains the answers, so
+                keep it safe. Timing and exam-security settings are not included.
+              </p>
+            </LearnMore>
+          </div>
+        ) : null}
       </section>
 
-      {!frozen ? <DraftSettings versionId={version.id} settings={version.settings} /> : null}
+      {!locked ? <DraftSettings versionId={version.id} settings={version.settings} /> : null}
 
       {sections.map((section) => (
         <SectionCard
           key={section.id}
           section={section}
           banks={banks}
-          frozen={frozen}
+          frozen={locked}
           busy={busy}
           onCall={call}
         />
       ))}
 
-      {!frozen ? <AddSectionForm versionId={version.id} busy={busy === 'section'} onCall={call} /> : null}
+      {!locked ? <AddSectionForm versionId={version.id} busy={busy === 'section'} onCall={call} /> : null}
 
       <PreviewPanel versionId={version.id} examId={examId} />
     </>
@@ -206,10 +219,12 @@ export function ExamBuilder({
 }
 
 function PublishPanel({
+  canEdit,
   validation,
   busy,
   onPublish,
 }: {
+  canEdit: boolean;
   validation: Validation;
   busy: boolean;
   onPublish: () => void;
@@ -246,8 +261,8 @@ function PublishPanel({
   return (
     <>
       <p>
-        Resolves to <strong>{validation.report.totalItems}</strong> questions worth{' '}
-        <strong>{validation.report.totalMarks}</strong> marks.
+        Resolves to <strong>{plural(validation.report.totalItems, 'question')}</strong> worth{' '}
+        <strong>{plural(validation.report.totalMarks, 'mark')}</strong>.
       </p>
       {validation.report.warnings.length > 0 ? (
         <ul className="muted">
@@ -258,10 +273,14 @@ function PublishPanel({
           ))}
         </ul>
       ) : null}
-      <button className="btn primary" type="button" onClick={onPublish} disabled={busy}>
-        {busy ? 'Publishing…' : 'Publish this version'}
-      </button>{' '}
-      <span className="muted">Once published, it can be scheduled but no longer changed.</span>
+      {canEdit ? (
+        <>
+          <button className="btn primary" type="button" onClick={onPublish} disabled={busy}>
+            {busy ? 'Publishing…' : 'Publish this version'}
+          </button>{' '}
+          <span className="muted">Once published, it can be scheduled but no longer changed.</span>
+        </>
+      ) : null}
     </>
   );
 }
@@ -295,7 +314,7 @@ function SectionCard({
         {policy?.negativeMarking?.override !== null && policy?.negativeMarking?.override !== undefined
           ? ` · penalty ${policy.negativeMarking.override}`
           : ''}
-        {policy?.marksOverride ? ` · ${policy.marksOverride} marks per question` : ''}
+        {policy?.marksOverride ? ` · ${plural(policy.marksOverride, 'mark')} per question` : ''}
       </p>
 
       {!frozen ? <SectionEditor section={section} busy={busy !== null} onCall={onCall} /> : null}
@@ -531,9 +550,11 @@ function AddRuleForms({
   const [types, setTypes] = useState('');
   const [difficultyMin, setDifficultyMin] = useState('');
   const [difficultyMax, setDifficultyMax] = useState('');
-  const [drawCount, setDrawCount] = useState(5);
+  const [drawCount, setDrawCount] = useState('5');
   const [marksOverride, setMarksOverride] = useState('');
-  const [poolSize, setPoolSize] = useState<number | null>(null);
+  /** The last count, with the filter it was counted for: a changed filter hides it. */
+  const [counted, setCounted] = useState<{ filter: string; size: number } | null>(null);
+  const [countError, setCountError] = useState<string | null>(null);
   const [questionIds, setQuestionIds] = useState('');
   const [picking, setPicking] = useState<SectionDraft>(() => newSection(0, 0));
   const data = useQuestionData();
@@ -551,14 +572,27 @@ function AddRuleForms({
     };
   }
 
+  const filter = JSON.stringify(filterBody());
+  const poolSize = counted?.filter === filter ? counted.size : null;
+
   async function countPool() {
-    const response = await fetch('/api/v1/pools/count', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(filterBody()),
-    });
-    const payload: unknown = await response.json().catch(() => ({}));
-    setPoolSize(response.ok ? ((payload as { size: number }).size ?? null) : null);
+    setCountError(null);
+    setCounted(null);
+    try {
+      const response = await fetch('/api/v1/pools/count', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: filter,
+      });
+      const payload: unknown = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setCountError(readFailure(payload, response.status));
+        return;
+      }
+      setCounted({ filter, size: (payload as { size: number }).size });
+    } catch {
+      setCountError('Network error. Try again.');
+    }
   }
 
   if (mode === 'none') {
@@ -649,7 +683,6 @@ function AddRuleForms({
           <span>Bank</span>
           <select
             id={`bank-${section.id}`}
-            className="btn outline"
             style={{ width: '100%', textAlign: 'left' }}
             value={bankId}
             onChange={(e) => setBankId(e.target.value)}
@@ -716,7 +749,7 @@ function AddRuleForms({
             min={1}
             max={500}
             value={drawCount}
-            onChange={(e) => setDrawCount(Number(e.target.value))}
+            onChange={(e) => setDrawCount(e.target.value)}
           />
         </label>
 
@@ -741,31 +774,37 @@ function AddRuleForms({
         </button>{' '}
         {poolSize !== null ? (
           <>
-            This filter matches <strong>{poolSize}</strong> question(s)
-            {poolSize < drawCount ? (
+            This filter matches <strong>{plural(poolSize, 'question')}</strong>
+            {poolSize < Number(drawCount) ? (
               <span style={{ color: 'var(--danger)' }}> — too few to draw {drawCount}</span>
             ) : null}
           </>
         ) : null}
       </p>
+      {countError ? (
+        <p className="alert" role="alert">
+          {countError}
+        </p>
+      ) : null}
 
       <button
         className="btn primary"
         type="button"
-        disabled={busy !== null || bankId === ''}
+        disabled={busy !== null || bankId === '' || !(Number(drawCount) >= 1)}
         onClick={async () => {
-          await onCall('rule', `/api/v1/sections/${section.id}/rules`, {
+          const added = await onCall('rule', `/api/v1/sections/${section.id}/rules`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
               kind: 'draw',
-              drawCount,
+              drawCount: Number(drawCount),
               marksOverride: marksOverride === '' ? null : Number(marksOverride),
               poolFilter: filterBody(),
             }),
           });
+          if (added === null) return;
           setMode('none');
-          setPoolSize(null);
+          setCounted(null);
         }}
       >
         Add draw rule
@@ -827,7 +866,6 @@ function AddSectionForm({
           <span>Partial credit</span>
           <select
             id="section-partial"
-            className="btn outline"
             style={{ width: '100%', textAlign: 'left' }}
             value={partialCredit}
             onChange={(e) =>
@@ -874,7 +912,7 @@ function AddSectionForm({
         type="button"
         disabled={busy || title.trim().length === 0}
         onClick={async () => {
-          await onCall('section', `/api/v1/exam-versions/${versionId}/sections`, {
+          const added = await onCall('section', `/api/v1/exam-versions/${versionId}/sections`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
@@ -891,6 +929,7 @@ function AddSectionForm({
               },
             }),
           });
+          if (added === null) return;
           setTitle('');
           setDurationMin('');
         }}
@@ -933,16 +972,20 @@ function PreviewPanel({ versionId, examId }: { versionId: string; examId: string
         type="button"
         onClick={async () => {
           setError(null);
-          const response = await fetch(
-            `/api/v1/exam-versions/${versionId}/preview?seed=${encodeURIComponent(seed)}`,
-          );
-          const payload: unknown = await response.json().catch(() => ({}));
-          if (!response.ok) {
-            setPaper(null);
-            setError(readError(payload, 'Could not compose a paper'));
-            return;
+          setPaper(null);
+          try {
+            const response = await fetch(
+              `/api/v1/exam-versions/${versionId}/preview?seed=${encodeURIComponent(seed)}`,
+            );
+            const payload: unknown = await response.json().catch(() => ({}));
+            if (!response.ok) {
+              setError(readFailure(payload, response.status));
+              return;
+            }
+            setPaper((payload as { paper: typeof paper }).paper);
+          } catch {
+            setError('Network error. Try again.');
           }
-          setPaper((payload as { paper: typeof paper }).paper);
         }}
       >
         Compose
@@ -957,15 +1000,15 @@ function PreviewPanel({ versionId, examId }: { versionId: string; examId: string
       {paper ? (
         <>
           <p style={{ marginTop: '1rem' }}>
-            {paper.totalItems} questions · {paper.totalMarks} marks
+            {plural(paper.totalItems, 'question')} · {plural(paper.totalMarks, 'mark')}
           </p>
-          {paper.sections.map((section) => (
-            <div key={section.title}>
+          {paper.sections.map((section, index) => (
+            <div key={index}>
               <h3 style={{ fontSize: '0.95rem' }}>{section.title}</h3>
               <ol style={{ margin: 0 }}>
                 {section.items.map((item) => (
                   <li key={item.position} className="muted">
-                    <code>{item.questionVersionId.slice(0, 8)}…</code> · {item.maxMarks} marks
+                    <code>{item.questionVersionId.slice(0, 8)}…</code> · {plural(item.maxMarks, 'mark')}
                     {item.optionOrder.length > 0 ? ` · options ${item.optionOrder.join('-')}` : null}
                   </li>
                 ))}
@@ -1010,11 +1053,4 @@ function IntegritySummary({ settings }: { settings: unknown }) {
       )}
     </p>
   );
-}
-
-function readError(payload: unknown, fallback: string): string {
-  if (typeof payload === 'object' && payload !== null && 'error' in payload) {
-    return String((payload as { error: unknown }).error);
-  }
-  return fallback;
 }

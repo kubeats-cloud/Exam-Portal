@@ -3,7 +3,8 @@ import { AppShell } from '@/app/_components/app-shell';
 import { createClient } from '@/lib/db/server';
 import { Card, Hero, InfoNote } from '@/app/_components/kit';
 import { Icon } from '@/app/_components/icons';
-import { loadCandidateExams, notificationsFor } from '../_data';
+import { plural } from '@/app/_components/result-format';
+import { isFinished, loadCandidateExams, notificationsFor } from '../_data';
 import { OpenExamButton } from '../exams/[scheduleId]/open-exam-button';
 
 export const metadata = { title: 'Practice test' };
@@ -35,6 +36,16 @@ export default async function PracticePage() {
   const supabase = await createClient();
   const exams = await loadCandidateExams(supabase, profile.id, nowMs);
 
+  if (exams.error) {
+    return (
+      <AppShell title="Practice test" profile={profile}>
+        <p className="alert" role="alert">
+          {exams.error}
+        </p>
+      </AppShell>
+    );
+  }
+
   /*
     Which of this candidate's sittings is a practice one. There is no "practice"
     flag in the schema — adding one would be a migration, which this
@@ -44,7 +55,14 @@ export default async function PracticePage() {
   const practice = exams.rows.filter((row) =>
     /practice|mock|rehearsal|demo/iu.test(`${row.title} ${row.sessionName}`),
   );
-  const next = practice.find((row) => row.windowState === 'open') ?? practice[0] ?? null;
+  /* Only one that can still be sat: a submitted paper cannot be started again. */
+  const toSit = practice.filter((row) => !isFinished(row));
+  const next =
+    toSit.find((row) => row.status === 'IN_PROGRESS') ??
+    toSit.find((row) => row.windowState === 'open') ??
+    toSit.find((row) => row.windowState === 'before') ??
+    null;
+  const alreadySat = practice.some(isFinished);
 
   return (
     <AppShell
@@ -60,8 +78,8 @@ export default async function PracticePage() {
               title={next.title}
               meta={
                 <>
-                  {next.totalItems > 0 ? `${next.totalItems} questions · ` : ''}
-                  {next.durationMin > 0 ? `${next.durationMin} minutes · ` : ''}
+                  {next.totalItems > 0 ? `${plural(next.totalItems, 'question')} · ` : ''}
+                  {next.durationMin > 0 ? `${plural(next.durationMin, 'minute')} · ` : ''}
                   {next.delivery} · opens {next.opensDate} at {next.opensTime}
                 </>
               }
@@ -70,7 +88,7 @@ export default async function PracticePage() {
               <div className="spaced">
                 <OpenExamButton
                   scheduleId={next.scheduleId}
-                  open={next.windowState === 'open'}
+                  windowState={next.windowState}
                   inProgress={next.status === 'IN_PROGRESS'}
                 />
               </div>
@@ -85,7 +103,11 @@ export default async function PracticePage() {
           </>
         ) : (
           <>
-            <div className="empty">No practice sitting has been scheduled for you.</div>
+            <div className="empty">
+              {alreadySat
+                ? 'You have already submitted your practice exam.'
+                : 'No practice exam is open or coming up for you.'}
+            </div>
             <InfoNote icon={(p) => <Icon {...p} name="help" />}>
               Ask your examination coordinator if you would like a practice exam.
             </InfoNote>

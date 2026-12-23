@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/app/_components/icons';
+import { readFailure } from '@/app/_screens/exam-save';
 
 /**
  * Accommodations — a candidate's extra-time multiplier for one examination
@@ -43,7 +44,8 @@ export interface AccommodationRow {
 export function AccommodationsPanel({
   examId,
   candidates,
-  rows,
+  rows: stored,
+  canEdit,
 }: {
   examId: string;
   /** Everyone this examiner can see, so a provision is picked and not typed. */
@@ -56,7 +58,11 @@ export function AccommodationsPanel({
    * so the list cannot disagree with the database.
    */
   rows: AccommodationRow[];
+  /** A reviewer reads provisions and cannot set one. */
+  canEdit: boolean;
 }) {
+  // "Set to standard" keeps the row at 1x for the record. It is not in force.
+  const rows = stored.filter((row) => row.timeMultiplier !== 1);
   const router = useRouter();
   const [userId, setUserId] = useState(candidates[0]?.id ?? '');
   const [multiplier, setMultiplier] = useState('1.25');
@@ -78,11 +84,7 @@ export function AccommodationsPanel({
       const payload: unknown = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        setError(
-          typeof payload === 'object' && payload !== null && 'error' in payload
-            ? String((payload as { error: unknown }).error)
-            : 'That provision could not be saved',
-        );
+        setError(readFailure(payload, response.status));
         return;
       }
 
@@ -128,7 +130,7 @@ export function AccommodationsPanel({
                 <th>Candidate</th>
                 <th>Extra time</th>
                 <th>Note</th>
-                <th />
+                {canEdit ? <th /> : null}
               </tr>
             </thead>
             <tbody>
@@ -138,26 +140,28 @@ export function AccommodationsPanel({
                   <td>
                     <b>{row.timeMultiplier}&times;</b>
                   </td>
-                  <td className="muted">{row.note || '—'}</td>
-                  <td>
-                    <button
-                      className="btn outline btn-small"
-                      type="button"
-                      disabled={busy}
-                      data-testid={`accommodation-clear-${row.userId}`}
-                      onClick={() =>
-                        void save({
-                          userId: row.userId,
-                          timeMultiplier: 1,
-                          // Why the provision ended is as worth recording as why
-                          // it started; the row is kept at 1x rather than deleted.
-                          note: 'Provision withdrawn',
-                        })
-                      }
-                    >
-                      Set to standard
-                    </button>
-                  </td>
+                  <td className={row.note ? 'muted cell-text' : 'muted'}>{row.note || '—'}</td>
+                  {canEdit ? (
+                    <td>
+                      <button
+                        className="btn outline btn-small"
+                        type="button"
+                        disabled={busy}
+                        data-testid={`accommodation-clear-${row.userId}`}
+                        onClick={() =>
+                          void save({
+                            userId: row.userId,
+                            timeMultiplier: 1,
+                            // Why the provision ended is as worth recording as why
+                            // it started; the row is kept at 1x rather than deleted.
+                            note: 'Provision withdrawn',
+                          })
+                        }
+                      >
+                        Set to standard
+                      </button>
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
@@ -165,7 +169,7 @@ export function AccommodationsPanel({
         </div>
       )}
 
-      {candidates.length === 0 ? (
+      {!canEdit ? null : candidates.length === 0 ? (
         <p className="muted spaced">
           {/* An examiner can see provisions but not the directory (RLS), so say who can. */}
           Only an organisation administrator can add extra time. Ask one to set it up.

@@ -27,12 +27,21 @@ export default async function NewQuestionPage({
 
   const supabase = await createClient();
 
-  const { data: bank } = await supabase
+  const { data: bank, error } = await supabase
     .from('question_banks')
     .select('id, name, status')
     .eq('id', bankId)
     .maybeSingle();
 
+  if (error) {
+    return (
+      <AppShell title="New question" profile={profile}>
+        <p className="alert" role="alert">
+          This bank could not be loaded. Reload the page to try again.
+        </p>
+      </AppShell>
+    );
+  }
   // RLS hides a bank this user cannot reach, so "no row" is the same as 404.
   if (!bank) notFound();
 

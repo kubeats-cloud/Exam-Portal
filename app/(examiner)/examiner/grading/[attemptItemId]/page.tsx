@@ -43,7 +43,10 @@ export default async function MarkingPage({
   return (
     <AppShell
       title={`Question ${outcome.item.position}`}
-      subtitle="Mark against the rubric. You are not shown whose work this is."
+      subtitle={[
+        outcome.item.rubric ? 'Mark against the rubric.' : 'Read the answer and record a mark.',
+        ...(outcome.item.candidateName === null ? ['You are not shown whose work this is.'] : []),
+      ].join(' ')}
       profile={profile}
       breadcrumb={[
         { label: 'Faculty overview', href: '/examiner' },

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@/app/_components/icons';
 import { Modal } from '@/app/_components/overlay';
+import { readFailure } from './exam-save';
 
 /**
  * Move or cancel one sitting — `PATCH /api/v1/schedules/:id` (Pass 2).
@@ -63,10 +64,22 @@ export function ScheduleRowActions({
   const [opens, setOpens] = useState(() => toLocalInput(opensAt));
   const [closes, setCloses] = useState(() => toLocalInput(closesAt));
   const [zone, setZone] = useState(timezone);
-  const [lateMin, setLateMin] = useState(Math.round(lateStartLimitSec / 60));
+  const [lateMin, setLateMin] = useState(() => String(Math.round(lateStartLimitSec / 60)));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+  /** The dialog opens on the sitting as it is now, not on the last visit's edits. */
+  function openDialog() {
+    setOpens(toLocalInput(opensAt));
+    setCloses(toLocalInput(closesAt));
+    setZone(timezone);
+    setLateMin(String(Math.round(lateStartLimitSec / 60)));
+    setConfirmCancel(false);
+    setError(null);
+    setMessage(null);
+    setOpen(true);
+  }
 
   async function send(action: string, body: Record<string, unknown>) {
     setBusy(action);
@@ -81,11 +94,7 @@ export function ScheduleRowActions({
       const payload: unknown = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        setError(
-          typeof payload === 'object' && payload !== null && 'error' in payload
-            ? String((payload as { error: unknown }).error)
-            : 'That sitting could not be changed',
-        );
+        setError(readFailure(payload, response.status));
         return;
       }
 
@@ -109,7 +118,7 @@ export function ScheduleRowActions({
         className="btn outline btn-small"
         type="button"
         data-testid={`schedule-edit-${scheduleId}`}
-        onClick={() => setOpen(true)}
+        onClick={openDialog}
       >
         <Icon name="calendar" size={14} /> Window
       </button>
@@ -126,7 +135,7 @@ export function ScheduleRowActions({
             <button
               className="btn primary"
               type="button"
-              disabled={busy !== null || opens === '' || closes === ''}
+              disabled={busy !== null || opens === '' || closes === '' || lateMin === ''}
               data-testid={`schedule-save-${scheduleId}`}
               onClick={() =>
                 void send('save', {
@@ -135,7 +144,7 @@ export function ScheduleRowActions({
                   opensAt: new Date(opens).toISOString(),
                   closesAt: new Date(closes).toISOString(),
                   timezone: zone,
-                  lateStartLimitSec: Math.max(0, lateMin) * 60,
+                  lateStartLimitSec: Math.max(0, Number(lateMin)) * 60,
                 })
               }
             >
@@ -198,7 +207,7 @@ export function ScheduleRowActions({
             min={0}
             max={1440}
             value={lateMin}
-            onChange={(event) => setLateMin(Number(event.target.value))}
+            onChange={(event) => setLateMin(event.target.value)}
           />
         </div>
 

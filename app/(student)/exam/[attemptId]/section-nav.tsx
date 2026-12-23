@@ -1,6 +1,7 @@
 'use client';
 
 import { formatRemaining, timerState } from '@/lib/engine';
+import { useDialogFocus } from '@/app/_components/overlay';
 import type { ExamModeStateView, SectionView } from '@/lib/engine';
 
 /**
@@ -98,9 +99,16 @@ export function SectionBar({
                       {section.lockReason === 'submitted' ? '✓ done' : '⏱ ended'}
                     </span>
                   ) : timed && section.deadlineAt !== null ? (
-                    <span aria-hidden="true">{formatRemaining(section.remainingMs)}</span>
+                    <span aria-hidden="true">
+                      {/* The open section ticks; the server's figure is as old as
+                          the last heartbeat. */}
+                      {formatRemaining(isCurrent ? sectionRemaining : section.remainingMs)}
+                    </span>
                   ) : (
-                    <span aria-hidden="true">{section.positions.length} questions</span>
+                    <span aria-hidden="true">
+                      {section.positions.length}{' '}
+                      {section.positions.length === 1 ? 'question' : 'questions'}
+                    </span>
                   )}
                 </span>
               </button>
@@ -150,6 +158,7 @@ export function LeaveSectionModal({
   unanswered,
   nextTitle,
   busy,
+  error,
   onConfirm,
   onCancel,
 }: {
@@ -157,12 +166,18 @@ export function LeaveSectionModal({
   unanswered: number;
   nextTitle: string | null;
   busy: boolean;
+  /** Why the last try did not finish it. Shown here, not behind the dialog. */
+  error: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const panel = useDialogFocus(true, busy ? undefined : onCancel);
+
   return (
     <div className="modal-back" role="presentation">
       <div
+        ref={panel}
+        tabIndex={-1}
         className="modal"
         role="dialog"
         aria-modal="true"
@@ -191,6 +206,12 @@ export function LeaveSectionModal({
             ? `You will move on to "${nextTitle}".`
             : 'This is the last section, so you will then be able to submit your exam.'}
         </p>
+
+        {error ? (
+          <p className="alert" role="alert" data-testid="leave-section-error">
+            {error}
+          </p>
+        ) : null}
 
         <div className="modal-footer">
           <button

@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import { countWords, splitStemByBlanks } from '@/lib/engine';
 import { QUESTION_TYPE_LABELS } from '@/lib/contracts';
 import type {
@@ -497,6 +498,8 @@ function SingleChoice({
   imageFor?: (id: string) => MediaRef | undefined;
   mediaSrc?: MediaSrc | undefined;
 }) {
+  // Per instance: two previews on one page must not be one radio group.
+  const name = useId();
   const selected =
     value && 'selectedOptionId' in value ? value.selectedOptionId : null;
 
@@ -507,7 +510,7 @@ function SingleChoice({
           <label className={`option${selected === option.id ? ' selected' : ''}`}>
             <input
               type="radio"
-              name="answer"
+              name={name}
               value={option.id}
               checked={selected === option.id}
               disabled={disabled}
@@ -603,6 +606,7 @@ function MatchingAnswer({
   imageFor?: (id: string) => MediaRef | undefined;
   mediaSrc?: MediaSrc | undefined;
 }) {
+  const baseId = useId();
   const pairs =
     value && 'pairs' in value && Array.isArray(value.pairs) ? value.pairs : [];
 
@@ -622,7 +626,7 @@ function MatchingAnswer({
   return (
     <ul className="matching" aria-label="Pair each item on the left with one on the right">
       {prompts.map((prompt, index) => {
-        const selectId = `match-${prompt.id}`;
+        const selectId = `${baseId}-${prompt.id}`;
         return (
           <li key={prompt.id} className="matching-row">
             <label className="matching-prompt" htmlFor={selectId}>
@@ -790,14 +794,15 @@ function NumericEntry({
   disabled: boolean;
   onAnswer: (value: ResponseValue) => void;
 }) {
+  const inputId = useId();
   const current = value && 'value' in value && value.value !== null ? String(value.value) : '';
 
   return (
     <div className="numeric-entry">
-      <label className="field" htmlFor="numeric-answer">
+      <label className="field" htmlFor={inputId}>
         <span>Your answer{unit ? ` (${unit})` : ''}</span>
         <input
-          id="numeric-answer"
+          id={inputId}
           type="text"
           inputMode="decimal"
           autoComplete="off"

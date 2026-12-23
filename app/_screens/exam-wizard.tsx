@@ -23,6 +23,7 @@ import {
   DEFAULT_SETTINGS,
   draftIssues,
   newSection,
+  nextSection,
   questionCount,
   releaseWords,
   scheduleIssues,
@@ -50,6 +51,7 @@ import {
   SecurityFields,
   TimingFields,
 } from './exam-fields';
+import { plural } from '@/app/_components/result-format';
 import { PoolFilters, QuestionSource, useQuestionData, type BankOption } from './question-source';
 
 /**
@@ -121,7 +123,7 @@ export function ExamWizard({
   const issues = draftIssues(draft, data.pools, reviewedAt);
   const count = draft.sections.reduce((sum, section) => sum + questionCount(section), 0);
   const total = totalMarks(draft, data.pools);
-  const marksText = total === null ? 'marks counted when you publish' : `${total} marks`;
+  const marksText = total === null ? 'marks counted when you publish' : plural(total, 'mark');
   const cohortName = cohorts.find((cohort) => cohort.id === draft.schedule.cohortId)?.name;
 
   function goTo(next: number) {
@@ -424,10 +426,7 @@ export function ExamWizard({
                         patch({
                           sections: [
                             ...draft.sections,
-                            newSection(
-                              Math.max(...draft.sections.map((section) => section.uid)) + 1,
-                              draft.sections.length,
-                            ),
+                            nextSection(draft.sections),
                           ],
                         })
                       }
@@ -476,7 +475,9 @@ export function ExamWizard({
               </FactRow>
               <FactRow label="Duration">
                 {draft.settings.timing === 'exam'
-                  ? `${draft.settings.durationMin || '—'} minutes`
+                  ? draft.settings.durationMin.trim() === ''
+                    ? '— minutes'
+                    : plural(Number(draft.settings.durationMin), 'minute')
                   : 'Set for each section'}
               </FactRow>
               <FactRow label="Negative marking">
@@ -645,7 +646,13 @@ function SectionPanel({
         <QuestionSource id={id} section={section} banks={banks} data={data} onChange={onChange} />
       ) : null}
       {filters ? (
-        <PoolFilters id={id} section={section} data={data} onChange={onChange} />
+        <PoolFilters
+          id={id}
+          section={section}
+          data={data}
+          onChange={onChange}
+          showError={index === 0}
+        />
       ) : null}
       {index > 0 ? (
         <button className="btn ghost" type="button" onClick={onRemove}>

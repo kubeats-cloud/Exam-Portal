@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { QUESTION_TYPE_LABELS } from '@/lib/contracts';
 import { FormField, FormGrid, SearchBox } from '@/app/_components/kit';
+import { plural } from '@/app/_components/result-format';
 import { poolKey, toPoolFilter, type PoolInfo, type SectionDraft } from './exam-draft';
 
 /**
@@ -252,7 +253,9 @@ export function QuestionSource({
               hint={
                 pool
                   ? `${pool.size} available${filtered(section) ? ' with your filters' : ''}.`
-                  : 'Counting the questions available…'
+                  : data.error
+                    ? 'The questions could not be counted.'
+                    : 'Counting the questions available…'
               }
             >
               <input
@@ -422,7 +425,7 @@ export function QuestionPicker({
             : remote === 'capped'
               ? 'Many questions match. Type more words to narrow the search.'
               : needle === ''
-                ? `${rows.length} questions listed. Search by question text to find any other in this bank.`
+                ? `${plural(rows.length, 'question')} listed. Search by question text to find any other in this bank.`
                 : 'The whole bank was searched by question text.'}
         </p>
       ) : null}
@@ -437,11 +440,14 @@ export function PoolFilters({
   section,
   data,
   onChange,
+  showError,
 }: {
   id: string;
   section: SectionDraft;
   data: QuestionData;
   onChange: (patch: Partial<SectionDraft>) => void;
+  /** False beside a `QuestionSource`, which already shows the same error. */
+  showError: boolean;
 }) {
   const { filter } = section;
   const set = (patch: Partial<SectionDraft['filter']>) =>
@@ -503,7 +509,16 @@ export function PoolFilters({
           />
         </FormField>
       </FormGrid>
-      {pool ? <p className="small">{pool.size} questions match.</p> : null}
+      {showError && data.error ? (
+        <p className="alert" role="alert">
+          {data.error}
+        </p>
+      ) : null}
+      {pool ? (
+        <p className="small">
+          {plural(pool.size, 'question')} {pool.size === 1 ? 'matches' : 'match'}.
+        </p>
+      ) : null}
     </>
   );
 }

@@ -130,7 +130,11 @@ export function CapturePage({
 
       <p className="muted">
         This link works once and expires at{' '}
-        {new Date(session.expiresAt).toLocaleTimeString()}.
+        {/* The phone's own time zone, which the server rendering this cannot know. */}
+        <time dateTime={session.expiresAt} suppressHydrationWarning>
+          {new Date(session.expiresAt).toLocaleTimeString()}
+        </time>
+        .
       </p>
     </main>
   );

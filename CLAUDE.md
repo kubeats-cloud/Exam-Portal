@@ -337,3 +337,12 @@ University examination portal (CBT/MCQ + extensible exam types), conducted on-ca
 - **A PostgREST read with no `.limit()` still has one: `max_rows`, 1,000, applied silently.** The draw's pool was one read, so questions past the cap could never reach a paper. A set that must be complete is read until it matches the database's own count, as `resolvePool()` does. A figure is a `count: 'exact'` query, never `rows.length`.
 - **The draw stays in `lib/engine`.** SQL supplies the complete pool and the attempt's seed picks from it. A `random()` in the database would make a paper impossible to rebuild from its seed.
 - **Read a large set under RLS in id ranges, not in one run of pages.** The policy is checked per row and each page re-checks every row after it: 6,900 questions took an author 6s in pages and 2 to 3s in sixteen ranges.
+
+## Conventions (established by the UI bug sweep)
+- **The outbox drops an answer only when the server has judged that answer.** `send()` answers done, retry or hold. A pause (423), an expired login (401) and a lost network keep the answer in the queue, and `submit()` refuses while anything is unsent.
+- **After a reload the pending queue is laid over the server's copy,** and a write's sequence number never goes backwards. Otherwise the older answer wins.
+- **Every dialog uses `useDialogFocus` from `overlay.tsx`:** focus in, Tab kept inside, focus returned. An error raised by a dialog is shown inside it.
+- **An empty list and a failed read are different sentences.** Use `LoadError` and `figure()` from `load-error.tsx`; never let `?? []` turn a refusal into "nothing yet".
+- **`canOffer()` asks whether a role can reach a screen, `canAuthor()` whether it may write there.** A reviewer reaches every examiner screen and may change none.
+- **An `.in()` list travels in the URL.** Past about a hundred ids the gateway refuses it: read in chunks.
+- **`tests/e2e/ui-sweep.spec.ts` loads every sidebar link as every role at three widths.** A new nav item is covered the day it is added. A fixed-position element (a dialog) does not widen the page, so measure its box instead.

@@ -41,7 +41,20 @@ export default async function AttemptProctoringPage({
 
   const captures = await loadAttemptCaptures(supabase, attemptId);
   // RLS hides another org's attempt, so "not found" is also "not yours".
-  if ('error' in captures) notFound();
+  if ('error' in captures) {
+    if (captures.status === 404 || captures.status === 403) notFound();
+    return (
+      <AppShell
+        title="Proctoring record"
+        profile={profile}
+        breadcrumb={[{ label: 'Live overview', href: '/invigilator' }]}
+      >
+        <p className="alert" role="alert">
+          This record could not be loaded. Reload the page to try again.
+        </p>
+      </AppShell>
+    );
+  }
 
   /**
    * The candidate's name is read separately and deliberately.
@@ -107,6 +120,7 @@ export default async function AttemptProctoringPage({
         timezone={schedule?.timezone ?? 'UTC'}
         initial={captures.view}
         events={'error' in events ? [] : events.events}
+        eventsFailed={'error' in events}
       />
     </AppShell>
   );

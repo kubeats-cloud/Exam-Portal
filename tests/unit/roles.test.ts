@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RoleKey, type RoleGrant, type SessionProfile } from '@/lib/contracts';
-import { canOffer, navSectionsFor } from '@/app/_components/console-nav';
+import { canAuthor, canOffer, isCurrent, navSectionsFor } from '@/app/_components/console-nav';
 import {
   allowedGroups,
   canEnter,
@@ -291,5 +291,32 @@ describe('canOffer', () => {
 
   it('does not match a sibling route by prefix', () => {
     expect(canOffer(profile(orgRole('grader')), '/examiner/grading-reports')).toBe(false);
+  });
+});
+
+describe('the highlighted menu item', () => {
+  const lit = (pathname: string, role: RoleGrant['role_key']) =>
+    navSectionsFor(profile(orgRole(role)))
+      .flatMap((section) => section.items)
+      .filter((item) => isCurrent(item, pathname))
+      .map((item) => item.href);
+
+  it('is only the longest match', () => {
+    expect(lit('/examiner/exams/new', 'examiner')).toEqual(['/examiner/exams/new']);
+    expect(lit('/examiner/exams', 'examiner')).toEqual(['/examiner/exams']);
+    expect(lit('/examiner/exams/some-id', 'examiner')).toEqual(['/examiner/exams']);
+    expect(lit('/examiner/banks/some-id/new', 'examiner')).toEqual(['/examiner/banks']);
+  });
+
+  it('lights a console home on its own page only', () => {
+    expect(lit('/examiner', 'examiner')).toEqual(['/examiner']);
+    expect(lit('/examiner/nowhere', 'examiner')).toEqual([]);
+  });
+});
+
+describe('the authoring controls', () => {
+  it('are offered to the roles the write policies admit', () => {
+    const offered = RoleKey.options.filter((role) => canAuthor(profile(orgRole(role))));
+    expect([...offered].sort()).toEqual(['examiner', 'org_admin', 'super_admin']);
   });
 });

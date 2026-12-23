@@ -4,7 +4,7 @@ import {
   type RouteGroup,
   type SessionProfile,
 } from '@/lib/contracts';
-import { allowedGroups, heldRoles } from '@/lib/auth/roles';
+import { allowedGroups, hasAnyRole, heldRoles } from '@/lib/auth/roles';
 import type { IconName } from './icons';
 
 /**
@@ -214,6 +214,15 @@ const FACULTY_SUBSET: Partial<Record<RoleKey, { label: string; hrefs: readonly s
 /** Roles that hold the whole Faculty menu. */
 const FULL_FACULTY: readonly RoleKey[] = ['super_admin', 'org_admin', 'examiner'];
 
+/**
+ * Offer the Create, Add and Edit controls? The write policies on banks, exams
+ * and sittings admit these three roles only: a reviewer reads all of it and can
+ * change none.
+ */
+export function canAuthor(profile: Pick<SessionProfile, 'roles'>): boolean {
+  return hasAnyRole(profile, FULL_FACULTY);
+}
+
 /** The subsets this user's partial roles add up to; empty for a full holder. */
 function facultySubsets(
   profile: Pick<SessionProfile, 'roles'>,
@@ -311,10 +320,23 @@ export function homeHrefFor(profile: Pick<SessionProfile, 'roles'>): string {
  * Prefix matching, so `/examiner/banks/<id>/new` still lights up "Question
  * bank" — with the boundary checked, because a naive `startsWith` would make
  * `/examiner/exams` match `/examiner/exams-archive` too.
+ *
+ * The LONGEST matching item wins: on `/examiner/exams/new` that is "Create
+ * exam" and not "Examinations" as well.
  */
 export function isCurrent(item: NavItem, pathname: string): boolean {
   if (item.exact) return pathname === item.href;
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  if (!isUnder(item.href, pathname)) return false;
+  return !Object.values(BY_GROUP)
+    .flat()
+    .some(
+      (other) =>
+        !other.exact && other.href.length > item.href.length && isUnder(other.href, pathname),
+    );
+}
+
+function isUnder(href: string, pathname: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 /**
